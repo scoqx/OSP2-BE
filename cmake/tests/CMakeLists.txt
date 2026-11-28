@@ -17,7 +17,14 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND WIN32)
   add_link_options(-static-libgcc -static-libstdc++ -lwinpthread -dynamic)
 endif()
 
+# the config document of the SuperHUD editor knows nothing of the ui
+set(SHUD_DOC_SOURCES
+    ${SOURCE_DIR}/be_ui/screens/beui_shud_meta.c
+    ${SOURCE_DIR}/be_ui/screens/beui_shud_doc.c
+)
+
 set(SOURCES_TESTS
+    ${SOURCE_DIR}/tests/test_beui_shud_doc.cxx
     ${SOURCE_DIR}/tests/test_cg_customloc.cxx
     ${SOURCE_DIR}/tests/test_cg_osputil_colorparser.cxx
     ${SOURCE_DIR}/tests/test_cg_playerscolors.cxx
@@ -38,7 +45,9 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(Catch2)
 
-add_executable(osp2_tests ${CGAME_SOURCES_BASEGAME} ${CGAME_BINARY_SOURCES} ${SOURCES_TESTS})
+add_executable(osp2_tests ${CGAME_SOURCES_BASEGAME} ${CGAME_BINARY_SOURCES} ${SHUD_DOC_SOURCES} ${SOURCES_TESTS})
+
+target_compile_definitions(osp2_tests PRIVATE SHUD_HUD_DIR="${SOURCE_DIR}/../assets/hud")
 
 add_custom_command(
     TARGET osp2_tests

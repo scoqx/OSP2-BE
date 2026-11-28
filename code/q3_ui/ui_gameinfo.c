@@ -275,6 +275,24 @@ static void UI_LoadArenas(void)
 
 /*
 ===============
+UI_GetArenaInfoByIndex
+
+Place in the loaded list (0 .. UI_GetNumArenas() - 1), not the arena number:
+for walking over all arenas without the search
+===============
+*/
+const char* UI_GetArenaInfoByIndex(int index)
+{
+	if (index < 0 || index >= ui_numArenas)
+	{
+		return NULL;
+	}
+	return ui_arenaInfos[index];
+}
+
+
+/*
+===============
 UI_GetArenaInfoByNumber
 ===============
 */

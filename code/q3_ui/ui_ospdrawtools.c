@@ -8,6 +8,7 @@ Adapted from cgame/cg_drawtools.c
 #include "ui_local.h"
 #include "../qcommon/osp_fonts.h"
 #include "../qcommon/engine_fonts.h"
+#include "../qcommon/a51_fonts.h"
 #include "../qcommon/be_font_shadow.h"
 #include "../qcommon/beinfo_cfg.h"
 
@@ -39,12 +40,17 @@ typedef struct
 	char            ttfPath[MAX_QPATH];
 } font_t;
 
-#define MAX_FONTS 48
+#define MAX_FONTS OSP_FONT_SLOTS_MAX
 static font_t fonts[MAX_FONTS];
-static char customFontNames[MAX_FONTS - OSP_BUILTIN_FONT_COUNT][MAX_QPATH];
+static char customFontNames[OSP_FONT_LEGACY_MAX - OSP_BUILTIN_FONT_COUNT][MAX_QPATH];
 static char engTtfNames[ENG_FONTS_MAX_TTF][MAX_QPATH];
 static int fonts_num = OSP_BUILTIN_FONT_COUNT;
 static int bitmap_fonts_num = OSP_BUILTIN_FONT_COUNT;
+static int a51_fonts_end; /* OSP_A51_FONT_BASE + table size once loaded, 0 before */
+
+/* Legacy slots [0, fonts_num) and the fixed a51 block; the gap between them is empty. */
+#define UI_FONT_SLOT_VALID(i) \
+	((i) >= 0 && ((i) < fonts_num || ((i) >= OSP_A51_FONT_BASE && (i) < a51_fonts_end && fonts[(i)].name)))
 static int ui_engTtfNameIdx;
 static const font_t* font = &fonts[0];
 static const font_metric_t* metrics = &fonts[0].metrics[0];
@@ -52,6 +58,7 @@ static int ui_selectedFontIndex;
 
 /* Engine atlas bind for measure/draw */
 static const fontAtlasInfo_t* ui_ospstr_eng;
+static const short*           ui_ospstr_engXOff; /* a51font left offsets, NULL for TTF */
 static float                  ui_ospstr_engUnit;
 static float                  ui_ospstr_engDrawUnit; /* unit * scale — ink + prop advance */
 static float                  ui_ospstr_engYBias; /* scale-center + offset * ah */
@@ -78,14 +85,14 @@ static void UI_Ospstr_EnsureTtfTune(void)
 	if (ui_ospstr_ttfTuneScaleMod == be_ttfScale.modificationCount &&
 	        ui_ospstr_ttfTuneOffMod == be_ttfFontOffset.modificationCount &&
 	        ui_ospstr_ttfShadowMod == be_ttfShadowOffset.modificationCount &&
-	        ui_ospstr_ttfTuneFontCount == fonts_num)
+	        ui_ospstr_ttfTuneFontCount == UI_GetFontCount())
 	{
 		return;
 	}
 
 	BeFontShadow_UpdateTtf(be_ttfShadowOffset.string);
 
-	n = fonts_num;
+	n = UI_GetFontCount();
 	if (n > ENG_FONTS_FONT_INDEX_MAX)
 	{
 		n = ENG_FONTS_FONT_INDEX_MAX;
@@ -131,11 +138,25 @@ static void UI_Ospstr_EnsureTtfTune(void)
 	ui_ospstr_ttfTuneScaleMod = be_ttfScale.modificationCount;
 	ui_ospstr_ttfTuneOffMod = be_ttfFontOffset.modificationCount;
 	ui_ospstr_ttfShadowMod = be_ttfShadowOffset.modificationCount;
-	ui_ospstr_ttfTuneFontCount = fonts_num;
+	ui_ospstr_ttfTuneFontCount = UI_GetFontCount();
 }
 
 static float UI_Ospstr_GlyphAdvance(unsigned char ch, float aw, int proportional);
 static void UI_Ospstr_BindEngine(int fontIndex, float aw, float ah, int proportional);
+
+/* nearest whole pixel (screen coordinates, may be negative) */
+#define UI_SNAP_PX(v) ((float)(int)((v) >= 0.0f ? (v) + 0.5f : (v) - 0.5f))
+
+/* drawn through an atlas (a51font or engine TTF): the same test as UI_Ospstr_BindEngine */
+static qboolean UI_Ospstr_IsAtlas(int fontIndex)
+{
+	if (fontIndex < 0 || fontIndex >= MAX_FONTS)
+	{
+		return qfalse;
+	}
+	return (A51Fonts_Has(fontIndex) || (uis.engineFontAtlas && fonts[fontIndex].isTtf)) ? qtrue : qfalse;
+}
+static int ui_ospstr_bindSeq;   /* bumped by every bind: width cache check */
 
 /* Border sizes */
 vec4_t defaultBorderSize = {1, 1, 1, 1};
@@ -422,7 +443,7 @@ static void UI_InitFontNames(void)
 
 qboolean UI_FontAvailable(int index)
 {
-	if (index >= 0 && index < fonts_num)
+	if (UI_FONT_SLOT_VALID(index))
 	{
 		return qtrue;
 	}
@@ -432,11 +453,15 @@ qboolean UI_FontAvailable(int index)
 
 qboolean UI_FontLoaded(int index)
 {
-	if (index < 0 || index >= fonts_num)
+	if (!UI_FONT_SLOT_VALID(index))
 	{
 		return qfalse;
 	}
 
+	if (A51Fonts_Has(index))
+	{
+		return qtrue;
+	}
 	if (fonts[index].isTtf)
 	{
 		return (uis.engineFontAtlas && EngFonts_Info(index, 16.0f) != NULL) ? qtrue : qfalse;
@@ -455,7 +480,7 @@ void UI_FontSelect(int index)
 {
 	if (UI_FontAvailable(index))
 	{
-		if (index < 0 || index >= fonts_num)
+		if (!UI_FONT_SLOT_VALID(index))
 		{
 			trap_Error(va("Requested nonexistent font number: %d\n", index));
 		}
@@ -475,9 +500,9 @@ int UI_FontIndexFromName(const char* name)
 		return -1;
 	}
 
-	for (i = 0; i < fonts_num; i++)
+	for (i = 0; i < UI_GetFontCount(); i++)
 	{
-		if (Q_stricmp(fonts[i].name, name) == 0)
+		if (UI_FONT_SLOT_VALID(i) && Q_stricmp(fonts[i].name, name) == 0)
 		{
 			return i;
 		}
@@ -488,7 +513,7 @@ int UI_FontIndexFromName(const char* name)
 
 int UI_GetFontCount(void)
 {
-	return fonts_num;
+	return a51_fonts_end > fonts_num ? a51_fonts_end : fonts_num;
 }
 
 int UI_FontIndexFromCvar(vmCvar_t* cvar)
@@ -558,7 +583,7 @@ int UI_FontIndexFromCvar(vmCvar_t* cvar)
 		{
 			fontIndex = -fontIndex;
 		}
-		if (fontIndex < 0 || fontIndex >= fonts_num)
+		if (!UI_FONT_SLOT_VALID(fontIndex))
 		{
 			return 0;
 		}
@@ -577,7 +602,7 @@ int UI_FontIndexFromCvar(vmCvar_t* cvar)
 
 const char* UI_GetFontName(int index)
 {
-	if (index >= 0 && index < fonts_num)
+	if (UI_FONT_SLOT_VALID(index))
 	{
 		return fonts[index].name;
 	}
@@ -586,19 +611,71 @@ const char* UI_GetFontName(int index)
 
 void UI_Fonts_f(void)
 {
-	int i;
+	int left[OSP_A51_FONT_BASE];
+	int right[OSP_FONT_SLOTS_MAX - OSP_A51_FONT_BASE];
+	int leftCount;
+	int rightCount;
 	int fontCount;
+	int width;
+	int rows;
+	int len;
+	int i;
 	const char* fontName;
+	char line[256];
 
+	/* Two columns: legacy fonts on the left, a51 fonts on the right. */
 	fontCount = UI_GetFontCount();
-	Com_Printf("^7Registered fonts:\n");
+	leftCount = 0;
+	rightCount = 0;
+	width = 0;
 	for (i = 0; i < fontCount; i++)
 	{
 		fontName = UI_GetFontName(i);
-		if (fontName)
+		if (!fontName)
 		{
-			Com_Printf("^3%2d^7. %s\n", i, fontName);
+			continue;
 		}
+		if (i < OSP_A51_FONT_BASE)
+		{
+			left[leftCount++] = i;
+			len = strlen(fontName);
+			if (len > width)
+			{
+				width = len;
+			}
+		}
+		else if (rightCount < (int)ARRAY_LEN(right))
+		{
+			right[rightCount++] = i;
+		}
+	}
+	width += 2;
+
+	Com_Printf("^7Registered fonts:\n");
+	rows = leftCount > rightCount ? leftCount : rightCount;
+	for (i = 0; i < rows; i++)
+	{
+		line[0] = '\0';
+		if (i < leftCount)
+		{
+			fontName = UI_GetFontName(left[i]);
+			Q_strcat(line, sizeof(line), va("^3%2d^7. %s", left[i], fontName));
+			len = strlen(fontName);
+		}
+		else
+		{
+			Q_strcat(line, sizeof(line), "    ");
+			len = 0;
+		}
+		if (i < rightCount)
+		{
+			for (; len < width; len++)
+			{
+				Q_strcat(line, sizeof(line), " ");
+			}
+			Q_strcat(line, sizeof(line), va("^3%2d^7. %s", right[i], UI_GetFontName(right[i])));
+		}
+		Com_Printf("%s\n", line);
 	}
 }
 
@@ -948,6 +1025,60 @@ static void UI_LoadFont(font_t* fnt, const char* fontName)
 	// trap_Print(va("Font '%s' loaded with %i chars and %i images\n", fontName, chars, shaderCount));
 }
 
+/* a51font atlas hooks. Wrappers: QVM syscall stubs are not taken by address. */
+static qhandle_t UI_A51Fonts_RegisterShader(const char* name)
+{
+	return trap_R_RegisterShaderNoMip(name);
+}
+
+static int UI_A51Fonts_FSOpen(const char* qpath, fileHandle_t* f, fsMode_t mode)
+{
+	return trap_FS_FOpenFile(qpath, f, mode);
+}
+
+static int UI_A51Fonts_FSRead(void* buffer, int len, fileHandle_t f)
+{
+	trap_FS_Read(buffer, len, f);
+	return len;
+}
+
+static void UI_A51Fonts_FSClose(fileHandle_t f)
+{
+	trap_FS_FCloseFile(f);
+}
+
+static void UI_A51Fonts_Print(const char* msg)
+{
+	trap_Print(msg);
+}
+
+static void UI_A51Fonts_Init(void)
+{
+	A51Fonts_Hooks hooks;
+
+	Com_Memset(&hooks, 0, sizeof(hooks));
+	hooks.registerShader = UI_A51Fonts_RegisterShader;
+	hooks.fsOpen = UI_A51Fonts_FSOpen;
+	hooks.fsRead = UI_A51Fonts_FSRead;
+	hooks.fsClose = UI_A51Fonts_FSClose;
+	hooks.print = UI_A51Fonts_Print;
+	A51Fonts_SetHooks(&hooks);
+	A51Fonts_Reset();
+}
+
+/* a51font atlas: no bitmap metrics, drawn through the atlas path like TTF. */
+static qboolean UI_LoadFontAny(int index, const char* cfgPath)
+{
+	if (A51Fonts_Load(index, cfgPath))
+	{
+		fonts[index].shaderCount = 0;
+		Com_Memset(fonts[index].metrics, 0, sizeof(fonts[index].metrics));
+		return qtrue;
+	}
+	UI_LoadFont(&fonts[index], cfgPath);
+	return fonts[index].shaderCount > 0 ? qtrue : qfalse;
+}
+
 static void UI_LoadCustomFonts(void)
 {
 	char buf[8192];
@@ -1005,28 +1136,28 @@ static void UI_LoadCustomFonts(void)
 			continue;
 		}
 
-		if (fonts_num >= MAX_FONTS)
+		if (fonts_num >= OSP_FONT_LEGACY_MAX)
 		{
-			trap_Print(va(S_COLOR_YELLOW "UI_LoadCustomFonts: maximum number of fonts (%d) reached, skipping '%s'\n", MAX_FONTS, fontName));
+			trap_Print(va(S_COLOR_YELLOW "UI_LoadCustomFonts: maximum number of fonts (%d) reached, skipping '%s'\n", OSP_FONT_LEGACY_MAX, fontName));
 			continue;
 		}
 
-		if (customFontIndex >= (MAX_FONTS - OSP_BUILTIN_FONT_COUNT))
+		if (customFontIndex >= (OSP_FONT_LEGACY_MAX - OSP_BUILTIN_FONT_COUNT))
 		{
 			trap_Print(va(S_COLOR_YELLOW "UI_LoadCustomFonts: maximum number of custom fonts reached, skipping '%s'\n", fontName));
 			continue;
 		}
 
-		for (i = 0; i < fonts_num; i++)
+		for (i = 0; i < UI_GetFontCount(); i++)
 		{
-			if (Q_stricmp(fonts[i].name, fontName) == 0)
+			if (UI_FONT_SLOT_VALID(i) && Q_stricmp(fonts[i].name, fontName) == 0)
 			{
 				trap_Print(va(S_COLOR_YELLOW "UI_LoadCustomFonts: font name '%s' already exists, skipping\n", fontName));
 				break;
 			}
 		}
 
-		if (i < fonts_num)
+		if (i < UI_GetFontCount())
 		{
 			continue;
 		}
@@ -1057,10 +1188,7 @@ static void UI_LoadCustomFonts(void)
 		customFontIndex++;
 
 		/* Load font - UI_LoadFont will print errors if file doesn't exist */
-		UI_LoadFont(&fonts[fonts_num - 1], fontPath);
-
-		/* Check if font was loaded successfully by verifying shaderCount > 0 */
-		if (fonts[fonts_num - 1].shaderCount > 0)
+		if (UI_LoadFontAny(fonts_num - 1, fontPath))
 		{
 			trap_Print(va("Custom font '%s' registered from '%s'\n", fontName, fontPath));
 		}
@@ -1159,7 +1287,7 @@ static void UI_EngFonts_Print(const char* msg)
 
 static qboolean UI_FontIsTtf(int index)
 {
-	if (index < 0 || index >= fonts_num)
+	if (!UI_FONT_SLOT_VALID(index))
 	{
 		return qfalse;
 	}
@@ -1168,7 +1296,7 @@ static qboolean UI_FontIsTtf(int index)
 
 static const char* UI_FontTtfPath(int index)
 {
-	if (index < 0 || index >= fonts_num || !fonts[index].isTtf)
+	if (!UI_FONT_SLOT_VALID(index) || !fonts[index].isTtf)
 	{
 		return NULL;
 	}
@@ -1179,9 +1307,9 @@ static qboolean UI_EngFonts_HasName(const char* bareName)
 {
 	int i;
 
-	for (i = 0; i < fonts_num; i++)
+	for (i = 0; i < UI_GetFontCount(); i++)
 	{
-		if (fonts[i].name && !Q_stricmp(fonts[i].name, bareName))
+		if (UI_FONT_SLOT_VALID(i) && !Q_stricmp(fonts[i].name, bareName))
 		{
 			return qtrue;
 		}
@@ -1191,7 +1319,7 @@ static qboolean UI_EngFonts_HasName(const char* bareName)
 
 static qboolean UI_EngFonts_AddTtf(const char* bareName, const char* ttfPath)
 {
-	if (ui_engTtfNameIdx >= ENG_FONTS_MAX_TTF || fonts_num >= MAX_FONTS)
+	if (ui_engTtfNameIdx >= ENG_FONTS_MAX_TTF || fonts_num >= OSP_FONT_LEGACY_MAX)
 	{
 		return qfalse;
 	}
@@ -1231,7 +1359,7 @@ static void UI_EngineFonts_Init(void)
 	fonts_num = bitmap_fonts_num;
 	ui_engTtfNameIdx = 0;
 	Com_Memset(engTtfNames, 0, sizeof(engTtfNames));
-	EngFonts_AppendFaces(UI_EngFonts_AddTtf, UI_EngFonts_HasName, MAX_FONTS, fonts_num);
+	EngFonts_AppendFaces(UI_EngFonts_AddTtf, UI_EngFonts_HasName, OSP_FONT_LEGACY_MAX, fonts_num);
 	EngFonts_Preload(fonts_num, UI_FontIsTtf, UI_FontTtfPath);
 }
 
@@ -1240,11 +1368,31 @@ void UI_LoadFonts(void)
 	int i;
 
 	UI_InitFontNames();
+	UI_A51Fonts_Init();
+
+	/* Fixed a51 block first, so fonts.cfg / TTF names cannot shadow it. */
+	for (i = 0; i < OSP_A51_FONT_COUNT; i++)
+	{
+		font_t* f = &fonts[OSP_A51_FONT_BASE + i];
+
+		f->name = ospA51Fonts[i].name;
+		f->isTtf = qfalse;
+		f->ttfPath[0] = '\0';
+		f->shaderCount = 0;
+		Com_Memset(f->metrics, 0, sizeof(f->metrics));
+		if (!A51Fonts_Load(OSP_A51_FONT_BASE + i, ospA51Fonts[i].cfgPath))
+		{
+			trap_Print(va(S_COLOR_YELLOW "UI_LoadFonts: failed to load '%s'\n", ospA51Fonts[i].cfgPath));
+			f->name = NULL;
+		}
+	}
+	a51_fonts_end = OSP_A51_FONT_BASE + OSP_A51_FONT_COUNT;
+
 	for (i = 0; i < OSP_BUILTIN_FONT_COUNT; i++)
 	{
 		fonts[i].isTtf = qfalse;
 		fonts[i].ttfPath[0] = '\0';
-		UI_LoadFont(&fonts[i], ospBuiltinFonts[i].cfgPath);
+		UI_LoadFontAny(i, ospBuiltinFonts[i].cfgPath);
 	}
 	UI_LoadCustomFonts();
 	bitmap_fonts_num = fonts_num;
@@ -1272,8 +1420,22 @@ static float GetSymbolSize(char sym, qboolean proportional, float charWidth)
 	return UI_Ospstr_GlyphAdvance((unsigned char)sym, charWidth, proportional ? 1 : 0);
 }
 
-float UI_OSPCharWidth640(char sym, float charWidth, int proportional)
+float UI_OSPCharWidth640(char sym, float charWidth, float charHeight, int proportional)
 {
+	/* engine (A51/TTF) advance scales with the char height: bind it for this size,
+	   not whatever the last drawn string left behind */
+	static int   seq = -1, font, prop;
+	static float w, h;
+
+	if (seq != ui_ospstr_bindSeq || font != ui_selectedFontIndex || w != charWidth || h != charHeight || prop != proportional)
+	{
+		UI_Ospstr_BindEngine(ui_selectedFontIndex, charWidth, charHeight, proportional);
+		seq = ui_ospstr_bindSeq;
+		font = ui_selectedFontIndex;
+		w = charWidth;
+		h = charHeight;
+		prop = proportional;
+	}
 	return GetSymbolSize(sym, (qboolean)proportional, charWidth);
 }
 
@@ -1401,7 +1563,10 @@ static void UI_Ospstr_BindEngine(int fontIndex, float aw, float ah, int proporti
 	float                  need;
 	float                  ref;
 
-	if (!uis.engineFontAtlas || fontIndex < 0 || !fonts[fontIndex].isTtf)
+	ui_ospstr_bindSeq++;
+
+	ui_ospstr_engXOff = NULL;
+	if (fontIndex < 0 || (!A51Fonts_Has(fontIndex) && (!uis.engineFontAtlas || !fonts[fontIndex].isTtf)))
 	{
 		ui_ospstr_eng = NULL;
 		ui_ospstr_engUnit = 1.0f;
@@ -1424,8 +1589,13 @@ static void UI_Ospstr_BindEngine(int fontIndex, float aw, float ah, int proporti
 		need = ah;
 	}
 
-	engFont = EngFonts_Info(fontIndex, need);
+	engFont = A51Fonts_InfoNearest(fontIndex, need);
+	if (!engFont)
+	{
+		engFont = EngFonts_Info(fontIndex, need);
+	}
 	ui_ospstr_eng = engFont;
+	ui_ospstr_engXOff = A51Fonts_XOffsets(engFont);
 	if (!engFont)
 	{
 		ui_ospstr_engUnit = 1.0f;
@@ -1548,6 +1718,31 @@ static float DrawCompiledStringLength(const text_command_t* cmd, float aw, int p
 	}
 
 	return ax;
+}
+
+/* width as UI_OSPDrawStringNew draws it: measured at the size on the screen (the engine
+   picks a font for it, its widths are not those of the 640 size), color codes as drawn */
+float UI_OSPTextWidth640(const char* string, float charWidth, float charHeight)
+{
+	const text_command_t* cmd;
+	float                 w;
+	int                   i;
+
+	cmd = UI_CompileText(string);
+	if (!cmd || uis.scale <= 0.0f)
+	{
+		return 0.0f;
+	}
+	UI_Ospstr_BindEngine(ui_selectedFontIndex, charWidth * uis.scale, charHeight * uis.scale, 1);
+	w = 0.0f;
+	for (i = 0; i < OSP_TEXT_CMD_MAX && cmd[i].type != OSP_TEXT_CMD_STOP; i++)
+	{
+		if (cmd[i].type == OSP_TEXT_CMD_CHAR)
+		{
+			w += UI_Ospstr_GlyphAdvance((unsigned char)cmd[i].value.character, charWidth * uis.scale, 1);
+		}
+	}
+	return w / uis.scale;
 }
 
 static float RestrictCompiledString(text_command_t* cmd, float charWidth, int proportional, float toWidth)
@@ -1693,38 +1888,38 @@ void UI_OSPDrawFrame(float x, float y, float w, float h, vec4_t borderSize, vec4
 	{
 		if (borderSize[0] > 0.0f)   /* Left */
 		{
-			trap_R_DrawStretchPic(x, y + borderSize[1], borderSize[0], h - borderSize[1] - borderSize[3], 0, 0, 0, 0, uis.whiteShader);
+			UI_OSPDrawPic(x, y + borderSize[1], borderSize[0], h - borderSize[1] - borderSize[3], 0, 0, 0, 0, uis.whiteShader);
 		}
 		if (borderSize[1] > 0.0f)   /* Top */
 		{
-			trap_R_DrawStretchPic(x, y, w, borderSize[1], 0, 0, 0, 0, uis.whiteShader);
+			UI_OSPDrawPic(x, y, w, borderSize[1], 0, 0, 0, 0, uis.whiteShader);
 		}
 		if (borderSize[2] > 0.0f)   /* Right */
 		{
-			trap_R_DrawStretchPic(x + w - borderSize[2], y + borderSize[1], borderSize[2], h - borderSize[1] - borderSize[3], 0, 0, 0, 0, uis.whiteShader);
+			UI_OSPDrawPic(x + w - borderSize[2], y + borderSize[1], borderSize[2], h - borderSize[1] - borderSize[3], 0, 0, 0, 0, uis.whiteShader);
 		}
 		if (borderSize[3] > 0.0f)   /* Bottom */
 		{
-			trap_R_DrawStretchPic(x, y + h - borderSize[3], w, borderSize[3], 0, 0, 0, 0, uis.whiteShader);
+			UI_OSPDrawPic(x, y + h - borderSize[3], w, borderSize[3], 0, 0, 0, 0, uis.whiteShader);
 		}
 	}
 	else /* If drawing outer border (outer) */
 	{
 		if (borderSize[0] > 0.0f)   /* Left */
 		{
-			trap_R_DrawStretchPic(x - borderSize[0], y, borderSize[0], h, 0, 0, 0, 0, uis.whiteShader);
+			UI_OSPDrawPic(x - borderSize[0], y, borderSize[0], h, 0, 0, 0, 0, uis.whiteShader);
 		}
 		if (borderSize[1] > 0.0f)   /* Top */
 		{
-			trap_R_DrawStretchPic(x - borderSize[0], y - borderSize[1], w + borderSize[0] + borderSize[2], borderSize[1], 0, 0, 0, 0, uis.whiteShader);
+			UI_OSPDrawPic(x - borderSize[0], y - borderSize[1], w + borderSize[0] + borderSize[2], borderSize[1], 0, 0, 0, 0, uis.whiteShader);
 		}
 		if (borderSize[2] > 0.0f)   /* Right */
 		{
-			trap_R_DrawStretchPic(x + w, y, borderSize[2], h, 0, 0, 0, 0, uis.whiteShader);
+			UI_OSPDrawPic(x + w, y, borderSize[2], h, 0, 0, 0, 0, uis.whiteShader);
 		}
 		if (borderSize[3] > 0.0f)   /* Bottom */
 		{
-			trap_R_DrawStretchPic(x - borderSize[0], y + h, w + borderSize[0] + borderSize[2], borderSize[3], 0, 0, 0, 0, uis.whiteShader);
+			UI_OSPDrawPic(x - borderSize[0], y + h, w + borderSize[0] + borderSize[2], borderSize[3], 0, 0, 0, 0, uis.whiteShader);
 		}
 	}
 	trap_R_SetColor(NULL);
@@ -1774,6 +1969,15 @@ void UI_OSPDrawStringNew(float x, float y, const char* string, const vec4_t setC
 	ah = charHeight;
 
 	proportional = (flags & DS_PROPORTIONAL) ? 1 : 0;
+	if (UI_Ospstr_IsAtlas(ui_selectedFontIndex))
+	{
+		/* atlas glyphs scale by the height: a whole-pixel height keeps every size equally sharp */
+		ah = UI_SNAP_PX(ah);
+		if (ah < 1.0f)
+		{
+			ah = 1.0f;
+		}
+	}
 	UI_Ospstr_BindEngine(ui_selectedFontIndex, aw, ah, proportional);
 	hasBorder = (border != NULL) ? 1 : 0;
 	expectedLenght = 0.0f;
@@ -1815,6 +2019,11 @@ void UI_OSPDrawStringNew(float x, float y, const char* string, const vec4_t setC
 	{
 		ay -= ah;
 	}
+	if (ui_ospstr_eng)
+	{
+		ax = UI_SNAP_PX(ax);
+		ay = UI_SNAP_PX(ay);
+	}
 
 	sh = 0;
 	if (!ui_ospstr_eng)
@@ -1832,7 +2041,7 @@ void UI_OSPDrawStringNew(float x, float y, const char* string, const vec4_t setC
 	if (background)
 	{
 		trap_R_SetColor(background);
-		trap_R_DrawStretchPic(ax, ay, expectedLenght, ah, 0, 0, 0, 0, uis.whiteShader);
+		UI_OSPDrawPic(ax, ay, expectedLenght, ah, 0, 0, 0, 0, uis.whiteShader);
 		trap_R_SetColor(colorWhite);
 	}
 
@@ -1892,7 +2101,7 @@ void UI_OSPDrawStringNew(float x, float y, const char* string, const vec4_t setC
 			{
 				int index;
 				const fontAtlasGlyph_t* g;
-				float gw, gh, gy;
+				float gw, gh, gy, gx;
 
 				index = curr->value.character;
 				if (index < 0)
@@ -1906,14 +2115,18 @@ void UI_OSPDrawStringNew(float x, float y, const char* string, const vec4_t setC
 						gw = (float)g->imageWidth * ui_ospstr_engDrawUnit;
 						gh = (float)g->imageHeight * ui_ospstr_engDrawUnit;
 						gy = ay + ui_ospstr_engAsc - (float)g->top * ui_ospstr_engDrawUnit + ui_ospstr_engYBias;
+						gx = ui_ospstr_engXOff ? (float)ui_ospstr_engXOff[(unsigned char)index] * ui_ospstr_engDrawUnit : 0.0f;
+						/* glyph origin on a whole pixel; the pen (ax) keeps its fraction */
+						gx = UI_SNAP_PX(ax + gx) - ax;
+						gy = UI_SNAP_PX(gy);
 
 						if (shadowEnabled)
 						{
 							trap_R_SetColor(shadowCol);
-							trap_R_DrawStretchPic(ax + xx_add, gy + yy_add, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
+							UI_OSPDrawPic(ax + gx + xx_add, gy + yy_add, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
 						}
 						trap_R_SetColor(color);
-						trap_R_DrawStretchPic(ax, gy, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
+						UI_OSPDrawPic(ax + gx, gy, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
 					}
 					ax += UI_Ospstr_GlyphAdvance((unsigned char)index, aw, proportional);
 				}
@@ -1936,12 +2149,12 @@ void UI_OSPDrawStringNew(float x, float y, const char* string, const vec4_t setC
 					if (shadowEnabled)
 					{
 						trap_R_SetColor(shadowCol);
-						trap_R_DrawStretchPic(ax + xx_add, ay + yy_add, aw1, ah, tc[0], tc[1], tc[2], tc[3], sh);
+						UI_OSPDrawPic(ax + xx_add, ay + yy_add, aw1, ah, tc[0], tc[1], tc[2], tc[3], sh);
 					}
 
 					/* Draw character */
 					trap_R_SetColor(color);
-					trap_R_DrawStretchPic(ax, ay, aw1, ah, tc[0], tc[1], tc[2], tc[3], sh);
+					UI_OSPDrawPic(ax, ay, aw1, ah, tc[0], tc[1], tc[2], tc[3], sh);
 
 					/* Update position */
 					if (proportional)
@@ -1996,4 +2209,66 @@ void UI_OSPDrawStringNew(float x, float y, const char* string, const vec4_t setC
 	UI_CompiledTextDestroy(text_commands);
 
 	trap_R_SetColor(NULL);
+}
+
+/*
+================
+UI_OSPDrawPic
+
+All pic calls of this file go through here. While a clip rect is set
+(by the be_ui toolkit, in pixels) the quad and its s/t are cut to it.
+Without a clip this is a plain trap_R_DrawStretchPic, so the classic
+menu draws exactly as before.
+================
+*/
+static qboolean ui_drawClipActive;
+static float    ui_drawClip[4];   /* x0 y0 x1 y1, pixels */
+
+void UI_SetDrawClip(float x0, float y0, float x1, float y1)
+{
+	ui_drawClip[0] = x0;
+	ui_drawClip[1] = y0;
+	ui_drawClip[2] = x1;
+	ui_drawClip[3] = y1;
+	ui_drawClipActive = qtrue;
+}
+
+void UI_ClearDrawClip(void)
+{
+	ui_drawClipActive = qfalse;
+}
+
+void UI_OSPDrawPic(float x, float y, float w, float h, float s1, float t1, float s2, float t2, qhandle_t hShader)
+{
+	float cx0, cy0, cx1, cy1;
+	float ds, dt;
+
+	if (!ui_drawClipActive)
+	{
+		trap_R_DrawStretchPic(x, y, w, h, s1, t1, s2, t2, hShader);
+		return;
+	}
+
+	if (w <= 0.0f || h <= 0.0f)
+	{
+		return;
+	}
+
+	cx0 = x < ui_drawClip[0] ? ui_drawClip[0] : x;
+	cy0 = y < ui_drawClip[1] ? ui_drawClip[1] : y;
+	cx1 = x + w > ui_drawClip[2] ? ui_drawClip[2] : x + w;
+	cy1 = y + h > ui_drawClip[3] ? ui_drawClip[3] : y + h;
+
+	if (cx0 >= cx1 || cy0 >= cy1)
+	{
+		return;
+	}
+
+	ds = (s2 - s1) / w;
+	dt = (t2 - t1) / h;
+
+	trap_R_DrawStretchPic(cx0, cy0, cx1 - cx0, cy1 - cy0,
+	                      s1 + (cx0 - x) * ds, t1 + (cy0 - y) * dt,
+	                      s1 + (cx1 - x) * ds, t1 + (cy1 - y) * dt,
+	                      hShader);
 }

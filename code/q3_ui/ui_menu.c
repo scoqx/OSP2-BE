@@ -24,7 +24,7 @@ MAIN MENU
 #define MAIN_BANNER_MODEL               "models/mapobjects/banner/banner5.md3"
 #define MAIN_BANNER_MODEL_NEW           "models/mapobjects/banner/bannerNew.md3"
 #define MAIN_MENU_VERTICAL_SPACING      34
-#define MAIN_MENU_FOOTER_LABEL          "OSP2-BE (Black Edition), 2025-2026, diwoc"
+#define MAIN_MENU_FOOTER_LABEL          UI_FOOTER_BE_LABEL
 
 
 typedef struct
@@ -195,6 +195,15 @@ static sfxHandle_t Main_MenuKey(int key)
 		        clickX >= 320 - textWidth / 2 && clickX <= 320 + textWidth / 2)
 		{
 			UI_CreditMenu2();
+			return menu_move_sound;
+		}
+
+		textY += 25;
+		textWidth = strlen(UI_FOOTER_Q3_LABEL) * SMALLCHAR_WIDTH;
+		if (clickY >= textY && clickY <= textY + textHeight &&
+		        clickX >= 320 - textWidth / 2 && clickX <= 320 + textWidth / 2)
+		{
+			UI_CreditMenu();
 			return menu_move_sound;
 		}
 	}
@@ -413,12 +422,12 @@ static void Main_MenuDrawFooter(void)
 	{
 		UI_DrawProportionalString(320, 372, "DEMO      FOR MATURE AUDIENCES      DEMO", UI_CENTER | UI_SMALLFONT, color);
 		UI_DrawString(320, 380, MAIN_MENU_FOOTER_LABEL, UI_CENTER | UI_SMALLFONT | UI_PULSE_2, colorBE);
-		UI_DrawString(320, 405, "Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved", UI_CENTER | UI_SMALLFONT, color);
+		UI_DrawString(320, 405, UI_FOOTER_Q3_LABEL, UI_CENTER | UI_SMALLFONT, color);
 	}
 	else
 	{
 		UI_DrawString(320, 415, MAIN_MENU_FOOTER_LABEL, UI_CENTER | UI_SMALLFONT | UI_PULSE_2, colorBE);
-		UI_DrawString(320, 440, "Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved", UI_CENTER | UI_SMALLFONT, color);
+		UI_DrawString(320, 440, UI_FOOTER_Q3_LABEL, UI_CENTER | UI_SMALLFONT, color);
 	}
 }
 
@@ -533,6 +542,12 @@ void UI_MainMenu(void)
 	trap_Cvar_VariableStringBuffer("com_errorMessage", s_errorMessage.errorMessage, sizeof(s_errorMessage.errorMessage));
 	if (s_errorMessage.errorMessage[0])
 	{
+		if (BEUI_Active())
+		{
+			BEUI_OpenError(s_errorMessage.errorMessage);
+			return;
+		}
+
 		s_errorMessage.menu.draw = ErrorMessage_MenuDraw;
 		s_errorMessage.menu.key = ErrorMessage_Key;
 		s_errorMessage.menu.fullscreen = qtrue;
@@ -543,6 +558,12 @@ void UI_MainMenu(void)
 		uis.menusp = 0;
 		UI_PushMenu(&s_errorMessage.menu);
 
+		return;
+	}
+
+	if (BEUI_Active())
+	{
+		BEUI_OpenMainMenu();
 		return;
 	}
 

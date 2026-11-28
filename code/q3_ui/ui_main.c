@@ -23,6 +23,16 @@ This must be the very first function compiled into the .qvm file
 */
 DLLEXPORT int vmMain(int command, int arg0, int arg1)
 {
+	if (command != UI_GETAPIVERSION && command != UI_INIT && BEUI_Active())
+	{
+		int result;
+
+		if (BEUI_Dispatch(command, arg0, arg1, &result))
+		{
+			return result;
+		}
+	}
+
 	switch (command)
 	{
 		case UI_GETAPIVERSION:
@@ -30,6 +40,7 @@ DLLEXPORT int vmMain(int command, int arg0, int arg1)
 
 		case UI_INIT:
 			UI_Init();
+			BEUI_Init();
 			return 0;
 
 		case UI_SHUTDOWN:
@@ -416,3 +427,71 @@ void UI_SetCvarDescription(const char* name, const char* description)
 }
 
 #endif
+
+/*
+=================
+UI_DrawBlur
+
+Quake3e extension: blurs already rendered frame inside x,y,w,h (screen pixels).
+hShader alpha (s/t like trap_R_DrawStretchPic) gives the shape, 0 - rectangle.
+Returns qfalse when the engine does not support it.
+=================
+*/
+#ifdef Q3_VM
+typedef void (drawBlurPic_t)(float x, float y, float w, float h, float s1, float t1, float s2, float t2, qhandle_t hShader, float radius, float alpha);
+#endif
+
+static int UI_BlurFuncId(void)
+{
+	static int blurFuncId = 0; // 0 - not queried, -1 - unsupported
+
+	if (!blurFuncId)
+	{
+		char value[MAX_CVAR_VALUE_STRING];
+
+		blurFuncId = -1;
+		trap_Cvar_VariableStringBuffer("//trap_GetValue", value, sizeof(value));
+
+		if (value[0])
+		{
+#ifdef Q3_VM
+			trap_GetValue_t* trap_GetValue = (trap_GetValue_t*)(~atoi(value));
+
+			if (trap_GetValue(value, sizeof(value), "trap_R_DrawBlurPic_Q3E"))
+			{
+				blurFuncId = atoi(value);
+			}
+#else
+			if (trap_UI_GetValue_Q3E(atoi(value), value, sizeof(value), "trap_R_DrawBlurPic_Q3E"))
+			{
+				blurFuncId = atoi(value);
+			}
+#endif
+		}
+	}
+
+	return blurFuncId;
+}
+
+/* menus may show the blurred game instead of their background: engine support, r_fbo and ui_menuBlur */
+qboolean UI_BlurAvailable(void)
+{
+	return (ui_menuBlur.value > 0.0f && trap_Cvar_VariableValue("r_fbo") != 0.0f && UI_BlurFuncId() > 0) ? qtrue : qfalse;
+}
+
+qboolean UI_DrawBlur(float x, float y, float w, float h, float s1, float t1, float s2, float t2, qhandle_t hShader, float radius, float alpha)
+{
+	int blurFuncId = UI_BlurFuncId();
+
+	if (blurFuncId <= 0)
+	{
+		return qfalse;
+	}
+
+#ifdef Q3_VM
+	((drawBlurPic_t*)(~blurFuncId))(x, y, w, h, s1, t1, s2, t2, hShader, radius, alpha);
+#else
+	trap_UI_DrawBlurPic_Q3E(blurFuncId, x, y, w, h, s1, t1, s2, t2, hShader, radius, alpha);
+#endif
+	return qtrue;
+}

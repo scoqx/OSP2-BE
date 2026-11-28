@@ -2348,6 +2348,19 @@ qboolean UI_ConsoleCommand(int realTime)
 	// ensure minimum menu data is available
 	Menu_Cache();
 
+	if (Q_stricmp(cmd, "ui_shudedit") == 0)
+	{
+		BEUI_ShudEditCommand();
+		return qtrue;
+	}
+
+	/* the in-game menu on demand: the Menu button of the demo panel */
+	if (Q_stricmp(cmd, "ui_ingamemenu") == 0)
+	{
+		UI_SetActiveMenu(UIMENU_INGAME);
+		return qtrue;
+	}
+
 	if (Q_stricmp(cmd, "levelselect") == 0)
 	{
 		UI_SPLevelMenu_f();
@@ -2404,6 +2417,11 @@ qboolean UI_ConsoleCommand(int realTime)
 
 	if (Q_stricmp(cmd, "ui_mappage_update") == 0)
 	{
+		if (BEUI_Active())
+		{
+			BEUI_Vote_MapPage();
+			return qtrue;
+		}
 		UI_VoteMapMenuInternal();
 		return qtrue;
 	}
@@ -2446,15 +2464,9 @@ void UI_Init(void)
 	uis.menuBgStyleModCount = -1;
 
 	/* Theme colors: defaults then load from cvars once */
-	Vector4Copy(color_red, uis.themeColor);
-	uis.themeColor2[0] = 1.0f;
-	uis.themeColor2[1] = 0.43f;
-	uis.themeColor2[2] = 0.0f;
-	uis.themeColor2[3] = 1.0f;
-	uis.selectColor[0] = 1.0f;
-	uis.selectColor[1] = 1.0f;
-	uis.selectColor[2] = 0.0f;
-	uis.selectColor[3] = 1.0f;
+	UI_ParseColorStr("F0F2F5", uis.themeColor);
+	UI_ParseColorStr("717984", uis.themeColor2);
+	UI_ParseColorStr("7A7A7A", uis.selectColor);
 	uis.bannerColor[0] = 1.0f;
 	uis.bannerColor[1] = 1.0f;
 	uis.bannerColor[2] = 1.0f;
@@ -2592,6 +2604,38 @@ void UI_UpdateScreen(void)
 
 /*
 =================
+UI_SpendBloom
+
+Quake3e blooms the whole frame once, at the first 2D picture after any 3D
+scene. With a 3D model in a menu that caught the menu itself. An empty scene
+before everything else takes the bloom of this frame while nothing is drawn.
+r_bloom 2 (OpenGL) blooms the finished frame: an empty scene would only
+bring it to menus that have no 3D, so it is left alone.
+=================
+*/
+static void UI_SpendBloom(void)
+{
+	refdef_t refdef;
+
+	if ((int)trap_Cvar_VariableValue("r_bloom") != 1)
+	{
+		return;
+	}
+
+	memset(&refdef, 0, sizeof(refdef));
+	refdef.rdflags = RDF_NOWORLDMODEL;
+	refdef.width = 16;
+	refdef.height = 16;
+	refdef.fov_x = 60;
+	refdef.fov_y = 60;
+	refdef.time = uis.realtime;
+	AxisClear(refdef.viewaxis);
+	trap_R_ClearScene();
+	trap_R_RenderScene(&refdef);
+}
+
+/*
+=================
 UI_Refresh
 =================
 */
@@ -2621,6 +2665,7 @@ void UI_Refresh(int realtime)
 	{
 		if (uis.activemenu->fullscreen)
 		{
+			UI_SpendBloom();
 			/* draw the background */
 			{
 				int bgStyle = UI_GetMenuBgStyle();
@@ -2653,6 +2698,35 @@ void UI_Refresh(int realtime)
 					trap_R_DrawStretchPic(0, 0, (float)uis.glconfig.vidWidth, (float)uis.glconfig.vidHeight, 0, 0, 1, 1, uis.whiteShader);
 					trap_R_SetColor(NULL);
 				}
+			}
+		}
+
+		else if (BEUI_Active() && !UI_BlurAvailable())
+		{
+			uiClientState_t cstate;
+
+			/* new menu without blur: the game is shaded */
+			trap_GetClientState(&cstate);
+			if (cstate.connState == CA_ACTIVE && !BEUI_ActiveScreenNoBlur())
+			{
+				static const vec4_t shade = { 0.0f, 0.0f, 0.0f, 0.25f };
+
+				trap_R_SetColor(shade);
+				trap_R_DrawStretchPic(0, 0, (float)uis.glconfig.vidWidth, (float)uis.glconfig.vidHeight, 0, 0, 1, 1, uis.whiteShader);
+				trap_R_SetColor(NULL);
+			}
+		}
+		else if (ui_menuBlur.value > 0.0f && !BEUI_ActiveScreenNoBlur())
+		{
+			uiClientState_t cstate;
+
+			trap_GetClientState(&cstate);
+			if (cstate.connState == CA_ACTIVE)
+			{
+				float r = ui_menuBlur.value;
+				if (r > 64.0f)
+					r = 64.0f;
+				UI_DrawBlur(0.0f, 0.0f, (float)uis.glconfig.vidWidth, (float)uis.glconfig.vidHeight, 0.0f, 0.0f, 1.0f, 1.0f, 0, r, 1.0f);
 			}
 		}
 

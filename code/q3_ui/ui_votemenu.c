@@ -376,6 +376,9 @@ void UI_VoteMenuMenu( void ) {
 	char serverinfo[MAX_INFO_STRING];
 	memset( &s_votemenu, 0 ,sizeof(votemenu_t) );
 	trap_GetConfigString( CS_SERVERINFO, serverinfo, MAX_INFO_STRING );
+	if ( !Info_ValueForKey( serverinfo, "voteflags" )[0] ) {
+		return;	// only ruthless servers support the vote menu
+	}
 	s_votemenu.g_doWarmupEnabled = atoi(Info_ValueForKey(serverinfo,"g_doWarmup"));
 	UI_VoteMenuMenuInternal();
 

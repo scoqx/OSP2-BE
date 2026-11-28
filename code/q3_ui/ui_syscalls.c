@@ -32,6 +32,11 @@ int trap_UI_RegisterFontAtlas_Q3E(int cmd, const char* faceName, int pointSize, 
 	return syscall(cmd, faceName, pointSize, alphabet, out);
 }
 
+int trap_UI_DrawBlurPic_Q3E(int cmd, float x, float y, float w, float h, float s1, float t1, float s2, float t2, qhandle_t hShader, float radius, float alpha)
+{
+	return syscall(cmd, PASSFLOAT(x), PASSFLOAT(y), PASSFLOAT(w), PASSFLOAT(h), PASSFLOAT(s1), PASSFLOAT(t1), PASSFLOAT(s2), PASSFLOAT(t2), hShader, PASSFLOAT(radius), PASSFLOAT(alpha));
+}
+
 int trap_UI_SetDescription_Q3E(int cmd, const char* name, const char* description)
 {
 	return syscall(cmd, name, description);

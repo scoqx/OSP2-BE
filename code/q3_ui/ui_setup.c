@@ -29,6 +29,7 @@ SETUP MENU
 #define ID_SAVE                 18
 #define ID_DEFAULTS             19
 #define ID_BACK                 20
+#define ID_NEWMENU              21
 
 #define ID_OTHER_CDKEY          30
 #define ID_OTHER_CREDITS        32
@@ -42,6 +43,7 @@ typedef struct
 	menutext_s      banner;
 	menubitmap_s    framel;
 	menubitmap_s    framer;
+	menutext_s      newmenu;
 	menutext_s      setupplayer;
 	menutext_s      setupcontrols;
 	menutext_s      setupsystem;
@@ -100,6 +102,37 @@ static void Setup_ResetDefaults_Draw(void)
 
 
 /*
+=================
+Setup_NewMenu
+
+be_newMenu is latched: the choice applies on the next vid_restart.
+setupNewMenuTarget remembers the pending value for the label, since
+the cvar keeps reporting the running mode until the restart.
+=================
+*/
+static int  setupNewMenuTarget = -1;
+static char setupNewMenuLabel[32];
+
+static void Setup_NewMenu_UpdateLabel(void)
+{
+	if (setupNewMenuTarget < 0)
+	{
+		setupNewMenuTarget = BEUI_Active() ? 1 : 0;
+	}
+	Q_strncpyz(setupNewMenuLabel, setupNewMenuTarget ? "NEW MENU ON" : "NEW MENU OFF", sizeof(setupNewMenuLabel));
+}
+
+static void Setup_NewMenu_Action(qboolean result)
+{
+	if (!result)
+	{
+		return;
+	}
+	trap_Cmd_ExecuteText(EXEC_APPEND, "vid_restart\n");
+}
+
+
+/*
 ===============
 UI_SetupMenu_Event
 ===============
@@ -113,6 +146,13 @@ static void UI_SetupMenu_Event(void* ptr, int event)
 
 	switch (((menucommon_s*)ptr)->id)
 	{
+		case ID_NEWMENU:
+			setupNewMenuTarget = !setupNewMenuTarget;
+			trap_Cvar_SetValue("be_newMenu", setupNewMenuTarget);
+			Setup_NewMenu_UpdateLabel();
+			UI_ConfirmMenu("RESTART UI NOW?", (voidfunc_f)NULL, Setup_NewMenu_Action);
+			break;
+
 		case ID_CUSTOMIZEPLAYER:
 			UI_PlayerSettingsMenu();
 			break;
@@ -200,7 +240,7 @@ static void UI_SetupMenu_Init(void)
 		int totalMenuHeight;
 		int screenCenterY;
 
-		menuItemCount = 5; /* PLAYER, CONTROLS, SYSTEM, GAME OPTIONS, OTHER */
+		menuItemCount = 6; /* NEW MENU, PLAYER, CONTROLS, SYSTEM, GAME OPTIONS, OTHER */
 		if (!trap_Cvar_VariableValue("cl_paused"))
 		{
 			menuItemCount++; /* DEFAULTS */
@@ -209,6 +249,18 @@ static void UI_SetupMenu_Init(void)
 		screenCenterY = 240; /* Center of 480px screen */
 		y = screenCenterY - (totalMenuHeight / 2);
 	}
+	Setup_NewMenu_UpdateLabel();
+	setupMenuInfo.newmenu.generic.type              = MTYPE_PTEXT;
+	setupMenuInfo.newmenu.generic.flags             = QMF_CENTER_JUSTIFY | QMF_PULSEIFFOCUS;
+	setupMenuInfo.newmenu.generic.x                 = 320;
+	setupMenuInfo.newmenu.generic.y                 = y;
+	setupMenuInfo.newmenu.generic.id                = ID_NEWMENU;
+	setupMenuInfo.newmenu.generic.callback          = UI_SetupMenu_Event;
+	setupMenuInfo.newmenu.string                    = setupNewMenuLabel;
+	setupMenuInfo.newmenu.color                     = uis.themeColor;
+	setupMenuInfo.newmenu.style                     = UI_CENTER;
+
+	y += SETUP_MENU_VERTICAL_SPACING;
 	setupMenuInfo.setupplayer.generic.type          = MTYPE_PTEXT;
 	setupMenuInfo.setupplayer.generic.flags         = QMF_CENTER_JUSTIFY | QMF_PULSEIFFOCUS;
 	setupMenuInfo.setupplayer.generic.x             = 320;
@@ -326,6 +378,7 @@ static void UI_SetupMenu_Init(void)
 	Menu_AddItem(&setupMenuInfo.menu, &setupMenuInfo.banner);
 	Menu_AddItem(&setupMenuInfo.menu, &setupMenuInfo.framel);
 	Menu_AddItem(&setupMenuInfo.menu, &setupMenuInfo.framer);
+	Menu_AddItem(&setupMenuInfo.menu, &setupMenuInfo.newmenu);
 	Menu_AddItem(&setupMenuInfo.menu, &setupMenuInfo.setupplayer);
 	Menu_AddItem(&setupMenuInfo.menu, &setupMenuInfo.setupcontrols);
 	Menu_AddItem(&setupMenuInfo.menu, &setupMenuInfo.setupsystem);

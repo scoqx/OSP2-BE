@@ -1077,6 +1077,12 @@ void UI_SPLevelMenu_f(void)
 {
 	trap_Key_SetCatcher(KEYCATCH_UI);
 	uis.menusp = 0;
+	if (BEUI_Active())
+	{
+		/* new menu: its SOLO screen (Campaign) over the main menu */
+		BEUI_OpenSoloLevelSelect();
+		return;
+	}
 	UI_SPLevelMenu();
 }
 

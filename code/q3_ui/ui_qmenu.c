@@ -46,12 +46,24 @@ void UI_InitThemeColors(void)
 	static char lastTheme2[UI_THEME_LASTSTR_SIZE];
 	static char lastSelect[UI_THEME_LASTSTR_SIZE];
 	static char lastBanner[UI_THEME_LASTSTR_SIZE];
+	static char lastText[UI_THEME_LASTSTR_SIZE];
 	const char* str;
 
 	trap_Cvar_Update(&ui_themeColor);
 	trap_Cvar_Update(&ui_themeColor2);
 	trap_Cvar_Update(&ui_selectionColor);
 	trap_Cvar_Update(&ui_bannerColor);
+	trap_Cvar_Update(&ui_textColor);
+
+	str = ui_textColor.string;
+	if (!str || Q_stricmp(str, lastText) != 0)
+	{
+		Q_strncpyz(lastText, str ? str : "", sizeof(lastText));
+		if (!str || !str[0] || !UI_ParseColorStr(str, uis.textColor))
+		{
+			UI_ParseColorStr("EFF4FA", uis.textColor);
+		}
+	}
 
 	str = ui_themeColor.string;
 	if (!str || Q_stricmp(str, lastTheme) != 0)
@@ -59,7 +71,7 @@ void UI_InitThemeColors(void)
 		Q_strncpyz(lastTheme, str ? str : "", sizeof(lastTheme));
 		if (!str || !str[0] || !UI_ParseColorStr(str, uis.themeColor))
 		{
-			Vector4Copy(color_red, uis.themeColor);
+			UI_ParseColorStr("F0F2F5", uis.themeColor);
 		}
 	}
 
@@ -69,10 +81,7 @@ void UI_InitThemeColors(void)
 		Q_strncpyz(lastTheme2, str ? str : "", sizeof(lastTheme2));
 		if (!str || !str[0] || !UI_ParseColorStr(str, uis.themeColor2))
 		{
-			uis.themeColor2[0] = 1.0f;
-			uis.themeColor2[1] = 0.43f;
-			uis.themeColor2[2] = 0.0f;
-			uis.themeColor2[3] = 1.0f;
+			UI_ParseColorStr("717984", uis.themeColor2);
 		}
 	}
 
@@ -82,10 +91,7 @@ void UI_InitThemeColors(void)
 		Q_strncpyz(lastSelect, str ? str : "", sizeof(lastSelect));
 		if (!str || !str[0] || !UI_ParseColorStr(str, uis.selectColor))
 		{
-			uis.selectColor[0] = 1.0f;
-			uis.selectColor[1] = 1.0f;
-			uis.selectColor[2] = 0.0f;
-			uis.selectColor[3] = 1.0f;
+			UI_ParseColorStr("7A7A7A", uis.selectColor);
 		}
 	}
 

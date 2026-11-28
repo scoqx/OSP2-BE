@@ -226,7 +226,8 @@ void InGame_MenuInit(void)
 	s_ingame.vote.color                 = uis.themeColor;
 	s_ingame.vote.style                 = UI_CENTER | UI_SMALLFONT;
 	trap_GetConfigString(CS_SERVERINFO, info, MAX_INFO_STRING);
-	if (atoi(Info_ValueForKey(info, "g_allowVote")) == 0
+	if (!Info_ValueForKey(info, "voteflags")[0]
+	        || atoi(Info_ValueForKey(info, "g_allowVote")) == 0
 	        || trap_Cvar_VariableValue("ui_gametype") == GT_SINGLE_PLAYER)
 	{
 		s_ingame.vote.generic.flags |= QMF_GRAYED;
@@ -346,6 +347,12 @@ UI_InGameMenu
 */
 void UI_InGameMenu(void)
 {
+	if (BEUI_Active())
+	{
+		BEUI_OpenInGameMenu();
+		return;
+	}
+
 	// force as top level menu
 	uis.menusp = 0;
 

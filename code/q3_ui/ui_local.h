@@ -301,6 +301,7 @@ extern void MainMenu_Cache(void);
 extern void UI_MainMenu(void);
 extern void UI_InitThemeColors(void);
 extern qboolean UI_ParseColorStr(const char* str, vec4_t out);
+extern qboolean Osp2Be_ColorFromChar(char code, vec4_t out);
 extern void UI_RegisterCvars(void);
 extern void UI_UpdateCvars(void);
 
@@ -309,6 +310,9 @@ extern void UI_UpdateCvars(void);
 //
 extern void UI_CreditMenu(void);
 extern void UI_CreditMenu2(void);
+
+#define UI_FOOTER_BE_LABEL "OSP2-BE (Black Edition), 2025-2026, diwoc"
+#define UI_FOOTER_Q3_LABEL "Quake III Arena(c) 1999-2000, Id Software, Inc.  All Rights Reserved"
 extern void UI_SuperHUDConfigMenu(void);
 
 //
@@ -366,7 +370,8 @@ extern void UI_OSPDrawStringNew(float x, float y, const char* string, const vec4
                                 vec4_t background, vec4_t border, vec4_t borderColor);
 extern int UI_OSPTextFitLineWidth640(const char* lineStart, const char* lineEnd, float charWidth,
                                      int proportional, float maxWidth640);
-extern float UI_OSPCharWidth640(char sym, float charWidth, int proportional);
+extern float UI_OSPCharWidth640(char sym, float charWidth, float charHeight, int proportional);
+extern float UI_OSPTextWidth640(const char* string, float charWidth, float charHeight);
 extern int UI_OSPTextCountWrappedLines640(const char* text, float charWidth, int proportional,
         float maxWidth640);
 extern void UI_OSPDrawFrame(float x, float y, float w, float h, vec4_t borderSize, vec4_t color, qboolean inner);
@@ -659,6 +664,31 @@ typedef struct
 	qboolean        freezeActive;
 	vec4_t          freezeColor;
 	qhandle_t       freezeShader;
+
+	/* shadow mark under the feet (BE new menu player preview) */
+	qboolean        drawShadow;
+	qhandle_t       shadowShader;
+	vec4_t          shadowColor;
+	qboolean        shadowStatic;   /* cg_shadows -1: not turned with the legs */
+
+	/* BE new menu player preview: floor under the feet, so the shadow shows */
+	qboolean        drawPlatform;
+	/* powerup shell (quad / battle suit) over body and gun; color for the dye shaders */
+	qboolean        shellActive;
+	qhandle_t       shellShader;
+	vec4_t          shellColor;
+	/* cg_drawHitBox box around the model: edge (top/bottom) and side shaders */
+	qboolean        hitBoxActive;
+	qhandle_t       hitBoxEdgeShader;
+	qhandle_t       hitBoxSideShader;
+	vec4_t          hitBoxColor;
+	/* cg_playerXray silhouette instead of the model (specXrayOccluded), colors per part */
+	qboolean        xrayActive;
+	qhandle_t       xrayShader;
+	byte            xrayLegs[4];
+	byte            xrayTorso[4];
+	byte            xrayHead[4];
+	byte            xrayWeapon[4];
 } playerInfo_t;
 
 void UI_DrawPlayer(float x, float y, float w, float h, playerInfo_t* pi, int time);
@@ -712,6 +742,7 @@ typedef struct
 	vec4_t              themeColor2;
 	vec4_t              selectColor;
 	vec4_t              bannerColor;
+	vec4_t              textColor;      /* ui_textColor: BE new menu labels */
 	int                 menuBgStyle;
 	int                 menuBgStyleModCount;
 	qboolean            engineFontAtlas;
@@ -867,6 +898,9 @@ void            trap_CL_UI_RankUserRequestLogout(void);
 int             trap_UI_GetValue_Q3E(int cmd, char* value, int valueSize, const char* key);
 int             trap_UI_RegisterFontAtlas_Q3E(int cmd, const char* faceName, int pointSize, const char* alphabet, fontAtlasInfo_t* out);
 int             trap_UI_SetDescription_Q3E(int cmd, const char* name, const char* description);
+int             trap_UI_DrawBlurPic_Q3E(int cmd, float x, float y, float w, float h, float s1, float t1, float s2, float t2, qhandle_t hShader, float radius, float alpha);
+qboolean        UI_BlurAvailable(void);
+qboolean        UI_DrawBlur(float x, float y, float w, float h, float s1, float t1, float s2, float t2, qhandle_t hShader, float radius, float alpha);
 #endif
 
 void            UI_SetCvarDescription(const char* name, const char* description);
@@ -935,6 +969,7 @@ typedef enum
 } awardType_t;
 
 const char* UI_GetArenaInfoByNumber(int num);
+const char* UI_GetArenaInfoByIndex(int index);
 const char* UI_GetArenaInfoByMap(const char* map);
 const char* UI_GetSpecialArenaInfo(const char* tag);
 int UI_GetNumArenas(void);
@@ -1015,4 +1050,16 @@ void UI_RankStatusMenu(void);
 #define FRAME_CONFIRM_Y (ui_framesFullscreen.integer ? 0 : 118)
 #define FRAME_CONFIRM_W (ui_framesFullscreen.integer ? 640 : 359)
 #define FRAME_CONFIRM_H (ui_framesFullscreen.integer ? 480 : 256)
+
+//
+// ui_ospdrawtools.c: optional clip for the low-level pic call (pixels)
+//
+void UI_OSPDrawPic(float x, float y, float w, float h, float s1, float t1, float s2, float t2, qhandle_t hShader);
+void UI_SetDrawClip(float x0, float y0, float x1, float y1);
+void UI_ClearDrawClip(void);
+
+//
+// be_ui: BE new menu (be_newMenu)
+//
+#include "../be_ui/beui_public.h"
 #endif

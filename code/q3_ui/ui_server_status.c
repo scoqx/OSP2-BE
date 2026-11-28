@@ -1959,7 +1959,7 @@ static float UI_ServerStatus_TextSpanWidth640(const char* start, const char* end
 			continue;
 		}
 
-		ax += UI_OSPCharWidth640(*s, UI_STATUS_CHAR_WIDTH, 1);
+		ax += UI_OSPCharWidth640(*s, UI_STATUS_CHAR_WIDTH, UI_STATUS_CHAR_HEIGHT, 1);
 		s++;
 	}
 
@@ -1992,13 +1992,13 @@ static float UI_ServerStatus_ChangelogMarkerColumnWidth(void)
 	float           w;
 	float           wSym;
 
-	w = UI_OSPCharWidth640('*', UI_STATUS_CHAR_WIDTH, 1);
-	wSym = UI_OSPCharWidth640('+', UI_STATUS_CHAR_WIDTH, 1);
+	w = UI_OSPCharWidth640('*', UI_STATUS_CHAR_WIDTH, UI_STATUS_CHAR_HEIGHT, 1);
+	wSym = UI_OSPCharWidth640('+', UI_STATUS_CHAR_WIDTH, UI_STATUS_CHAR_HEIGHT, 1);
 	if (wSym > w)
 	{
 		w = wSym;
 	}
-	wSym = UI_OSPCharWidth640('-', UI_STATUS_CHAR_WIDTH, 1);
+	wSym = UI_OSPCharWidth640('-', UI_STATUS_CHAR_WIDTH, UI_STATUS_CHAR_HEIGHT, 1);
 	if (wSym > w)
 	{
 		w = wSym;

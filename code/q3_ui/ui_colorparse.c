@@ -22,9 +22,9 @@ static const ui_colorName_t ui_colorNames[] =
 	{ "cyan",    { 0.0f, 1.0f, 1.0f, 1.0f } },
 	{ "magenta", { 1.0f, 0.0f, 1.0f, 1.0f } },
 	{ "white",   { 1.0f, 1.0f, 1.0f, 1.0f } },
-	{ "grey",    { 0.5f, 0.5f, 0.5f, 1.0f } },
+	{ "grey",    { 0.25f, 0.25f, 0.25f, 1.0f } },
 	{ "gray",    { 0.5f, 0.5f, 0.5f, 1.0f } },
-	{ "orange",  { 1.0f, 0.43f, 0.0f, 1.0f } },
+	{ "orange",  { 1.0f, 0.5f, 0.0f, 1.0f } },
 	{ "pink",    { 1.0f, 0.75f, 0.8f, 1.0f } },
 	{ NULL,      { 0.0f, 0.0f, 0.0f, 1.0f } }
 };

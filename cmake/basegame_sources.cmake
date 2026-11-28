@@ -213,6 +213,53 @@ set(UI_SOURCES
     ${SOURCE_DIR}/q3_ui/ui_votemenu_fraglimit.c
     ${SOURCE_DIR}/q3_ui/ui_votemenu_timelimit.c
     ${SOURCE_DIR}/q3_ui/ui_votemenu_custom.c
+    ${SOURCE_DIR}/be_ui/beui_main.c
+    ${SOURCE_DIR}/be_ui/beui_overrides.c
+    ${SOURCE_DIR}/be_ui/uikit/uik_screen.c
+    ${SOURCE_DIR}/be_ui/uikit/uik_core.c
+    ${SOURCE_DIR}/be_ui/uikit/uik_draw.c
+    ${SOURCE_DIR}/be_ui/uikit/uik_widgets.c
+    ${SOURCE_DIR}/be_ui/uikit/uik_flags.c
+    ${SOURCE_DIR}/be_ui/uikit/uik_colorpicker.c
+    ${SOURCE_DIR}/be_ui/uikit/uik_confirm.c
+    ${SOURCE_DIR}/be_ui/uikit/uik_textedit.c
+    ${SOURCE_DIR}/be_ui/uikit/uik_table.c
+    ${SOURCE_DIR}/be_ui/screens/beui_list.c
+    ${SOURCE_DIR}/be_ui/screens/beui_preview.c
+    ${SOURCE_DIR}/be_ui/screens/beui_fxpreview.c
+    ${SOURCE_DIR}/be_ui/screens/beui_mainmenu.c
+    ${SOURCE_DIR}/be_ui/screens/beui_ingame.c
+    ${SOURCE_DIR}/be_ui/screens/beui_settings.c
+    ${SOURCE_DIR}/be_ui/screens/beui_layout.c
+    ${SOURCE_DIR}/be_ui/screens/beui_settings_data.c
+    ${SOURCE_DIR}/be_ui/screens/beui_cvar_desc.c
+    ${SOURCE_DIR}/be_ui/screens/beui_player.c
+    ${SOURCE_DIR}/be_ui/screens/beui_models.c
+    ${SOURCE_DIR}/be_ui/screens/beui_crosshair.c
+    ${SOURCE_DIR}/be_ui/screens/beui_colors.c
+    ${SOURCE_DIR}/be_ui/screens/beui_serverlist.c
+    ${SOURCE_DIR}/be_ui/screens/beui_favdns.c
+    ${SOURCE_DIR}/be_ui/screens/beui_favcards.c
+    ${SOURCE_DIR}/be_ui/screens/beui_servers.c
+    ${SOURCE_DIR}/be_ui/screens/beui_demos.c
+    ${SOURCE_DIR}/be_ui/screens/beui_superhud.c
+    ${SOURCE_DIR}/be_ui/screens/beui_bots.c
+    ${SOURCE_DIR}/be_ui/screens/beui_team.c
+    ${SOURCE_DIR}/be_ui/screens/beui_ttwheel.c
+    ${SOURCE_DIR}/be_ui/screens/beui_maps.c
+    ${SOURCE_DIR}/be_ui/screens/beui_vote_data.c
+    ${SOURCE_DIR}/be_ui/screens/beui_vote.c
+    ${SOURCE_DIR}/be_ui/screens/beui_createserver.c
+    ${SOURCE_DIR}/be_ui/screens/beui_solo.c
+    ${SOURCE_DIR}/be_ui/screens/beui_serverinfo.c
+    ${SOURCE_DIR}/be_ui/screens/beui_connect.c
+    ${SOURCE_DIR}/be_ui/screens/beui_shud_meta.c
+    ${SOURCE_DIR}/be_ui/screens/beui_shud_doc.c
+    ${SOURCE_DIR}/be_ui/screens/beui_shud_props.c
+    ${SOURCE_DIR}/be_ui/screens/beui_shud_edit.c
+    ${SOURCE_DIR}/be_ui/shared/be_loadscreen.c
+    ${SOURCE_DIR}/be_ui/shared/be_msg.c
+    ${SOURCE_DIR}/be_ui/shared/be_demoscan.c
     ${SOURCE_DIR}/game/bg_lib.c
     ${SOURCE_DIR}/game/bg_misc.c
 )
@@ -267,6 +314,15 @@ set(UI_HEADERS
     ${SOURCE_DIR}/q3_ui/ui_status_sign.h
     ${SOURCE_DIR}/q3_ui/ui_server_status.h
     ${SOURCE_DIR}/q3_ui/ui_fav_server.h
+    ${SOURCE_DIR}/be_ui/beui_public.h
+    ${SOURCE_DIR}/be_ui/beui_local.h
+    ${SOURCE_DIR}/be_ui/screens/beui_shud.h
+    ${SOURCE_DIR}/be_ui/screens/beui_shud_ui.h
+    ${SOURCE_DIR}/be_ui/shared/be_loadscreen.h
+    ${SOURCE_DIR}/be_ui/shared/be_msg.h
+    ${SOURCE_DIR}/be_ui/shared/be_huff_table.h
+    ${SOURCE_DIR}/be_ui/shared/be_demoscan.h
+    ${SOURCE_DIR}/be_ui/uikit/uikit.h
 
     ${COMMON_HEADERS}
 )

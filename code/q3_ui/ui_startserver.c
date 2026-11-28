@@ -40,9 +40,76 @@ START SERVER MENU *****
 #define ID_STARTSERVERBACK      17
 #define ID_STARTSERVERNEXT      18
 #define ID_MAPFILTER            19
+#define ID_SERVERTYPE           25  // 26
 
 #define MAPFILTER_CAPTION_CHARS 7  /* "Search:" */
 #define MAPFILTER_FIELD_CHARS   24
+
+/*
+ * Server mods differ a lot in gametypes and cvars, so the menu first picks which
+ * server mod it starts. Only OSP for now: the local server runs OSP's qagame
+ * (osp2-be builds it in code/qagame: OSP 1.03a as v1.03be, in zz-osp-pak8be.pk3).
+ */
+typedef enum
+{
+	SERVERTYPE_OSP,
+	SERVERTYPE_RUTHLESS,
+	SERVERTYPE_COUNT
+} serverType_t;
+
+typedef enum
+{
+	MODELIMIT_FRAG,     // fraglimit
+	MODELIMIT_CAPTURE,  // capturelimit
+	MODELIMIT_ROUND     // roundlimit (OSP copies it into fraglimit in round based gametypes)
+} modeLimit_t;
+
+typedef struct
+{
+	const char*  name;
+	int         gametype;   // g_gametype
+	int         freezetag;  // server_freezetag
+	int         matchbits;  // .arena "type" bits of the maps offered
+	const char*  uiPrefix;   // ui_<prefix>_<limit> / _timelimit / _friendly
+	modeLimit_t limit;
+} serverMode_t;
+
+typedef struct
+{
+	const char*          name;
+	const serverMode_t*  modes;
+	const char**         modeNames;
+} serverTypeInfo_t;
+
+/* OSP 1.03a: g_gametype 0/1/3/4/5, Freeze Tag is TDM + server_freezetag 1/2 */
+static const serverMode_t osp_modes[] =
+{
+	{ "Free For All",       GT_FFA,        0, (1 << GT_FFA) | (1 << GT_SINGLE_PLAYER), "ffa",     MODELIMIT_FRAG },
+	{ "Tournament",         GT_TOURNAMENT, 0, (1 << GT_TOURNAMENT),                    "tourney", MODELIMIT_FRAG },
+	{ "Team Deathmatch",    GT_TEAM,       0, (1 << GT_TEAM),                          "team",    MODELIMIT_FRAG },
+	{ "Capture the Flag",   GT_CTF,        0, (1 << GT_CTF),                           "ctf",     MODELIMIT_CAPTURE },
+	{ "Clan Arena",         GT_CA,         0, (1 << GT_TEAM) | (1 << GT_CA),           "ca",      MODELIMIT_ROUND },
+	{ "Freeze Tag",         GT_TEAM,       1, (1 << GT_TEAM),                          "ft",      MODELIMIT_FRAG },
+	{ "Freeze Tag Vanilla", GT_TEAM,       2, (1 << GT_TEAM),                          "ft",      MODELIMIT_FRAG },
+};
+
+static const char* osp_mode_items[] =
+{
+	"Free For All",
+	"Tournament",
+	"Team Deathmatch",
+	"Capture the Flag",
+	"Clan Arena",
+	"Freeze Tag",
+	"Freeze Tag Vanilla",
+	NULL
+};
+
+static const serverTypeInfo_t server_types[SERVERTYPE_COUNT] =
+{
+	{ "OSP",      osp_modes, osp_mode_items },
+	{ "RUTHLESS", NULL,      NULL },  // not supported yet, button is inactive
+};
 
 typedef struct
 {
@@ -52,6 +119,7 @@ typedef struct
 	menubitmap_s    framel;
 	menubitmap_s    framer;
 
+	menutext_s      servertype[SERVERTYPE_COUNT];
 	menulist_s      gametype;
 	menufield_s     mapfilter;
 	menubitmap_s    mappics[MAX_MAPSPERPAGE];
@@ -66,6 +134,7 @@ typedef struct
 	menubitmap_s    item_null;
 
 	qboolean        multiplayer;
+	serverType_t    serverType;
 	int             currentmap;
 	int             nummaps;
 	int             page;
@@ -78,14 +147,15 @@ typedef struct
 static startserver_t s_startserver;
 static qboolean s_startserver_mapfilterFocused;
 
-static const char* gametype_items[] =
+/*
+=================
+StartServer_CurrentMode
+=================
+*/
+static const serverMode_t* StartServer_CurrentMode(void)
 {
-	"Free For All",
-	"Tournament",
-	"Team Deathmatch",
-	"Capture the Flag",
-	NULL
-};
+	return &server_types[s_startserver.serverType].modes[s_startserver.gametype.curvalue];
+}
 
 /*
 =================
@@ -119,12 +189,6 @@ static qboolean StartServer_IsMapFilterEditKey(int key)
 
 	return qfalse;
 }
-
-static int gametype_remap[] = { GT_FFA, GT_TOURNAMENT, GT_TEAM, GT_CTF };
-static int gametype_remap2[] = {0, 1, 0, 2, 3};
-
-// use ui_servers2.c definition
-extern const char* punkbuster_items[];
 
 static void UI_ServerOptionsMenu(qboolean multiplayer);
 
@@ -177,6 +241,13 @@ static int GametypeBits(char* string)
 		if (Q_stricmp(token, "ctf") == 0)
 		{
 			bits |= 1 << GT_CTF;
+			continue;
+		}
+
+		// OSP server map lists accept "clanarena" maps in Clan Arena
+		if (Q_stricmp(token, "clanarena") == 0)
+		{
+			bits |= 1 << GT_CA;
 			continue;
 		}
 	}
@@ -430,11 +501,7 @@ static void StartServer_GametypeEvent(void* ptr, int event)
 
 	count = UI_GetNumArenas();
 	s_startserver.full_nummaps = 0;
-	matchbits = 1 << gametype_remap[s_startserver.gametype.curvalue];
-	if (gametype_remap[s_startserver.gametype.curvalue] == GT_FFA)
-	{
-		matchbits |= (1 << GT_SINGLE_PLAYER);
-	}
+	matchbits = StartServer_CurrentMode()->matchbits;
 	for (i = 0; i < count; i++)
 	{
 		info = UI_GetArenaInfoByNumber(i);
@@ -449,6 +516,75 @@ static void StartServer_GametypeEvent(void* ptr, int event)
 		s_startserver.full_nummaps++;
 	}
 	StartServer_ApplyMapFilter();
+}
+
+
+/*
+=================
+StartServer_SetServerType
+=================
+*/
+static void StartServer_SetServerType(serverType_t type)
+{
+	int i;
+
+	if (!server_types[type].modes)
+	{
+		return;
+	}
+
+	s_startserver.serverType = type;
+	for (i = 0; i < SERVERTYPE_COUNT; i++)
+	{
+		menutext_s* t = &s_startserver.servertype[i];
+
+		if (!server_types[i].modes)
+		{
+			t->generic.flags |= QMF_GRAYED | QMF_INACTIVE;
+		}
+		else if (i == type)
+		{
+			// selected one is drawn at full color, like the current tab in System Setup
+			t->generic.flags &= ~QMF_PULSEIFFOCUS;
+		}
+		else
+		{
+			t->generic.flags |= QMF_PULSEIFFOCUS;
+		}
+	}
+
+	s_startserver.gametype.itemnames = server_types[type].modeNames;
+	s_startserver.gametype.curvalue  = 0;
+	s_startserver.gametype.numitems  = 0;
+	while (s_startserver.gametype.itemnames[s_startserver.gametype.numitems])
+	{
+		s_startserver.gametype.numitems++;
+	}
+}
+
+
+/*
+=================
+StartServer_ServerTypeEvent
+=================
+*/
+static void StartServer_ServerTypeEvent(void* ptr, int event)
+{
+	serverType_t type;
+
+	if (event != QM_ACTIVATED)
+	{
+		return;
+	}
+
+	type = (serverType_t)(((menucommon_s*)ptr)->id - ID_SERVERTYPE);
+	if (type == s_startserver.serverType)
+	{
+		return;
+	}
+
+	StartServer_SetServerType(type);
+	StartServer_GametypeEvent(NULL, QM_ACTIVATED);
 }
 
 
@@ -483,7 +619,6 @@ static void StartServer_MenuEvent(void* ptr, int event)
 			break;
 
 		case ID_STARTSERVERNEXT:
-			trap_Cvar_SetValue("g_gameType", gametype_remap[s_startserver.gametype.curvalue]);
 			UI_ServerOptionsMenu(s_startserver.multiplayer);
 			break;
 
@@ -613,7 +748,23 @@ static void StartServer_MenuInit(void)
 	s_startserver.gametype.generic.id       = ID_GAMETYPE;
 	s_startserver.gametype.generic.x        = 320 - 24;
 	s_startserver.gametype.generic.y        = 368;
-	s_startserver.gametype.itemnames        = gametype_items;
+
+	/* server mod choice under the banner: OSP | RUTHLESS */
+	for (i = 0; i < SERVERTYPE_COUNT; i++)
+	{
+		menutext_s* t = &s_startserver.servertype[i];
+
+		t->generic.type     = MTYPE_PTEXT;
+		t->generic.flags    = (i == 0 ? QMF_RIGHT_JUSTIFY : QMF_LEFT_JUSTIFY) | QMF_PULSEIFFOCUS;
+		t->generic.id       = ID_SERVERTYPE + i;
+		t->generic.callback = StartServer_ServerTypeEvent;
+		t->generic.x        = (i == 0) ? 320 - 16 : 320 + 16;
+		t->generic.y        = 60;
+		t->string           = (char*)server_types[i].name;
+		t->style            = (i == 0) ? UI_RIGHT : UI_LEFT;
+		t->color            = uis.themeColor;
+	}
+	StartServer_SetServerType(SERVERTYPE_OSP);
 
 	{
 		int grid_w = MAX_MAPCOLS * 100 + (MAX_MAPCOLS - 1) * 4;
@@ -739,6 +890,10 @@ static void StartServer_MenuInit(void)
 	Menu_AddItem(&s_startserver.menu, &s_startserver.framel);
 	Menu_AddItem(&s_startserver.menu, &s_startserver.framer);
 
+	for (i = 0; i < SERVERTYPE_COUNT; i++)
+	{
+		Menu_AddItem(&s_startserver.menu, &s_startserver.servertype[i]);
+	}
 	Menu_AddItem(&s_startserver.menu, &s_startserver.gametype);
 	Menu_AddItem(&s_startserver.menu, &s_startserver.mapfilter);
 	for (i = 0; i < MAX_MAPSPERPAGE; i++)
@@ -861,6 +1016,7 @@ typedef struct
 	menubitmap_s        back;
 
 	qboolean            multiplayer;
+	const serverMode_t* mode;
 	int                 gametype;
 	char                mapnamebuffer[32];
 	char                playerNameBuffers[PLAYER_SLOTS][16];
@@ -868,8 +1024,6 @@ typedef struct
 	qboolean            newBot;
 	int                 newBotIndex;
 	char                newBotName[16];
-
-	menulist_s      punkbuster;
 } serveroptions_t;
 
 static serveroptions_t s_serveroptions;
@@ -940,11 +1094,34 @@ static qboolean BotAlreadySelected(const char* checkName)
 
 /*
 =================
+ServerOptions_LimitCvar
+
+Name of the mode's score limit cvar, also the suffix of its ui_<prefix>_ cvar
+=================
+*/
+static const char* ServerOptions_LimitCvar(const serverMode_t* mode)
+{
+	switch (mode->limit)
+	{
+		case MODELIMIT_CAPTURE:
+			return "capturelimit";
+		case MODELIMIT_ROUND:
+			return "roundlimit";
+		case MODELIMIT_FRAG:
+		default:
+			return "fraglimit";
+	}
+}
+
+
+/*
+=================
 ServerOptions_Start
 =================
 */
 static void ServerOptions_Start(void)
 {
+	const serverMode_t* mode;
 	int     timelimit;
 	int     fraglimit;
 	int     maxclients;
@@ -979,42 +1156,41 @@ static void ServerOptions_Start(void)
 		maxclients++;
 	}
 
-	switch (s_serveroptions.gametype)
+	// remember the menu values per mode
+	mode = s_serveroptions.mode;
+	if (mode->limit == MODELIMIT_CAPTURE)
 	{
-		case GT_FFA:
-		default:
-			trap_Cvar_SetValue("ui_ffa_fraglimit", fraglimit);
-			trap_Cvar_SetValue("ui_ffa_timelimit", timelimit);
-			break;
-
-		case GT_TOURNAMENT:
-			trap_Cvar_SetValue("ui_tourney_fraglimit", fraglimit);
-			trap_Cvar_SetValue("ui_tourney_timelimit", timelimit);
-			break;
-
-		case GT_TEAM:
-			trap_Cvar_SetValue("ui_team_fraglimit", fraglimit);
-			trap_Cvar_SetValue("ui_team_timelimit", timelimit);
-			trap_Cvar_SetValue("ui_team_friendly", friendlyfire);
-			break;
-
-		case GT_CTF:
-			trap_Cvar_SetValue("ui_ctf_capturelimit", flaglimit);
-			trap_Cvar_SetValue("ui_ctf_timelimit", timelimit);
-			trap_Cvar_SetValue("ui_ctf_friendly", friendlyfire);
-			break;
+		trap_Cvar_SetValue(va("ui_%s_%s", mode->uiPrefix, ServerOptions_LimitCvar(mode)), flaglimit);
+	}
+	else
+	{
+		trap_Cvar_SetValue(va("ui_%s_%s", mode->uiPrefix, ServerOptions_LimitCvar(mode)), fraglimit);
+	}
+	trap_Cvar_SetValue(va("ui_%s_timelimit", mode->uiPrefix), timelimit);
+	if (s_serveroptions.gametype >= GT_TEAM)
+	{
+		trap_Cvar_SetValue(va("ui_%s_friendly", mode->uiPrefix), friendlyfire);
 	}
 
+	// OSP server cvars (xq3osp g_main.c gameCvarTable)
+	trap_Cvar_SetValue("g_gametype", mode->gametype);
+	trap_Cvar_SetValue("server_freezetag", mode->freezetag);
 	trap_Cvar_SetValue("sv_maxclients", Com_Clamp(0, 12, maxclients));
 	trap_Cvar_SetValue("dedicated", Com_Clamp(0, 2, dedicated));
 	trap_Cvar_SetValue("timelimit", Com_Clamp(0, timelimit, timelimit));
-	trap_Cvar_SetValue("fraglimit", Com_Clamp(0, fraglimit, fraglimit));
+	if (mode->limit == MODELIMIT_ROUND)
+	{
+		// OSP copies roundlimit into fraglimit in round based gametypes
+		trap_Cvar_SetValue("roundlimit", Com_Clamp(0, fraglimit, fraglimit));
+	}
+	else
+	{
+		trap_Cvar_SetValue("fraglimit", Com_Clamp(0, fraglimit, fraglimit));
+	}
 	trap_Cvar_SetValue("capturelimit", Com_Clamp(0, flaglimit, flaglimit));
 	trap_Cvar_SetValue("g_friendlyfire", friendlyfire);
 	trap_Cvar_SetValue("sv_pure", pure);
 	trap_Cvar_Set("sv_hostname", s_serveroptions.hostname.field.buffer);
-
-	trap_Cvar_SetValue("sv_punkbuster", s_serveroptions.punkbuster.curvalue);
 
 	// the wait commands will allow the dedicated to take effect
 	info = UI_GetArenaInfoByNumber(s_startserver.maplist[ s_startserver.currentmap ]);
@@ -1293,7 +1469,7 @@ static void ServerOptions_LevelshotDraw(void* self)
 	UI_DrawString(x, y, s_serveroptions.mapnamebuffer, UI_CENTER | UI_SMALLFONT, color_orange);
 
 	y += SMALLCHAR_HEIGHT;
-	UI_DrawString(x, y, gametype_items[gametype_remap2[s_serveroptions.gametype]], UI_CENTER | UI_SMALLFONT, color_orange);
+	UI_DrawString(x, y, s_serveroptions.mode->name, UI_CENTER | UI_SMALLFONT, color_orange);
 }
 
 
@@ -1413,30 +1589,21 @@ static void ServerOptions_SetMenuItems(void)
 	char        mapname[MAX_NAMELENGTH];
 	const char*  info;
 
-	switch (s_serveroptions.gametype)
+	const serverMode_t* mode = s_serveroptions.mode;
+	const char*          limitCvar = va("ui_%s_%s", mode->uiPrefix, ServerOptions_LimitCvar(mode));
+
+	if (mode->limit == MODELIMIT_CAPTURE)
 	{
-		case GT_FFA:
-		default:
-			Com_sprintf(s_serveroptions.fraglimit.field.buffer, 4, "%i", (int)Com_Clamp(0, 999, trap_Cvar_VariableValue("ui_ffa_fraglimit")));
-			Com_sprintf(s_serveroptions.timelimit.field.buffer, 4, "%i", (int)Com_Clamp(0, 999, trap_Cvar_VariableValue("ui_ffa_timelimit")));
-			break;
-
-		case GT_TOURNAMENT:
-			Com_sprintf(s_serveroptions.fraglimit.field.buffer, 4, "%i", (int)Com_Clamp(0, 999, trap_Cvar_VariableValue("ui_tourney_fraglimit")));
-			Com_sprintf(s_serveroptions.timelimit.field.buffer, 4, "%i", (int)Com_Clamp(0, 999, trap_Cvar_VariableValue("ui_tourney_timelimit")));
-			break;
-
-		case GT_TEAM:
-			Com_sprintf(s_serveroptions.fraglimit.field.buffer, 4, "%i", (int)Com_Clamp(0, 999, trap_Cvar_VariableValue("ui_team_fraglimit")));
-			Com_sprintf(s_serveroptions.timelimit.field.buffer, 4, "%i", (int)Com_Clamp(0, 999, trap_Cvar_VariableValue("ui_team_timelimit")));
-			s_serveroptions.friendlyfire.curvalue = (int)Com_Clamp(0, 1, trap_Cvar_VariableValue("ui_team_friendly"));
-			break;
-
-		case GT_CTF:
-			Com_sprintf(s_serveroptions.flaglimit.field.buffer, 4, "%i", (int)Com_Clamp(0, 100, trap_Cvar_VariableValue("ui_ctf_capturelimit")));
-			Com_sprintf(s_serveroptions.timelimit.field.buffer, 4, "%i", (int)Com_Clamp(0, 999, trap_Cvar_VariableValue("ui_ctf_timelimit")));
-			s_serveroptions.friendlyfire.curvalue = (int)Com_Clamp(0, 1, trap_Cvar_VariableValue("ui_ctf_friendly"));
-			break;
+		Com_sprintf(s_serveroptions.flaglimit.field.buffer, 4, "%i", (int)Com_Clamp(0, 100, trap_Cvar_VariableValue(limitCvar)));
+	}
+	else
+	{
+		Com_sprintf(s_serveroptions.fraglimit.field.buffer, 4, "%i", (int)Com_Clamp(0, 999, trap_Cvar_VariableValue(limitCvar)));
+	}
+	Com_sprintf(s_serveroptions.timelimit.field.buffer, 4, "%i", (int)Com_Clamp(0, 999, trap_Cvar_VariableValue(va("ui_%s_timelimit", mode->uiPrefix))));
+	if (s_serveroptions.gametype >= GT_TEAM)
+	{
+		s_serveroptions.friendlyfire.curvalue = (int)Com_Clamp(0, 1, trap_Cvar_VariableValue(va("ui_%s_friendly", mode->uiPrefix)));
 	}
 
 	Q_strncpyz(s_serveroptions.hostname.field.buffer, UI_Cvar_VariableString("sv_hostname"), sizeof(s_serveroptions.hostname.field.buffer));
@@ -1524,8 +1691,8 @@ static void ServerOptions_MenuInit(qboolean multiplayer)
 
 	memset(&s_serveroptions, 0, sizeof(serveroptions_t));
 	s_serveroptions.multiplayer = multiplayer;
-	s_serveroptions.gametype = (int)Com_Clamp(0, GT_MAX_GAME_TYPE - 1, trap_Cvar_VariableValue("g_gameType"));
-	s_serveroptions.punkbuster.curvalue = Com_Clamp(0, 1, trap_Cvar_VariableValue("sv_punkbuster"));
+	s_serveroptions.mode = StartServer_CurrentMode();
+	s_serveroptions.gametype = s_serveroptions.mode->gametype;
 
 	ServerOptions_Cache();
 
@@ -1557,10 +1724,10 @@ static void ServerOptions_MenuInit(qboolean multiplayer)
 	s_serveroptions.picframe.focuspic           = GAMESERVER_SELECT;
 
 	y = 272;
-	if (s_serveroptions.gametype != GT_CTF)
+	if (s_serveroptions.mode->limit != MODELIMIT_CAPTURE)
 	{
 		s_serveroptions.fraglimit.generic.type       = MTYPE_FIELD;
-		s_serveroptions.fraglimit.generic.name       = "Frag Limit:";
+		s_serveroptions.fraglimit.generic.name       = (s_serveroptions.mode->limit == MODELIMIT_ROUND) ? "Round Limit:" : "Frag Limit:";
 		s_serveroptions.fraglimit.generic.flags      = QMF_NUMBERSONLY | QMF_PULSEIFFOCUS | QMF_SMALLFONT;
 		s_serveroptions.fraglimit.generic.x          = OPTIONS_X;
 		s_serveroptions.fraglimit.generic.y          = y;
@@ -1631,15 +1798,6 @@ static void ServerOptions_MenuInit(qboolean multiplayer)
 		s_serveroptions.hostname.field.widthInChars = 18;
 		s_serveroptions.hostname.field.maxchars     = 64;
 	}
-
-	y += BIGCHAR_HEIGHT + 2;
-	s_serveroptions.punkbuster.generic.type         = MTYPE_SPINCONTROL;
-	s_serveroptions.punkbuster.generic.name         = "Punkbuster:";
-	s_serveroptions.punkbuster.generic.flags            = QMF_PULSEIFFOCUS | QMF_SMALLFONT;
-	s_serveroptions.punkbuster.generic.id           = 0;
-	s_serveroptions.punkbuster.generic.x                = OPTIONS_X;
-	s_serveroptions.punkbuster.generic.y                = y;
-	s_serveroptions.punkbuster.itemnames                = punkbuster_items;
 
 	y = 80;
 	s_serveroptions.botSkill.generic.type           = MTYPE_SPINCONTROL;
@@ -1746,7 +1904,7 @@ static void ServerOptions_MenuInit(qboolean multiplayer)
 		}
 	}
 
-	if (s_serveroptions.gametype != GT_CTF)
+	if (s_serveroptions.mode->limit != MODELIMIT_CAPTURE)
 	{
 		Menu_AddItem(&s_serveroptions.menu, &s_serveroptions.fraglimit);
 	}
@@ -1772,8 +1930,6 @@ static void ServerOptions_MenuInit(qboolean multiplayer)
 	Menu_AddItem(&s_serveroptions.menu, &s_serveroptions.back);
 	Menu_AddItem(&s_serveroptions.menu, &s_serveroptions.next);
 	Menu_AddItem(&s_serveroptions.menu, &s_serveroptions.go);
-
-	Menu_AddItem(&s_serveroptions.menu, (void*) &s_serveroptions.punkbuster);
 
 	ServerOptions_SetMenuItems();
 }

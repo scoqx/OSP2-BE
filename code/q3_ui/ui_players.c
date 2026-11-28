@@ -466,22 +466,16 @@ static void UI_PlayerAnimation(playerInfo_t* pi, int* legsOld, int* legs, float*
 
 	if (pi->freezeActive)
 	{
-		if (pi->legs.animation)
+		/* frozen body stands still: idle legs, standing torso (not the first frame of
+		   whatever plays now - a freshly loaded model is mid-jump) */
+		int torsoAnim = pi->torsoAnim & ~ANIM_TOGGLEBIT;
+
+		if (torsoAnim != TORSO_STAND && torsoAnim != TORSO_STAND2)
 		{
-			pi->legs.oldFrame = pi->legs.frame = pi->legs.animation->firstFrame;
+			torsoAnim = TORSO_STAND;
 		}
-		else
-		{
-			pi->legs.oldFrame = pi->legs.frame = 0;
-		}
-		if (pi->torso.animation)
-		{
-			pi->torso.oldFrame = pi->torso.frame = pi->torso.animation->firstFrame;
-		}
-		else
-		{
-			pi->torso.oldFrame = pi->torso.frame = 0;
-		}
+		pi->legs.oldFrame = pi->legs.frame = pi->animations[LEGS_IDLE].firstFrame;
+		pi->torso.oldFrame = pi->torso.frame = pi->animations[torsoAnim].firstFrame;
 		pi->legs.backlerp = 0.0f;
 		pi->torso.backlerp = 0.0f;
 		pi->legsAnimationTimer = 0;
@@ -858,6 +852,152 @@ static void UI_AddFrozenOverlay(const refEntity_t* source, const playerInfo_t* p
 	trap_R_AddRefEntityToScene(&overlay);
 }
 
+/* quad / battle suit shell over a body part or the gun, like CG_AddRefEntityWithPowerups */
+static void UI_AddShellEntity(const refEntity_t* source, const playerInfo_t* pi)
+{
+	refEntity_t shell;
+
+	if (!pi->shellActive || !pi->shellShader || !source->hModel)
+	{
+		return;
+	}
+
+	shell = *source;
+	shell.customSkin = 0;
+	shell.customShader = pi->shellShader;
+	shell.shaderRGBA[0] = UI_ColorFloatToByte(pi->shellColor[0]);
+	shell.shaderRGBA[1] = UI_ColorFloatToByte(pi->shellColor[1]);
+	shell.shaderRGBA[2] = UI_ColorFloatToByte(pi->shellColor[2]);
+	shell.shaderRGBA[3] = 0xff;
+
+	trap_R_AddRefEntityToScene(&shell);
+}
+
+/* cg_playerXray preview: the part as a flat silhouette in its x-ray color */
+static qboolean UI_XrayPart(refEntity_t* ent, const playerInfo_t* pi, const byte* rgba)
+{
+	if (!pi->xrayActive || !pi->xrayShader)
+	{
+		return qfalse;
+	}
+	ent->customSkin = 0;
+	ent->customShader = pi->xrayShader;
+	ent->shaderRGBA[0] = rgba[0];
+	ent->shaderRGBA[1] = rgba[1];
+	ent->shaderRGBA[2] = rgba[2];
+	ent->shaderRGBA[3] = rgba[3];
+	trap_R_AddRefEntityToScene(ent);
+	return qtrue;
+}
+
+static void UI_HitBoxQuad(qhandle_t shader, polyVert_t verts[4], const vec3_t a, const vec3_t b, const vec3_t c, const vec3_t d)
+{
+	VectorCopy(a, verts[0].xyz);
+	VectorCopy(b, verts[1].xyz);
+	VectorCopy(c, verts[2].xyz);
+	VectorCopy(d, verts[3].xyz);
+	trap_R_AddPolyToScene(shader, 4, verts);
+}
+
+/* cg_drawHitBox: stock Q3 box (-15 -15 -24, 15 15 32) less 1 unit, like CG_AddHitBox */
+static void UI_AddHitBox(const vec3_t origin, const playerInfo_t* pi)
+{
+	polyVert_t verts[4];
+	vec3_t     c[8];
+	int        i;
+
+	if (!pi->hitBoxActive || !pi->hitBoxEdgeShader || !pi->hitBoxSideShader)
+	{
+		return;
+	}
+
+	for (i = 0; i < 4; i++)
+	{
+		verts[i].st[0] = (i >= 2) ? 1.0f : 0.0f;
+		verts[i].st[1] = (i == 1 || i == 2) ? 1.0f : 0.0f;
+		verts[i].modulate[0] = UI_ColorFloatToByte(pi->hitBoxColor[0]);
+		verts[i].modulate[1] = UI_ColorFloatToByte(pi->hitBoxColor[1]);
+		verts[i].modulate[2] = UI_ColorFloatToByte(pi->hitBoxColor[2]);
+		verts[i].modulate[3] = 0xff;
+	}
+
+	/* 0..3 top, 4..7 bottom */
+	for (i = 0; i < 8; i++)
+	{
+		c[i][0] = origin[0] + ((i & 3) == 0 || (i & 3) == 3 ? 14.0f : -14.0f);
+		c[i][1] = origin[1] + ((i & 3) >= 2 ? 14.0f : -14.0f);
+		c[i][2] = origin[2] + (i < 4 ? 31.0f : -23.0f);
+	}
+
+	UI_HitBoxQuad(pi->hitBoxEdgeShader, verts, c[0], c[1], c[2], c[3]);
+	UI_HitBoxQuad(pi->hitBoxEdgeShader, verts, c[7], c[6], c[5], c[4]);
+	UI_HitBoxQuad(pi->hitBoxSideShader, verts, c[3], c[2], c[6], c[7]);
+	UI_HitBoxQuad(pi->hitBoxSideShader, verts, c[2], c[1], c[5], c[6]);
+	UI_HitBoxQuad(pi->hitBoxSideShader, verts, c[0], c[3], c[7], c[4]);
+	UI_HitBoxQuad(pi->hitBoxSideShader, verts, c[1], c[0], c[4], c[5]);
+}
+
+/*
+Floor square under the feet and a wall behind the model, the same texture.
+Opaque, so the shadow mark (a decal) is drawn over the floor. The camera looks
+along +x: the back is +x, the right of the screen -y.
+*/
+#define UI_PLATFORM_DEPTH   40.0f   /* wall this far behind the model */
+
+static void UI_PlatformVert(polyVert_t* v, float x, float y, float z, float s, float t, int light)
+{
+	v->xyz[0] = x;
+	v->xyz[1] = y;
+	v->xyz[2] = z;
+	/* one texture tile per 128 units, as on the maps */
+	v->st[0] = s / 128.0f;
+	v->st[1] = t / 128.0f;
+	v->modulate[0] = v->modulate[1] = v->modulate[2] = (byte)(light < 0 ? 0 : light > 255 ? 255 : light);
+	v->modulate[3] = 0xff;
+}
+
+/* tanX / tanY: half field of view; the floor and the wall reach the box edges */
+static void UI_AddPlatform(const vec3_t origin, float floorZ, float tanX, float tanY)
+{
+	polyVert_t verts[4];
+	qhandle_t  shader;
+	float      x1 = origin[0] + UI_PLATFORM_DEPTH;
+	float      x0 = 4.0f;                              /* right in front of the camera */
+	float      halfW = x1 * tanX * 1.1f + 8.0f;        /* wall width at its distance */
+	float      y0 = -halfW;
+	float      y1 = halfW;
+	float      top = x1 * tanY * 1.1f + 8.0f;          /* above the view top */
+
+	shader = trap_R_RegisterShaderNoMip("gfx/be_ui/platform");
+	if (!shader)
+	{
+		return;
+	}
+
+	/* floor: clockwise seen from above (the face looks up); lighter at the back */
+	UI_PlatformVert(&verts[0], x1, y1, floorZ, x1, y1, 240);
+	UI_PlatformVert(&verts[1], x1, y0, floorZ, x1, y0, 240);
+	UI_PlatformVert(&verts[2], x0, y0, floorZ, x0, y0, 140);
+	UI_PlatformVert(&verts[3], x0, y1, floorZ, x0, y1, 140);
+	trap_R_AddPolyToScene(shader, 4, verts);
+
+	{
+		qhandle_t wall = trap_R_RegisterShaderNoMip("gfx/be_ui/wall");
+
+		if (wall)
+		{
+			shader = wall;
+		}
+	}
+
+	/* wall at the back edge: clockwise seen from the camera; darker toward the top */
+	UI_PlatformVert(&verts[0], x1, y1, top, -y1, -top, 120);
+	UI_PlatformVert(&verts[1], x1, y0, top, -y0, -top, 120);
+	UI_PlatformVert(&verts[2], x1, y0, floorZ, -y0, -floorZ, 200);
+	UI_PlatformVert(&verts[3], x1, y1, floorZ, -y1, -floorZ, 200);
+	trap_R_AddPolyToScene(shader, 4, verts);
+}
+
 static void UI_DrawCandleAtTag(const refEntity_t* torso, qboolean blueFlame)
 {
 	polyVert_t verts[4];
@@ -1111,9 +1251,13 @@ void UI_DrawPlayer(float x, float y, float w, float h, playerInfo_t* pi, int tim
 	legs.renderfx = renderfx;
 	VectorCopy(legs.origin, legs.oldorigin);
 
-	trap_R_AddRefEntityToScene(&legs);
-	UI_AddOutlineEntity(&legs, pi);
-	UI_AddFrozenOverlay(&legs, pi);
+	if (!UI_XrayPart(&legs, pi, pi->xrayLegs))
+	{
+		trap_R_AddRefEntityToScene(&legs);
+		UI_AddOutlineEntity(&legs, pi);
+		UI_AddFrozenOverlay(&legs, pi);
+		UI_AddShellEntity(&legs, pi);
+	}
 
 	if (!legs.hModel)
 	{
@@ -1152,9 +1296,13 @@ void UI_DrawPlayer(float x, float y, float w, float h, playerInfo_t* pi, int tim
 
 	torso.renderfx = renderfx;
 
-	trap_R_AddRefEntityToScene(&torso);
-	UI_AddOutlineEntity(&torso, pi);
-	UI_AddFrozenOverlay(&torso, pi);
+	if (!UI_XrayPart(&torso, pi, pi->xrayTorso))
+	{
+		trap_R_AddRefEntityToScene(&torso);
+		UI_AddOutlineEntity(&torso, pi);
+		UI_AddFrozenOverlay(&torso, pi);
+		UI_AddShellEntity(&torso, pi);
+	}
 
 	//
 	// add the head
@@ -1187,9 +1335,13 @@ void UI_DrawPlayer(float x, float y, float w, float h, playerInfo_t* pi, int tim
 
 	head.renderfx = renderfx;
 
-	trap_R_AddRefEntityToScene(&head);
-	UI_AddOutlineEntity(&head, pi);
-	UI_AddFrozenOverlay(&head, pi);
+	if (!UI_XrayPart(&head, pi, pi->xrayHead))
+	{
+		trap_R_AddRefEntityToScene(&head);
+		UI_AddOutlineEntity(&head, pi);
+		UI_AddFrozenOverlay(&head, pi);
+		UI_AddShellEntity(&head, pi);
+	}
 
 	if (!pi->freezeActive)
 	{
@@ -1215,7 +1367,11 @@ void UI_DrawPlayer(float x, float y, float w, float h, playerInfo_t* pi, int tim
 				gun.shaderRGBA[2] = UI_ColorFloatToByte(pi->customWeaponColor[2]);
 				gun.shaderRGBA[3] = UI_ColorFloatToByte(pi->customWeaponColor[3]);
 			}
-			trap_R_AddRefEntityToScene(&gun);
+			if (!UI_XrayPart(&gun, pi, pi->xrayWeapon))
+			{
+				trap_R_AddRefEntityToScene(&gun);
+				UI_AddShellEntity(&gun, pi);
+			}
 		}
 
 		//
@@ -1242,13 +1398,16 @@ void UI_DrawPlayer(float x, float y, float w, float h, playerInfo_t* pi, int tim
 
 			UI_PositionRotatedEntityOnTag(&barrel, &gun, pi->weaponModel, "tag_barrel");
 
-			trap_R_AddRefEntityToScene(&barrel);
+			if (!UI_XrayPart(&barrel, pi, pi->xrayWeapon))
+			{
+				trap_R_AddRefEntityToScene(&barrel);
+			}
 		}
 
 		//
 		// add muzzle flash
 		//
-		if (!pi->useCandleWeapon && dp_realtime <= pi->muzzleFlashTime && pi->currentWeapon != WP_NONE)
+		if (!pi->useCandleWeapon && !pi->xrayActive && dp_realtime <= pi->muzzleFlashTime && pi->currentWeapon != WP_NONE)
 		{
 			if (pi->flashModel)
 			{
@@ -1275,6 +1434,56 @@ void UI_DrawPlayer(float x, float y, float w, float h, playerInfo_t* pi, int tim
 	if (pi->chat)
 	{
 		UI_PlayerFloatSprite(pi, origin, trap_R_RegisterShaderNoMip("sprites/balloon3"));
+	}
+
+	if (pi->drawPlatform)
+	{
+		UI_AddPlatform(origin, origin[2] + mins[2], tan(DEG2RAD(refdef.fov_x) * 0.5f), tan(DEG2RAD(refdef.fov_y) * 0.5f));
+	}
+	UI_AddHitBox(origin, pi);
+
+	//
+	// shadow mark under the feet, like cgame (radius 24, colored by vertex)
+	//
+	if (pi->drawShadow && pi->shadowShader)
+	{
+		polyVert_t verts[4];
+		vec3_t     axisF;
+		vec3_t     axisR;
+		float      yaw;
+		byte       c[4];
+		int        k;
+
+		yaw = pi->shadowStatic ? 0.0f : DEG2RAD(pi->legs.yawAngle);
+		axisF[0] = cos(yaw) * 24.0f;
+		axisF[1] = sin(yaw) * 24.0f;
+		axisF[2] = 0.0f;
+		axisR[0] = -axisF[1];
+		axisR[1] = axisF[0];
+		axisR[2] = 0.0f;
+
+		c[0] = UI_ColorFloatToByte(pi->shadowColor[0]);
+		c[1] = UI_ColorFloatToByte(pi->shadowColor[1]);
+		c[2] = UI_ColorFloatToByte(pi->shadowColor[2]);
+		c[3] = 255;
+
+		for (k = 0; k < 4; k++)
+		{
+			/* clockwise seen from above: the face looks up (counter-clockwise is culled) */
+			float sf = (k == 0 || k == 3) ? -1.0f : 1.0f;
+			float sr = (k < 2) ? 1.0f : -1.0f;
+
+			verts[k].xyz[0] = origin[0] + axisF[0] * sf + axisR[0] * sr;
+			verts[k].xyz[1] = origin[1] + axisF[1] * sf + axisR[1] * sr;
+			verts[k].xyz[2] = origin[2] + mins[2] + 0.5f;
+			verts[k].st[0] = (sf + 1.0f) * 0.5f;
+			verts[k].st[1] = (sr + 1.0f) * 0.5f;
+			verts[k].modulate[0] = c[0];
+			verts[k].modulate[1] = c[1];
+			verts[k].modulate[2] = c[2];
+			verts[k].modulate[3] = c[3];
+		}
+		trap_R_AddPolyToScene(pi->shadowShader, 4, verts);
 	}
 
 	//

@@ -370,11 +370,13 @@ static void UI_DemoClick(void)
 		{
 			r = va("demo \"%s/%s\"\n", s + 1, d->file_name);
 			trap_Cvar_Set("ui_lastDemo", va("%s/%s", s + 1, d->file_name));
+			trap_Cvar_Set("ui_beDemo", va("%s/%s", s + 1, d->file_name));   /* demo panel: seek back */
 		}
 		else
 		{
 			r = va("demo \"%s\"\n", d->file_name);
 			trap_Cvar_Set("ui_lastDemo", d->file_name);
+			trap_Cvar_Set("ui_beDemo", d->file_name);
 		}
 		trap_Cmd_ExecuteText(EXEC_APPEND, r);
 	}

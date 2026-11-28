@@ -53,9 +53,6 @@ static creditsmenu_t    s_credits2;
 
 static float y_pos = 0;
 static float y_step = DEFAULT_YSTEP;
-static char oldMusicVolume[16];
-static float creditsMusicLastVolume;
-static qboolean creditsMusicHover;
 static qboolean p_taunt;
 static qboolean p_stand;
 static int old_uis;
@@ -85,11 +82,7 @@ static qboolean bonesWinAnimPlayed;
 static qhandle_t uiCreditsCandleFlameShader;
 static qhandle_t uiCreditsCandleFlameShaderBlue;
 
-#define CREDITS2_MUSIC_TRACK "music/TZ_Inc_Free_Song.ogg"
-#define CREDITS2_MUSIC_BTN_X 620
-#define CREDITS2_MUSIC_BTN_Y 462
-#define CREDITS2_MUSIC_BTN_W 72
-#define CREDITS2_MUSIC_BTN_H 18
+
 
 static const int rocketVictimModelIndices[3] = { 3, 4, 5 };
 static const float rocketVictimCenters[3][2] =
@@ -453,8 +446,6 @@ static void UI_CreditMenu2_RocketImpact(void)
 			trap_S_StartLocalSound(s_credits2.perfectSound, CHAN_ANNOUNCER);
 			perfectPlayed = qtrue;
 
-			/* stop music and credits scrolling */
-			trap_Cmd_ExecuteText(EXEC_APPEND, "stopmusic;");
 		}
 	}
 
@@ -667,39 +658,6 @@ static void UI_CreditMenu2_DrawEasterEffects(void)
 	}
 }
 
-static qboolean UI_CreditMenu2_IsMusicEnabled(void)
-{
-	return trap_Cvar_VariableValue("s_musicvolume") > 0.0f;
-}
-
-static void UI_CreditMenu2_ToggleMusic(void)
-{
-	float currentMusicVolume;
-	float totalVolume;
-
-	currentMusicVolume = trap_Cvar_VariableValue("s_musicvolume");
-	if (currentMusicVolume > 0.0f)
-	{
-		creditsMusicLastVolume = currentMusicVolume;
-		trap_Cvar_SetValue("s_musicvolume", 0);
-		trap_Cmd_ExecuteText(EXEC_APPEND, "stopmusic;");
-		return;
-	}
-
-	if (creditsMusicLastVolume <= 0.0f)
-	{
-		totalVolume = trap_Cvar_VariableValue("s_volume");
-		creditsMusicLastVolume = totalVolume * 0.25f;
-	}
-	if (creditsMusicLastVolume <= 0.0f)
-	{
-		creditsMusicLastVolume = 0.25f;
-	}
-
-	trap_Cvar_SetValue("s_musicvolume", creditsMusicLastVolume);
-	trap_Cmd_ExecuteText(EXEC_APPEND, va("music %s", CREDITS2_MUSIC_TRACK));
-}
-
 /*
 =================
 UI_CreditMenu2_Key
@@ -735,16 +693,8 @@ static sfxHandle_t UI_CreditMenu2_Key(int key)
 		return 0;
 	}
 
-	if (key == K_MOUSE1 && creditsMusicHover)
-	{
-		UI_CreditMenu2_ToggleMusic();
-		return 0;
-	}
-
 	if (key == K_MOUSE2 || key == K_ESCAPE || key == K_SPACE || key == K_ENTER)
 	{
-		trap_Cmd_ExecuteText(EXEC_APPEND, va("s_musicvolume %s; stopmusic;", oldMusicVolume));
-
 		UI_PopMenu();
 		return 0;
 	}
@@ -899,43 +849,6 @@ UI_CreditMenu2_Draw
 #define DRAW_GSTEP1(x) DRAW_G(x) STEP_Y1()
 #define DRAW_GTITLESTEP(x) DRAW_GTITLE(x) STEP_YTITLE()
 
-static void UI_CreditMenu2_DrawMusicButton(void)
-{
-	vec4_t musicColor;
-
-	creditsMusicHover = UI_CursorInRect(
-	                        CREDITS2_MUSIC_BTN_X - CREDITS2_MUSIC_BTN_W,
-	                        CREDITS2_MUSIC_BTN_Y,
-	                        CREDITS2_MUSIC_BTN_W,
-	                        CREDITS2_MUSIC_BTN_H
-	                    );
-
-	if (creditsMusicHover)
-	{
-		musicColor[0] = 1.0f;
-		musicColor[1] = 1.0f;
-		musicColor[2] = 1.0f;
-		musicColor[3] = 1.0f;
-	}
-	else if (UI_CreditMenu2_IsMusicEnabled())
-	{
-		musicColor[0] = 0.55f;
-		musicColor[1] = 0.55f;
-		musicColor[2] = 0.55f;
-		musicColor[3] = 1.0f;
-	}
-	else
-	{
-		musicColor[0] = 0.10f;
-		musicColor[1] = 0.10f;
-		musicColor[2] = 0.10f;
-		musicColor[3] = 1.0f;
-	}
-
-	UI_OSPDrawStringNew(CREDITS2_MUSIC_BTN_X, CREDITS2_MUSIC_BTN_Y, "MUSIC", musicColor, color_black,
-	                    BECHAR_SIZE_WIDTH, BECHAR_SIZE_HEIGHT, SCREEN_WIDTH, DS_PROPORTIONAL | DS_HRIGHT | DS_SHADOW, NULL, NULL, NULL);
-}
-
 static void UI_CreditMenu2_Draw(void)
 {
 	float       y;
@@ -957,8 +870,8 @@ static void UI_CreditMenu2_Draw(void)
 	if (font_loaded)
 	{
 		int fontIndex;
-		fontIndex = UI_FontIndexFromCvar(&ui_beCreditsFont);
-		if (!UI_FontAvailable(fontIndex))
+		fontIndex = UI_FontIndexFromCvar(&be_newMenuFont);
+		if (!UI_FontAvailable(fontIndex) || !UI_FontLoaded(fontIndex))
 		{
 			fontIndex = 2; /* fallback to sansman */
 		}
@@ -1032,9 +945,6 @@ static void UI_CreditMenu2_Draw(void)
 		DRAW_WSTEP1("https://github.com/ernie/trinity")
 		DRAW_WSTEP1("")
 		DRAW_WSTEP1("")
-		DRAW_WSTEP1("Music:")
-		DRAW_WSTEP1("TZ-Inc. - Free Song")
-		DRAW_WSTEP1("")
 		DRAW_WSTEP1("")
 		DRAW_RSTEP1("Quake III Arena")
 		DRAW_WSTEP1("Id Software, Inc.")
@@ -1063,7 +973,6 @@ static void UI_CreditMenu2_Draw(void)
 		                    16.0f, 24.0f, SCREEN_WIDTH, DS_PROPORTIONAL | DS_HCENTER | DS_SHADOW, NULL, NULL, NULL);
 	}
 
-	UI_CreditMenu2_DrawMusicButton();
 }
 
 
@@ -1087,14 +996,13 @@ void UI_CreditMenu2(void)
 		UI_LoadFonts();
 	}
 
-	/* Update and select font from cvar */
+	/* credits text uses the menu font (be_newMenuFont) */
 	{
 		int fontIndex;
-		fontIndex = UI_FontIndexFromCvar(&ui_beCreditsFont);
+		fontIndex = UI_FontIndexFromCvar(&be_newMenuFont);
 		if (!UI_FontLoaded(fontIndex))
 		{
 			fontIndex = 2; /* fallback to sansman */
-			trap_Cvar_Set("ui_beCreditsFont", "2");
 		}
 		if (UI_FontLoaded(fontIndex))
 		{
@@ -1137,18 +1045,5 @@ void UI_CreditMenu2(void)
 	if (fps)
 		y_step = 125.0f / fps * DEFAULT_YSTEP;
 
-	trap_Cvar_VariableStringBuffer("s_musicvolume", oldMusicVolume, sizeof(oldMusicVolume));
-	/* set to 10% of s_volume if music is off, only when that would be > 0 */
-	{
-		float totalVol, musicVol;
-		totalVol = trap_Cvar_VariableValue("s_volume");
-		musicVol = totalVol * 0.25f;
-		if (!trap_Cvar_VariableValue("s_musicvolume") && musicVol > 0.0f)
-			trap_Cvar_SetValue("s_musicvolume", musicVol);
-	}
-
-	creditsMusicLastVolume = trap_Cvar_VariableValue("s_musicvolume");
-	creditsMusicHover = qfalse;
-	trap_Cmd_ExecuteText(EXEC_APPEND, va("music %s", CREDITS2_MUSIC_TRACK));
 
 }

@@ -1,0 +1,64 @@
+// Tips of the connection / loading screen (be_newMenu 1).
+// One tip a line, shown in one or two lines: keep it under 150 characters.
+// English only: the menu fonts have no Cyrillic.
+
+// players
+Can't see enemies? Give them one bright model and color: main menu, Player, Enemy.
+An outline makes enemies stand out on dark maps. Turn it on in Player, Enemy, Draw outline.
+Give your team and the enemies different model colors, so you know at once who to shoot.
+Dead bodies in the way? Settings, Players & Team, Hide dead bodies.
+Your own jump sound hides enemy steps. Turn it off in Player, You, Mute own jump.
+
+// aim
+Every weapon can have its own crosshair: Settings, Crosshair, Per weapon (Advanced mode).
+The crosshair can flash or grow when you hit someone: Settings, Crosshair, Hit reaction.
+Try a crosshair right in the menu: the preview in Settings, Crosshair shows hits too.
+The crosshair can show your health by its color: Settings, Crosshair, Color by health (Advanced mode).
+Beam covers your aim? Hide the crosshair while firing it: Settings, Crosshair, Hide while firing LG (Advanced mode).
+Zoom feels too fast? Settings, Controls has a separate sensitivity for it.
+
+// weapons
+Too much weapon on the screen? Settings, Visuals, Weapon in hand: make it a ghost or hide it.
+Rail, lightning, plasma and grenades can have your own color: main menu, Player, You.
+Out of ammo in a fight? Skip empty weapons in Settings, Controls.
+A weapon can run its own commands when you take it, another field of view for example: Settings, Game, Automation (Advanced).
+
+// map and items
+New on this map? Turn on Spawn points and Teleporter exits in Settings, Visuals, Map.
+Items are easier to see with Bright items in Settings, Visuals, Items.
+Ghosts of taken items show where an item will come back: Settings, Visuals, Items.
+Noisy map? Settings, Sound, World can mute the map sounds and leave the fight.
+
+// sound
+Hit sounds can change pitch with the damage you did: Settings, Sound, Hits & Frags.
+A frag has its own sound, pick the one you like in Settings, Sound, Hits & Frags.
+
+// team
+The screen edge markers show where your teammates are when you don't see them: Settings, Players & Team.
+Bind the team task wheel in Settings, Controls and tell your team what to do without typing.
+Want to keep your teammates' own models, but not all of them? Player, Team, Own models.
+
+// HUD
+Want another HUD? Pick a ready one in the game: menu, SUPERHUD.
+Chat and stats windows can be dragged and resized: Settings, HUD, Window layout.
+Bind Show stats in Settings, Controls: damage and accuracy of every player in one window.
+Health colors tell how hurt you are without reading the number: Settings, HUD, Health & Armor.
+The Low ammo warning and the Timer are in Settings, HUD, On screen.
+The chat window keeps the history and has emoji: Settings, HUD, Chat window.
+
+// after death and spectating
+Wonder how you died? Kill cam shows it through the eyes of the killer: Settings, Game, Kill cam.
+Kill cam in the way? Press fire or Esc to skip it.
+Spectating: turn on Always follow someone alive and you will never look at a corpse.
+Spectating a duel? Follow the killer switches to the winner by itself: Settings, Game, Spectating.
+Never lose a good match: Settings, Game, At match end saves a demo or a screenshot by itself.
+
+// network
+High ping? Instant hits shows your hits at once on servers with unlagged: Settings, Game, Hits & Prediction.
+
+// menu
+Favourite servers are shown in the main menu with the map, players and ping. One click and you are in.
+Settings have a search: type what you need and it is found in every category.
+Not sure what a setting does? Hold the mouse over it for a second.
+Make the menu yours: colors and fonts are in Settings, Menu.
+SERVER INFO in the game menu shows the rules, the physics and what the server allows.

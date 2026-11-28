@@ -1,0 +1,30 @@
+# Cvars removed from the new menu for good.
+#
+# gen_menu_cvars.py never puts these into the settings, whatever the
+# category rules or overrides say. To bring one back, delete its line here.
+# Format: <cvar or prefix*>  <reason>     ('#' starts a comment)
+
+# old OSP HUD: font sizes of the classic HUD elements
+cf_*                         old OSP HUD font sizes
+
+# old OSP HUD: read only by cg_osphud.c
+ch_CrosshairNamesLeft        old OSP HUD only
+ch_drawFlagNames             old OSP HUD only
+ch_drawHealthMeters          old OSP HUD only
+ch_graphs                    old OSP HUD only
+ch_Pickupitem                old OSP HUD only
+ch_StatusbarFormat           old OSP HUD only
+ch_statusbarStyle            old OSP HUD only
+ch_TeamBackground            old OSP HUD only
+ch_TeamCrosshairHealth       old OSP HUD only
+ch_Teamoverlay               old OSP HUD only
+ch_weaponList                old OSP HUD only
+ch_weaponListBackground      old OSP HUD only
+ch_weaponListDrawAll         old OSP HUD only
+ch_weaponListFlash           old OSP HUD only
+ch_Weaponswitch              old OSP HUD only
+
+# players
+cg_forceModel                useless
+cg_teamColors                old combined colors; cg_teamModelColors / cg_teamRailColors replace it
+cg_enemyColors               old combined colors; cg_enemyModelColors / cg_enemyRailColors replace it
