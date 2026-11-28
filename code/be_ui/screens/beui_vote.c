@@ -696,7 +696,7 @@ static qboolean BVO_Tile(const char* idStr, const uikRect_t* r, qboolean chosen,
 		*again = (clicked && chosen && (UIK_NavActivate(id) || UIK_LastClickDouble())) ? qtrue : qfalse;
 	}
 	UIK_RoundRect(UIK_RR_LIST, r->x, r->y, r->w, r->h,
-	              chosen ? uik_theme.accentBg : (UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover)), NULL);
+	              UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover), NULL);
 	if (chosen || hot)
 	{
 		UIK_RoundRect(UIK_RR_LIST, r->x, r->y, r->w, r->h, NULL, uik_theme.highlight);

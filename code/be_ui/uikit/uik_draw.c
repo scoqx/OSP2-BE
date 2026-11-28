@@ -107,8 +107,7 @@ void UIK_FillRect(float x, float y, float w, float h, const vec4_t color)
 
 void UIK_SelectRow(float x, float y, float w, float h)
 {
-	UIK_RoundRect(UIK_RR_ROW, x, y, w, h, uik_theme.selectBg, NULL);
-	UIK_FillRect(x, y + 2.0f, 2.0f, h - 4.0f, uik_theme.accent);
+	UIK_RoundRect(UIK_RR_ROW, x, y, w, h, NULL, uik_theme.highlight);
 }
 
 void UIK_DrawFrame(float x, float y, float w, float h, float t, const vec4_t color)

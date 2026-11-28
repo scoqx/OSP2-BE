@@ -1391,7 +1391,7 @@ void UIK_DropdownDraw(void)
 			qboolean on = UIK_FlagsHas(udd.flagSet, (int)trap_Cvar_VariableValue(udd.cvar), items[i]);
 
 			UIK_RoundRect(UIK_RR_BOX, row.x + 6.0f, row.y + 2.0f, 10.0f, 10.0f,
-			              on ? uik_theme.accentBg : uik_theme.fieldBg, UIK_HOT(over, uik_theme.accent));
+			              uik_theme.fieldBg, UIK_HOT(over, uik_theme.accent));
 			if (on)
 			{
 				UIK_Icon(UIK_ICON_CHECK, row.x + 6.0f, row.y + 2.0f, 10.0f, 10.0f, uik_theme.text);
@@ -2316,7 +2316,7 @@ qboolean UIK_Segmented(const char* idStr, const char* const* names, int count, i
 
 		if (sel)
 		{
-			UIK_RoundRect(UIK_RR_DDROW, seg.x + 2.0f, seg.y + 2.0f, seg.w - 4.0f, seg.h - 4.0f, uik_theme.accentBg, NULL);
+			UIK_RoundRect(UIK_RR_DDROW, seg.x + 2.0f, seg.y + 2.0f, seg.w - 4.0f, seg.h - 4.0f, NULL, uik_theme.highlight);
 		}
 		else if (hot)
 		{
@@ -2356,8 +2356,8 @@ qboolean UIK_IconChip(const char* idStr, qhandle_t icon, qboolean on, float x, f
 	hot = UIK_NavItemH(id, &r) || UIK_IsHot(id);
 
 	uik_FaintFrame(frame);
-	UIK_RoundRect(UIK_RR_FIELD, r.x, r.y, r.w, r.h, on ? uik_theme.accentBg : (UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover)),
-	              UIK_HOT(hot, frame));
+	UIK_RoundRect(UIK_RR_FIELD, r.x, r.y, r.w, r.h, UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover),
+	              on ? uik_theme.highlight : UIK_HOT(hot, frame));
 	if (icon)
 	{
 		UIK_Image(icon, r.x + 1.0f, r.y + 1.0f, r.w - 2.0f, r.h - 2.0f,
@@ -2396,8 +2396,8 @@ qboolean UIK_ChipEx(const char* label, qboolean on, float x, float y, float minW
 	hot = UIK_NavItemH(id, &r) || UIK_IsHot(id);
 
 	uik_FaintFrame(frame);
-	UIK_RoundRect(UIK_RR_FIELD, r.x, r.y, r.w, r.h, on ? uik_theme.accentBg : (UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover)),
-	              UIK_HOT(hot, frame));
+	UIK_RoundRect(UIK_RR_FIELD, r.x, r.y, r.w, r.h, UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover),
+	              on ? uik_theme.highlight : UIK_HOT(hot, frame));
 	UIK_Text(r.x + r.w * 0.5f, r.y + r.h * 0.5f, label, UIK_TEXT_SMALL,
 	         UIK_HOT(on || hot, uik_theme.textDim), UIK_ALIGN_CENTER | UIK_VCENTER);
 

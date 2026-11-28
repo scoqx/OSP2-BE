@@ -509,7 +509,6 @@ static float BSO_DrawMaps(float y)
 		if (n == bso.arena && !locked)
 		{
 			UIK_RoundRect(UIK_RR_PANEL, cx - 4.0f, y - 4.0f, cardW + 8.0f, r.h + 8.0f, NULL, uik_theme.highlight);
-			UIK_RoundRect(UIK_RR_PANEL, cx - 5.0f, y - 5.0f, cardW + 10.0f, r.h + 10.0f, NULL, uik_theme.highlight);
 		}
 		else
 		{
@@ -560,7 +559,7 @@ static void BSO_Portrait(float x, float y, qhandle_t icon, const char* name, qbo
 	const float pad = 6.0f;   /* the square icon stays inside the round corners */
 
 	/* rounded plate; the player's own one tinted with the accent */
-	UIK_RoundRect(UIK_RR_PANEL, x, y, BSO_PORTRAIT, BSO_PORTRAIT, you ? uik_theme.accentBg : uik_theme.fieldBg,
+	UIK_RoundRect(UIK_RR_PANEL, x, y, BSO_PORTRAIT, BSO_PORTRAIT, uik_theme.fieldBg,
 	              you ? uik_theme.accent : NULL);
 	if (icon)
 	{
@@ -650,7 +649,7 @@ static float BSO_DrawSkill(float y)
 		}
 		hot = UIK_IsHotNav(id);
 
-		UIK_RoundRect(UIK_RR_FIELD, r.x, r.y, r.w, r.h, on ? uik_theme.accentBg : (hot ? uik_theme.rowHover : uik_theme.fieldBg),
+		UIK_RoundRect(UIK_RR_FIELD, r.x, r.y, r.w, r.h, hot ? uik_theme.rowHover : uik_theme.fieldBg,
 		              on ? uik_theme.highlight : NULL);
 		if (icon)
 		{

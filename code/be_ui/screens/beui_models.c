@@ -341,7 +341,7 @@ static qboolean BMD_DrawSkins(void)
 		}
 		hot = UIK_IsHotNav(id);
 
-		UIK_RoundRect(UIK_RR_LIST, tile.x, tile.y, tile.w, tile.h, sel ? uik_theme.accentBg : (UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover)), NULL);
+		UIK_RoundRect(UIK_RR_LIST, tile.x, tile.y, tile.w, tile.h, UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover), NULL);
 		if (sel || hot)
 		{
 			UIK_RoundRect(UIK_RR_LIST, tile.x, tile.y, tile.w, tile.h, NULL, uik_theme.highlight);

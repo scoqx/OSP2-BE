@@ -505,7 +505,7 @@ static void BBT_DrawTile(bbtBot_t* b, const uikRect_t* tile, uikId_t id, qboolea
 	}
 
 	UIK_RoundRect(UIK_RR_LIST, tile->x, tile->y, tile->w, tile->h,
-	              sel ? uik_theme.accentBg : (UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover)), NULL);
+	              UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover), NULL);
 	if (sel || hot)
 	{
 		UIK_RoundRect(UIK_RR_LIST, tile->x, tile->y, tile->w, tile->h, NULL, uik_theme.highlight);

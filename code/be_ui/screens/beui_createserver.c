@@ -1068,7 +1068,7 @@ static void BCS_DrawGrid(void)
 		hot = UIK_IsHotNav(id);
 
 		UIK_RoundRect(UIK_RR_LIST, tile.x, tile.y, tile.w, tile.h,
-		              sel ? uik_theme.accentBg : (UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover)), NULL);
+		              UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover), NULL);
 		UIK_Image(BCS_Shot(map, qfalse), tile.x + 3.0f, tile.y + 3.0f, tile.w - 6.0f, (tile.w - 6.0f) * 0.75f, NULL);
 		if (sel || hot)
 		{

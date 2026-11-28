@@ -410,7 +410,7 @@ static qboolean BTW_ListRow(int n, const uikRect_t* list, qboolean current, uikR
 	if (current || hot)
 	{
 		UIK_RoundRect(UIK_RR_DDROW, row->x, row->y, row->w, row->h,
-		              current ? uik_theme.accentBg : uik_theme.rowHover, NULL);
+		              hot ? uik_theme.rowHover : NULL, current ? uik_theme.highlight : NULL);
 	}
 	return clicked;
 }
@@ -542,7 +542,7 @@ static void BTW_DrawWheel(qboolean center)
 		hot = (UIK_IsHot(id) || UIK_IsHot(xid)) ? qtrue : qfalse;
 
 		UIK_RoundRect(UIK_RR_BUTTON, r.x, r.y, r.w, r.h,
-		              open ? uik_theme.accentBg : (hot ? uik_theme.buttonHotBg : uik_theme.fieldBg),
+		              hot ? uik_theme.buttonHotBg : uik_theme.fieldBg,
 		              open ? uik_theme.highlight : UIK_EDGE(hot));
 
 		if (empty)
