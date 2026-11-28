@@ -16,6 +16,7 @@ void* CG_SHUDElementFollowMessageCreate(const superhudConfig_t* config)
 
 
 	CG_SHUDTextMakeContext(&element->config, &element->ctx);
+	CG_SHUDTextApplyClip(&element->config, &element->ctx);
 	CG_SHUDFillAndFrameForText(&element->config, &element->ctx);
 
 	return element;
@@ -29,6 +30,14 @@ void CG_SHUDElementFollowMessageRoutine(void* context)
 	if (cg_killcamState == CG_KILLCAM_REPLAY)
 	{
 		element->ctx.text = CG_KillcamFollowText();
+		CG_SHUDTextPrint(&element->config, &element->ctx);
+		return;
+	}
+
+	/* a demo watched with another player or the free camera */
+	if (CG_DemoPlayer_Following())
+	{
+		element->ctx.text = CG_DemoPlayer_FollowText();
 		CG_SHUDTextPrint(&element->config, &element->ctx);
 		return;
 	}

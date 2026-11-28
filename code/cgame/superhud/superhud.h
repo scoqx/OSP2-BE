@@ -27,6 +27,12 @@ void CG_SHUDEventTempAccuracy(int weapon, float accuracy);
 
 void CG_SHUDChatRestore(void);
 
+/* superhud_edit.c: the editor of the ui is open */
+extern qboolean shudEditActive;
+extern qboolean shudEditShowAll;
+void CG_SHUDEdit_f(void);
+void CG_SHUDEditFrame(void);
+
 #ifdef __cplusplus
 }
 #endif

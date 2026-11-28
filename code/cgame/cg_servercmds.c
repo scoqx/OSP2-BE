@@ -379,6 +379,12 @@ void CG_QLMovementUpdate(void)
 {
 	const char* pmoveInfo = CG_ConfigString(CS_OSP2BE_QL_PMOVEINFO);
 
+	if (cgs.gamename_unfreeze)
+	{
+		cgs.qlMovement = qfalse;
+		return;
+	}
+
 	cgs.qlMovement = pmoveInfo[0] ? qtrue : qfalse;
 	if (cgs.qlMovement)
 	{
@@ -514,6 +520,8 @@ void CG_ParseServerinfo(void)
 	int timelimitVal = 0;
 
 	info = CG_ConfigString(CS_SERVERINFO);
+	/* OSP2-BE's own OSP qagame (code/qagame) */
+	cgs.osp.isOSPbe = Q_stricmp(Info_ValueForKey(info, "gameversion"), "OSP v1.03be") == 0;
 	val = Info_ValueForKey(info, "g_gametype");
 	cgs.gametype = atoi(val);
 	trap_Cvar_Set("g_gametype", va("%i", cgs.gametype));
@@ -570,12 +578,10 @@ void CG_ParseServerinfo(void)
 	CG_CvarTouch("cl_timenudge");
 
 	CG_ParseSysteminfo();
-#if 0
 	if (cgs.gamename_unfreeze)
 	{
 		CG_ApplyUnfreezePhysFromServerinfo();
 	}
-#endif
 }
 
 /*
@@ -610,36 +616,26 @@ void CG_SetConfigValues(void)
 
 	s = CG_ConfigString(CS_SCORES1);
 	cgs.scores1 = atoi(s);
-	cgs.osp.osp_teamcount1 = -1;
-	Q_sscanf(s, "%i %i", &cgs.scores1, &cgs.osp.osp_teamcount1);
-#if 0
 	if (!cgs.gamename_unfreeze)
 	{
 		cgs.osp.osp_teamcount1 = -1;
 		Q_sscanf(s, "%i %i", &cgs.scores1, &cgs.osp.osp_teamcount1);
 	}
-#endif
 	s_prevScores1 = cgs.scores1;
 
 	s = CG_ConfigString(CS_SCORES2);
 	cgs.scores2 = atoi(s);
-	cgs.osp.osp_teamcount2 = -1;
-	Q_sscanf(s, "%i %i", &cgs.scores2, &cgs.osp.osp_teamcount2);
-#if 0
 	if (!cgs.gamename_unfreeze)
 	{
 		cgs.osp.osp_teamcount2 = -1;
 		Q_sscanf(s, "%i %i", &cgs.scores2, &cgs.osp.osp_teamcount2);
 	}
-#endif
 	s_prevScores2 = cgs.scores2;
-#if 0
 	if (cgs.gamename_unfreeze)
 	{
 		cgs.osp.osp_teamcount1 = atoi(CG_ConfigString(CS_REDPLAYERALIVE));
 		cgs.osp.osp_teamcount2 = atoi(CG_ConfigString(CS_BLUEPLAYERALIVE));
 	}
-#endif
 
 	cgs.osp.lastStandingSoundPlayed1 = (cgs.osp.osp_teamcount1 == 1);
 	cgs.osp.lastStandingSoundPlayed2 = (cgs.osp.osp_teamcount2 == 1);
@@ -793,21 +789,6 @@ static void CG_ConfigStringModified(void)
 			osp = &cgs.osp;
 
 			Q_sscanf(str, "%i", &newScore);
-			if (teamNum == 1)
-			{
-				osp->osp_teamcount1 = -1;
-				Q_sscanf(str, "%i %i", &newScore, &osp->osp_teamcount1);
-				if (osp->osp_teamcount1 != 1)
-					osp->lastStandingSoundPlayed1 = qfalse;
-			}
-			else
-			{
-				osp->osp_teamcount2 = -1;
-				Q_sscanf(str, "%i %i", &newScore, &osp->osp_teamcount2);
-				if (osp->osp_teamcount2 != 1)
-					osp->lastStandingSoundPlayed2 = qfalse;
-			}
-#if 0
 			if (!cgs.gamename_unfreeze)
 			{
 				if (teamNum == 1)
@@ -825,7 +806,6 @@ static void CG_ConfigStringModified(void)
 						osp->lastStandingSoundPlayed2 = qfalse;
 				}
 			}
-#endif
 			if (cgs.gametype == GT_TEAM && CG_OSPIsGameTypeFreeze() && *prevScore != newScore)
 			{
 				CG_ClearRoundSpecificTeamTaskMarks();
@@ -835,24 +815,20 @@ static void CG_ConfigStringModified(void)
 		}
 		break;
 		case CS_REDPLAYERALIVE:
-#if 0
 			if (cgs.gamename_unfreeze)
 			{
 				cgs.osp.osp_teamcount1 = atoi(str);
 				if (cgs.osp.osp_teamcount1 != 1)
 					cgs.osp.lastStandingSoundPlayed1 = qfalse;
 			}
-#endif
 			break;
 		case CS_BLUEPLAYERALIVE:
-#if 0
 			if (cgs.gamename_unfreeze)
 			{
 				cgs.osp.osp_teamcount2 = atoi(str);
 				if (cgs.osp.osp_teamcount2 != 1)
 					cgs.osp.lastStandingSoundPlayed2 = qfalse;
 			}
-#endif
 			break;
 		case CS_LEVEL_START_TIME:
 			cgs.levelStartTime = atoi(str);
@@ -860,6 +836,8 @@ static void CG_ConfigStringModified(void)
 		case CS_VOTE_TIME:
 			cgs.voteTime = atoi(str);
 			cgs.voteModified = qtrue;
+			/* end of the vote on the clock of the UI, for the CALL VOTE window */
+			trap_Cvar_Set("ui_voteEnd", va("%i", cgs.voteTime ? trap_Milliseconds() + VOTE_TIME - (cg.time - cgs.voteTime) : 0));
 			break;
 		case CS_VOTE_YES:
 			cgs.voteYes = atoi(str);
@@ -950,6 +928,10 @@ static void CG_ConfigStringModified(void)
 		{
 			int value;
 
+			if (cgs.gamename_unfreeze)
+			{
+				break;
+			}
 			value = atoi(str);
 			cgs.osp.gameTypeFreeze = (value == 2) ? 2 : (value != 0);
 			CG_ApplyRoundWarmupConfig();
@@ -966,12 +948,10 @@ static void CG_ConfigStringModified(void)
 			CG_UpdateDamageInfoAllowed();
 			break;
 		case CS_OSP2BE_TOURNEY_RESTRICTIONS:
-#if 0
 			if (cgs.gamename_unfreeze)
 			{
 				break;
 			}
-#endif
 			cgs.beTourneyMode = atoi(str);
 			CG_BETourneyRestrict();
 			break;
@@ -983,37 +963,28 @@ static void CG_ConfigStringModified(void)
 			CG_PredictInfoUpdate();
 			break;
 		case CS_OSP2BE_HITBOX:
-#if 0
 			if (cgs.gamename_unfreeze)
 			{
 				break;
 			}
-#endif
 			CG_ParseHitboxConfigString(str);
 			break;
 		case CS_OSP2BE_MOVEMENT_LOCK:
-#if 0
 			if (cgs.gamename_unfreeze)
 			{
 				break;
 			}
-#endif
 			CG_ParseMovementLockConfigString(str);
 			break;
 		default:
 			if (num >= CS_OSP2BE_ITEM_CATALOG0 && num <= CS_OSP2BE_ITEM_CATALOG_LAST)
 			{
-				CG_SpectatorItems_OnConfigStringChanged();
-				CG_ShadowItems_OnConfigStringChanged();
-				CG_MapCatalog_OnConfigStringChanged();
-#if 0
 				if (!cgs.gamename_unfreeze)
 				{
 					CG_SpectatorItems_OnConfigStringChanged();
 					CG_ShadowItems_OnConfigStringChanged();
 					CG_MapCatalog_OnConfigStringChanged();
 				}
-#endif
 			}
 			else if (num >= CS_MODELS && num < CS_MODELS + MAX_MODELS)
 			{
@@ -3105,6 +3076,18 @@ void CG_ServerCommand(void)
 	if (!Q_stricmp(cmd, "altoken") || !Q_stricmp(cmd, "altoken_rot"))
 	{
 		CG_BE_Autologin_ServerCommand(cmd);
+		return;
+	}
+
+	/* Devotion LG knockback prediction (ruthless g_predictLightningKnockback) */
+	if (!Q_stricmp(cmd, "lgkb"))
+	{
+		CG_LightningKnockbackCommand();
+		return;
+	}
+	if (!Q_stricmp(cmd, "lgkbclear"))
+	{
+		CG_LightningKnockbackClearCommand();
 		return;
 	}
 

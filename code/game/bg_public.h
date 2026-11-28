@@ -143,6 +143,50 @@ extern "C" {
 #define CS_OSP2BE_QL_PMOVEINFO                 940
 #define CS_OSP2BE_QL_WEAPONINFO                941
 
+/* Server settings flags, read by cgame and by the server info screen of ui */
+/* CS 888 (CS_OSP2BE_DISABLED_FEATURES), names: CG_PrintDisabledFeatures, beui_serverinfo.c */
+#define CG_BE_TEAM_FOE_WH       (1 << 0) // 1
+#define CG_BE_MODELSOUND        (1 << 1) // 2
+#define CG_BE_ALT_GRENADES      (1 << 2) // 4
+#define CG_BE_ENEMYLIGHTNING    (1 << 3) // 8
+#define CG_BE_MARK_TEAMMATE     (1 << 4) // 16
+#define CG_BE_ALT_SHADOW        (1 << 5) // 32
+#define CG_BE_ALT_BLOOD         (1 << 6) // 64
+#define CG_BE_PLASMAGUN_COLOR     (1 << 7) // 128
+#define CG_BE_OUTLINE           (1 << 8) // 256
+#define CG_BE_TEAM_INDICATOR    (1 << 9) // 512
+#define CG_BE_DAMAGEINFO        (1 << 10) // 1024
+#define CG_BE_FULLBRIGHT        (1 << 11) // 2048
+#define CG_BE_TEAMTASKS         (1 << 12) // 4096
+#define CG_BE_NO_EXPLOSIONS     (1 << 13) // 8192
+#define CG_BE_TEAM_FROZEN       (1 << 14) // 16384
+#define CG_BE_HUD_MARKERS       (1 << 15) // 32768
+#define CG_BE_METAL_FOOTSTEPS   (1 << 16) // 65536
+#define CG_BE_AUTOJUMP          (1 << 17) // 131072
+#define CG_BE_HITBOX            (1 << 18) // 262144
+#define CG_BE_KILLCAM           (1 << 19) // 524288
+
+/* CS 889 (CS_OSP2BE_TOURNEY_RESTRICTIONS) */
+#define OSP2BE_TOURNEY_MODE_FPS_LOCK              (1 << 0) // 1 - com_maxfps 125/250, locked during match
+
+/* CS 806 (CS_OSP_SERVER_MODE) */
+#define  OSP_SERVER_MODE_VQ3      0
+#define  OSP_SERVER_MODE_PROMODE  1
+#define  OSP_SERVER_MODE_CQ3      2
+#define  OSP_SERVER_MODE_CPMA     4
+#define  OSP_SERVER_MODE_PROMODE_OPT1      0x11
+#define  OSP_SERVER_MODE_PROMODE_OPT2      0x21
+
+/* CS 807 (CS_OSP_CUSTOM_CLIENT) */
+#define OSP_CUSTOM_CLIENT_ALT_WEAPON_FLAG      (1 << 2) // 4
+#define OSP_CUSTOM_CLIENT_OSP_HUD_FLAG         (1 << 3) // 8
+#define OSP_CUSTOM_CLIENT_TIMER_FLAG           (1 << 4) // 16
+#define OSP_CUSTOM_CLIENT_MAXFPS_FLAG          (1 << 5) // 32
+
+/* CS 874 (CS_OSP_CUSTOM_CLIENT2) */
+#define OSP_CUSTOM_CLIENT_2_ENABLE_DMG_INFO     (1 << 0) // 1
+#define OSP_CUSTOM_CLIENT_2_MAXFPS_RESTRICTED   (1 << 1) // 2
+
 /* Client predict physics branch (cgs.pmoveMode); game code uses pmode_q3msk_lock */
 #define PMODE_OSP                              0
 #define PMODE_BASEQ3A                          1
@@ -818,8 +862,9 @@ typedef enum
 	TEAMTASK_REDFLAG,           // 25
 	TEAMTASK_BLUEFLAG,          // 26
 	TEAMTASK_REDFLAG_CARRIER,   // 27
-	TEAMTASK_BLUEFLAG_CARRIER   // 28
-	// Free IDs: 29, 30, 31
+	TEAMTASK_BLUEFLAG_CARRIER,  // 28
+	TEAMTASK_THANKS             // 29
+	// Free IDs: 30, 31
 } teamtask_t;
 
 // means of death
@@ -1032,6 +1077,88 @@ void    BG_TouchJumpPad(playerState_t* ps, entityState_t* jumppad);
 
 void    BG_PlayerStateToEntityState(playerState_t* ps, entityState_t* s, qboolean snap);
 void    BG_PlayerStateToEntityStateExtraPolate(playerState_t* ps, entityState_t* s, int time, qboolean snap);
+
+/*
+ * Devotion LG knockback prediction (lgkb / lgkbclear server commands).
+ * The lightning push is applied later, on a victim command both sides still
+ * agree on. vel[] is in units of 1/LG_KNOCKBACK_VEL_SCALE.
+ * Must stay byte-identical in ruthless-server and OSP2-BE.
+ */
+#define LG_KNOCKBACK_SLOTS		96
+#define LG_KNOCKBACK_VEL_SCALE	100
+
+typedef struct lgKnockbackCmd_s {
+	int			applyTime;
+	int			vel[3];
+	int			pmTime;
+	int			epoch;
+	qboolean	valid;
+} lgKnockbackCmd_t;
+
+void BG_InsertLightningKnockback( lgKnockbackCmd_t *kb, int slots, int applyTime,
+		int vx, int vy, int vz, int pmTime, int epoch );
+void BG_ApplyLightningKnockback( playerState_t *ps, int cmdTime, lgKnockbackCmd_t *kb, int count );
+qboolean BG_LightningKnockbackPending( const lgKnockbackCmd_t *kb, int count, int commandTime );
+
+/*
+ * Self splash knockback prediction (own rocket jump, CS 910 sj).
+ * Must stay byte-identical in ruthless-server and OSP2-BE.
+ */
+#define SELF_SPLASH_SLOTS		8
+
+typedef struct selfSplashCmd_s {
+	int			fireTime;	/* the firing command's serverTime (the key) */
+	int			applyTime;	/* push before the Pmove of the command reaching it */
+	vec3_t		impact;
+	int			damage;		/* splash damage, quad included */
+	int			radius;
+	qboolean	valid;
+} selfSplashCmd_t;
+
+typedef void ( *bgTraceFn_t )( trace_t *results, const vec3_t start, const vec3_t mins,
+		const vec3_t maxs, const vec3_t end, int passEntityNum, int contentMask );
+
+int BG_SelfSplashApplyTime( int fireTime, int prestep, const vec3_t muzzle,
+		const vec3_t impact, int speed );
+void BG_InsertSelfSplash( selfSplashCmd_t *kb, int slots, int fireTime, int applyTime,
+		const vec3_t impact, int damage, int radius );
+/* Quake Live self knockback (g_knockBackQL 1, CS 910 ql). NULL = Quake III math. */
+typedef struct bgSelfSplashQL_s {
+	float		scale;		/* g_knockback_rl_self */
+	int			maxKnockback;	/* g_max_knockback */
+	float		cripple;	/* g_knockback_cripple */
+	float		z;			/* g_knockback_z_self */
+} bgSelfSplashQL_t;
+
+void BG_ApplySelfSplash( playerState_t *ps, int cmdTime, const selfSplashCmd_t *kb, int count,
+		float knockbackScale, int newExplosions, int throughWalls, bgTraceFn_t trace,
+		const bgSelfSplashQL_t *ql );
+qboolean BG_SelfSplashPending( const selfSplashCmd_t *kb, int count, int commandTime );
+
+/*
+Shot hitbox shapes (CS_OSP2BE_HITBOX 911 / g_newHb). The server refines an AABB
+hit with them; the client predicts with the same numbers.
+*/
+#define BG_HB_RUTHLESS	1	/* "1 <wide> <hgh>": body cylinder from the feet */
+#define BG_HB_METARENA	3	/* "<scale>": cylinder 15 * scale, full AABB height */
+#define BG_HB_QL		4	/* "4 <scale>": Quake Live cylinder + head sphere */
+
+typedef struct {
+	float		cx, cy;		/* cylinder axis */
+	float		bodyR, z0, z1;
+	qboolean	hasHead;
+	vec3_t		head;
+	float		headR;
+} bgPlayerHb_t;
+
+void BG_PlayerHbShape( int mode, float wide, float hgh, float scale,
+		const vec3_t origin, const vec3_t mins, const vec3_t maxs, bgPlayerHb_t *hb );
+void BG_PlayerHbBounds( const bgPlayerHb_t *hb, vec3_t absMins, vec3_t absMaxs );
+qboolean BG_RayHitsVertCylinder( const vec3_t start, const vec3_t end,
+		float cx, float cy, float z0, float z1, float radius, float *hitT, vec3_t hitPos );
+qboolean BG_RayHitsSphere( const vec3_t start, const vec3_t end, const vec3_t center, float radius, float *hitT );
+qboolean BG_RayHitsPlayerHb( const bgPlayerHb_t *hb, const vec3_t start, const vec3_t end, vec3_t hitPos );
+
 
 qboolean    BG_PlayerTouchesItem(playerState_t* ps, entityState_t* item, int atTime);
 

@@ -783,7 +783,7 @@ static void CG_DamageBlendBlob(void)
 		CG_GetBloodColor(bloodColor);
 		ent.radius = cg.damageValue * 3;
 		ent.rotation = cg.damageBloodRotation;
-		ent.customShader = cgs.media.viewBloodShader;
+		ent.customShader = cg_oldBlood.integer ? cgs.media.viewBloodShaderOld : cgs.media.viewBloodShader;
 		ent.shaderRGBA[0] = bloodColor[0] * 255;
 		ent.shaderRGBA[1] = bloodColor[1] * 255;
 		ent.shaderRGBA[2] = bloodColor[2] * 255;
@@ -1837,6 +1837,11 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 {
 	int     inwater;
 
+	if (cgs.gamename_unfreeze && !demoPlayback)
+	{
+		CG_UnfreezeServerRefuse();
+	}
+
 	if (cg_smoothTime.integer && !demoPlayback)
 	{
 		serverTime = CG_SteadyServerTime(serverTime);
@@ -1863,6 +1868,8 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 	{
 		CG_KillcamFrame(serverTime);
 	}
+	/* the replay is drawn with the teams of its start, the live server commands already ran */
+	CG_KillcamTeamsEnter();
 	if (cg_autoFollowActive)
 	{
 		CG_AutoFollowFrame();
@@ -1888,6 +1895,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 	// we can draw is the information screen
 	if (!cg.snap || (cg.snap->snapFlags & SNAPFLAG_NOT_ACTIVE))
 	{
+		CG_KillcamTeamsLeave();
 		CG_DrawInformation();
 		return;
 	}
@@ -1911,11 +1919,16 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 	// check for stat changes and print to console
 	// CG_CheckStatChanges();
 
+	/* demo panel: input, time, background scan */
+	CG_DemoPlayer_Frame();
+
 	// decide on third person view
 	cg.renderingThirdPerson = (cg_thirdPerson.integer && (cg.demoPlayback || cgs.localServer)) || (cg.snap->ps.stats[STAT_HEALTH] <= 0) || cg_killcamState == CG_KILLCAM_REPLAY;
+	CG_DemoPlayer_ViewSetup();
 
 	// build cg.refdef
 	inwater = CG_CalcViewValues();
+	CG_DemoPlayer_ApplyView();
 	if (cg_killcamState == CG_KILLCAM_REPLAY)
 	{
 		CG_KillcamApplyView();
@@ -1971,7 +1984,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 		CG_WorldFlags_Update();
 	}
 
-	if (cg_killcamState == CG_KILLCAM_REPLAY)
+	if (cg_killcamState == CG_KILLCAM_REPLAY || CG_KILLCAM_EYES_ACTIVE())
 	{
 		CG_KillcamAddViewWeapon();
 	}
@@ -2036,6 +2049,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 	// actually issue the rendering calls
 	CG_DrawActive(stereoView);
 	CG_DrawInformationFade();
+	CG_KillcamTeamsLeave();
 
 	if (cg_stats.integer)
 	{

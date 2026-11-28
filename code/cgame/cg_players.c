@@ -1111,6 +1111,7 @@ void CG_ClientInfoUpdateTeamTask(const clientInfo_t* newInfo, int clientNum)
 	{
 		case TEAMTASK_YES:
 		case TEAMTASK_NO:
+		case TEAMTASK_THANKS:
 		case TEAMTASK_MEDIC:
 		case TEAMTASK_HERE_ALIVE:
 			CG_TeamTaskMark(coord, templateID, clientNum, toClient);
@@ -1751,6 +1752,82 @@ static void CG_UpdateModelFromString(char* modelName, char* skinName, const char
 	Q_strncpyz(skinName, nameSkin ? nameSkin : "default", MAX_QPATH);
 }
 
+/*
+ * Models cg_teamModelFilter can block: model i is bit 2 << i, bit 1 turns the filter on
+ * (with no model in cg_teamModel it is on without the bit).
+ * The order is part of the cvar value, the menu list (beui_player.c) has the same one.
+ */
+static const char* const cg_stockModels[] =
+{
+	"anarki", "biker", "bitterman", "bones", "crash", "doom",
+	"grunt", "hunter", "keel", "klesk", "lucy", "major",
+	"mynx", "orbb", "ranger", "razor", "sarge", "slash",
+	"sorlag", "tankjr", "uriel", "visor", "xaero",
+};
+
+#define STOCK_MODELS_COUNT ((int)(sizeof(cg_stockModels) / sizeof(cg_stockModels[0])))
+
+#define CG_TEAM_MODEL_FILTER_ON         1
+#define CG_STOCK_MODEL_BLOCKED(index)   (cg_teamModelFilter.integer & (2 << (index)))
+
+static qboolean CG_TeamModelIsBlocked(const char* modelName)
+{
+	int i;
+
+	for (i = 0; i < STOCK_MODELS_COUNT; i++)
+	{
+		if (Q_stricmp(cg_stockModels[i], modelName) == 0)
+		{
+			return CG_STOCK_MODEL_BLOCKED(i) ? qtrue : qfalse;
+		}
+	}
+	return qfalse;
+}
+
+/*
+ * cg_teamModelFilter: replace a blocked model of a teammate.
+ * The replacement depends on the xID, so a player keeps it; blocked models are skipped forward.
+ */
+static void CG_TeamModelFilterApply(clientInfo_t* ci)
+{
+	qboolean blocked;
+	int start;
+	int index;
+	int i;
+
+	blocked = CG_TeamModelIsBlocked(ci->modelName);
+	if (!blocked && CG_TeamModelIsBlocked(DEFAULT_MODEL))
+	{
+		/* a model we do not have is shown as DEFAULT_MODEL, and that one is blocked */
+		blocked = trap_R_RegisterModel(va("models/players/%s/lower.md3", ci->modelName)) ? qfalse : qtrue;
+	}
+
+	if (blocked)
+	{
+		start = ci->xid % STOCK_MODELS_COUNT;
+		for (i = 0; i < STOCK_MODELS_COUNT; i++)
+		{
+			index = (start + i) % STOCK_MODELS_COUNT;
+			if (CG_STOCK_MODEL_BLOCKED(index) || !CG_SkinExists(cg_stockModels[index], ci->skinName))
+			{
+				continue;
+			}
+			Q_strncpyz(ci->modelName, cg_stockModels[index], sizeof(ci->modelName));
+			Q_strncpyz(ci->headModelName, cg_stockModels[index], sizeof(ci->headModelName));
+			Q_strncpyz(ci->headSkinName, ci->skinName, sizeof(ci->headSkinName));
+			return;
+		}
+		/* nothing to replace it with */
+		return;
+	}
+
+	if (CG_TeamModelIsBlocked(ci->headModelName))
+	{
+		Q_strncpyz(ci->headModelName, ci->modelName, sizeof(ci->headModelName));
+		Q_strncpyz(ci->headSkinName, ci->skinName, sizeof(ci->headSkinName));
+	}
+}
+
 static void CG_ClientInfoUpdateModel(clientInfo_t* ci, qboolean isOurClient, qboolean isTeamGame, const char* config, int clientNum)
 {
 	char modelName[MAX_QPATH];
@@ -1761,6 +1838,7 @@ static void CG_ClientInfoUpdateModel(clientInfo_t* ci, qboolean isOurClient, qbo
 	const char* resultHModelString = "keel/pm";
 	const char* cfgModelString = Info_ValueForKey(config, "model");
 	const char* cfgHModelString = Info_ValueForKey(config, "hmodel");
+	qboolean filterTeamModel = qfalse;
 
 	// decide which model string to use first
 	if (isOurClient)
@@ -1838,6 +1916,9 @@ static void CG_ClientInfoUpdateModel(clientInfo_t* ci, qboolean isOurClient, qbo
 		else
 		{
 			const char* teamModelString = cg_teamModel.string[0] ? cg_teamModel.string : NULL;
+			/* own models: the filter is on, or there is no model in cg_teamModel (empty, /pm or /fb) */
+			const qboolean ownModels = ((cg_teamModelFilter.integer & CG_TEAM_MODEL_FILTER_ON) ||
+			                            (teamModelString ? CG_IsSkinOnlyOverride(teamModelString) : !forceModelString)) ? qtrue : qfalse;
 			qboolean isTeamMate;
 
 			/* BE: Enhanced spectator perspective logic */
@@ -1886,20 +1967,29 @@ static void CG_ClientInfoUpdateModel(clientInfo_t* ci, qboolean isOurClient, qbo
 					resultModelString = cfgModelString;
 					resultHModelString = cfgHModelString;
 				}
-				else if (teamModelString)
+				else if (ownModels)
 				{
-					if (CG_IsSkinOnlyOverride(teamModelString))
+					/* own models, /pm or /fb of cg_teamModel stays */
+					const char* teamSkin = teamModelString ? strchr(teamModelString, '/') : NULL;
+
+					filterTeamModel = qtrue;
+					if (CG_IsSkinOnlyOverride(teamSkin))
 					{
 						CG_ApplySkinOnlyOverride(skinOnlyBody, sizeof(skinOnlyBody),
 						                         skinOnlyHead, sizeof(skinOnlyHead),
-						                         teamModelString, cfgModelString, cfgHModelString,
+						                         teamSkin, cfgModelString, cfgHModelString,
 						                         &resultModelString, &resultHModelString);
 					}
 					else
 					{
-						resultModelString = teamModelString;
-						resultHModelString = teamModelString;
+						resultModelString = cfgModelString;
+						resultHModelString = cfgHModelString;
 					}
+				}
+				else if (teamModelString)
+				{
+					resultModelString = teamModelString;
+					resultHModelString = teamModelString;
 				}
 				else if (forceModelString)
 				{
@@ -1949,6 +2039,10 @@ static void CG_ClientInfoUpdateModel(clientInfo_t* ci, qboolean isOurClient, qbo
 	}
 	CG_UpdateModelFromString(&ci->modelName[0], &ci->skinName[0], resultModelString, isOurClient, ci->rt);
 	CG_UpdateModelFromString(&ci->headModelName[0], &ci->headSkinName[0], resultHModelString, isOurClient, ci->rt);
+	if (filterTeamModel)
+	{
+		CG_TeamModelFilterApply(ci);
+	}
 	ci->skinType = (Q_stricmp(ci->skinName, "pm") == 0) ? SKIN_TYPE_PM : (Q_stricmp(ci->skinName, "fb") == 0) ? SKIN_TYPE_FB : SKIN_TYPE_DEFAULT;
 	CG_UpdateBeFeatures();
 }
@@ -5088,9 +5182,9 @@ void CG_PlayerSpecXrayAddWeapon(refEntity_t* ent, int weaponNum)
 ===============
 CG_PlayerSpecXrayBegin
 Compute X-ray silhouette state once per cent.
-In-game: teammates only (sv_cheats 1: all players).
-Spect/demo + bit 8: all players.
-Spect/demo without bit 8: follow → allies of viewed player; free-spec/FFA → none.
+In-game: teammates (bit 1); enemies (bit 16) only with sv_cheats 1.
+Spect/demo + bit 8: all players (no bit 1/16 needed); free-spec + cg_specMode 2: all players.
+Spect/demo without bit 8: follow → allies (bit 1) / enemies (bit 16) of viewed player; free-spec/FFA → none.
 ===============
 */
 static void CG_PlayerSpecXrayBegin(centity_t* cent)
@@ -5136,61 +5230,56 @@ static void CG_PlayerSpecXrayBegin(centity_t* cent)
 	if (!ci->infoValid)
 		return;
 
-	/* playing: teammates only (FFA has none); sv_cheats 1: everyone */
+	/* playing: teammates (bit 1); enemies (bit 16) only with sv_cheats 1 */
 	if (!cg.demoPlayback && !CG_IS_LOCAL_CLIENT_SPECTATOR())
 	{
-		if (CG_IS_ENEMY_SIMPLE(ci) &&
-		        Info_ValueForKey(CG_ConfigString(CS_SYSTEMINFO), "sv_cheats")[0] != '1')
+		if (CG_IS_ENEMY_SIMPLE(ci))
+		{
+			if (!(cg_playerXray.integer & CG_PLAYER_XRAY_ENEMIES) ||
+			        Info_ValueForKey(CG_ConfigString(CS_SYSTEMINFO), "sv_cheats")[0] != '1')
+				return;
+		}
+		else if (!(cg_playerXray.integer & CG_PLAYER_XRAY_TEAM))
 			return;
 	}
-	/* cg_specMode 2: free-spec all; follow >= GT_TEAM viewed team; follow FFA none */
-	else if (cg_specMode.integer == 2)
+	else
 	{
 		qboolean isFollow;
 
 		isFollow = cg.snap && (cg.snap->ps.pm_flags & PMF_FOLLOW) &&
 		           cg.snap->ps.clientNum >= 0 && cg.snap->ps.clientNum < MAX_CLIENTS;
-		if (isFollow)
+
+		/* free camera / FFA: everyone with cg_specMode 2 or bit 8, else none */
+		if (!isFollow || cgs.gametype < GT_TEAM)
+		{
+			if (!(cg_playerXray.integer & CG_PLAYER_XRAY_SPECTATOR) &&
+			        !(cg_specMode.integer == 2 && !isFollow))
+				return;
+		}
+		/* follow: bit 8 = everyone; else allies of the viewed player (bit 1), its enemies (bit 16) */
+		else if (!(cg_playerXray.integer & CG_PLAYER_XRAY_SPECTATOR))
 		{
 			const clientInfo_t* followCi;
 			int followTeam;
 			int otherTeam;
 			qboolean isCA;
 
-			if (cgs.gametype < GT_TEAM)
-				return;
 			followCi = &cgs.clientinfo[cg.snap->ps.clientNum];
 			if (!followCi->infoValid)
 				return;
 			isCA = CG_OSPIsGameTypeCA(cgs.gametype);
 			followTeam = isCA ? followCi->rt : followCi->team;
 			otherTeam = isCA ? ci->rt : ci->team;
-			if (followTeam == TEAM_SPECTATOR || otherTeam != followTeam)
+			if (followTeam == TEAM_SPECTATOR || otherTeam == TEAM_SPECTATOR)
+				return;
+			if (otherTeam == followTeam)
+			{
+				if (!(cg_playerXray.integer & CG_PLAYER_XRAY_TEAM))
+					return;
+			}
+			else if (!(cg_playerXray.integer & CG_PLAYER_XRAY_ENEMIES))
 				return;
 		}
-	}
-	/* spect/demo: bit 8 = everyone; else follow → allies of viewed player only */
-	else if (!(cg_playerXray.integer & CG_PLAYER_XRAY_SPECTATOR))
-	{
-		const clientInfo_t* followCi;
-		int followTeam;
-		int otherTeam;
-		qboolean isCA;
-		qboolean isFollow;
-
-		isFollow = cg.snap && (cg.snap->ps.pm_flags & PMF_FOLLOW) &&
-		           cg.snap->ps.clientNum >= 0 && cg.snap->ps.clientNum < MAX_CLIENTS;
-		if (!isFollow || cgs.gametype < GT_TEAM)
-			return;
-
-		followCi = &cgs.clientinfo[cg.snap->ps.clientNum];
-		if (!followCi->infoValid)
-			return;
-		isCA = CG_OSPIsGameTypeCA(cgs.gametype);
-		followTeam = isCA ? followCi->rt : followCi->team;
-		otherTeam = isCA ? ci->rt : ci->team;
-		if (followTeam == TEAM_SPECTATOR || otherTeam != followTeam)
-			return;
 	}
 
 	hasInvis = (cent->currentState.powerups & (1 << PW_INVIS)) != 0;
@@ -5442,7 +5531,10 @@ void CG_Player(centity_t* cent)
 	byte            paintBlackRGBA[4] = {0, 0, 0, 0xff};
 	const clientInfo_t* localCi = &cgs.clientinfo[cg.clientNum];
 
-	if (cg.clientNum == cent->currentState.clientNum && (global_viewlistFirstOption || localCi->team == TEAM_SPECTATOR))
+	/* In Clan Arena the dead are spectators at once: the replay still has to show our body */
+	if (cg.clientNum == cent->currentState.clientNum &&
+	        (global_viewlistFirstOption ||
+	         (localCi->team == TEAM_SPECTATOR && cg_killcamState != CG_KILLCAM_REPLAY)))
 	{
 		return;
 	}
@@ -5528,7 +5620,7 @@ void CG_Player(centity_t* cent)
 	CG_PlayerAnimation(cent, &legs.oldframe, &legs.frame, &legs.backlerp, &torso.oldframe, &torso.frame, &torso.backlerp);
 	if ((CG_IS_KILLER_GHOST_BODY(&cent->currentState) && cg_killerGhost.integer == 1) ||
 	        (!CG_IS_KILLER_GHOST_BODY(&cent->currentState) && cent->currentState.powerups) ||
-	        (localCi->team == TEAM_SPECTATOR && cg_spectGlow.integer))
+	        (localCi->team == TEAM_SPECTATOR && cg_spectGlow.integer && cg_killcamState != CG_KILLCAM_REPLAY))
 		CG_PlayerPowerups(cent);
 	/* Far out of view nothing of the body can be seen, and the renderer would only cull it. Angles and
 	   animation above stay up to date, so the player looks right on coming into view. What a shot

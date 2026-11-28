@@ -854,9 +854,55 @@ static int CG_SHUDTextFlagsWithCte(const superhudConfig_t* cfg, const superhudTe
 	return flags;
 }
 
+/*
+ * Clip text like obituaries do: by rect width in pixels (when it is > 0)
+ * and, with "maxchars N", by N visible characters. The stricter one wins.
+ */
+void CG_SHUDTextApplyClip(const superhudConfig_t* cfg, superhudTextContext_t* ctx)
+{
+	if (cfg->rect.isSet && cfg->rect.value[2] > 0.0f)
+	{
+		ctx->width = (int)cfg->rect.value[2];
+	}
+	ctx->maxChars = cfg->maxchars.isSet ? cfg->maxchars.value : 0;
+}
+
+/* Copy src keeping at most maxChars visible characters; color codes are kept and not counted */
+static const char* CG_SHUDTextLimitChars(const char* src, int maxChars)
+{
+	static char buf[1024];
+	int chars;
+	int i;
+
+	chars = 0;
+	i = 0;
+	while (*src && i < (int)sizeof(buf) - 1)
+	{
+		if (Q_IsColorString(src))
+		{
+			if (i + 2 >= (int)sizeof(buf))
+			{
+				break;
+			}
+			buf[i++] = *src++;
+			buf[i++] = *src++;
+			continue;
+		}
+		if (chars >= maxChars)
+		{
+			break;
+		}
+		buf[i++] = *src++;
+		chars++;
+	}
+	buf[i] = 0;
+	return buf;
+}
+
 void CG_SHUDTextPrint(const superhudConfig_t* cfg, superhudTextContext_t* ctx)
 {
 	int flags;
+	const char* text;
 
 	if (!ctx->text || !ctx->text[0])
 	{
@@ -866,9 +912,15 @@ void CG_SHUDTextPrint(const superhudConfig_t* cfg, superhudTextContext_t* ctx)
 	CG_SHUDConfigPickColor_Runtime(cfg, ctx->color);
 	flags = CG_SHUDTextFlagsWithCte(cfg, ctx);
 
+	text = ctx->text;
+	if (ctx->maxChars > 0)
+	{
+		text = CG_SHUDTextLimitChars(text, ctx->maxChars);
+	}
+
 	CG_OSPDrawStringCached(&ctx->recSlot, ctx->coord.named.x,
 	                    ctx->coord.named.y,
-	                    ctx->text,
+	                    text,
 	                    ctx->color,
 	                    ctx->shadowColor, // default shadow color - black
 	                    ctx->coord.named.w,

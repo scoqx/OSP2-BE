@@ -486,6 +486,9 @@ static void CG_SHUDTeamTaskGetTaskName(int taskType, char* name, int maxlen, qbo
 			case TEAMTASK_NO:
 				taskName = "Negative";
 				break;
+			case TEAMTASK_THANKS:
+				taskName = "Thanks!";
+				break;
 			case TEAMTASK_LOCATION:
 				taskName = "On my way";
 				break;

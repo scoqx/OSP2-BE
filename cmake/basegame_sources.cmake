@@ -29,6 +29,11 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/cgame/cg_ents.c
     ${SOURCE_DIR}/cgame/cg_event.c
     ${SOURCE_DIR}/cgame/cg_info.c
+    ${SOURCE_DIR}/cgame/cg_loadscreen.c
+    ${SOURCE_DIR}/be_ui/shared/be_loadscreen.c
+    ${SOURCE_DIR}/be_ui/shared/be_msg.c
+    ${SOURCE_DIR}/be_ui/shared/be_demoscan.c
+    ${SOURCE_DIR}/cgame/cg_be_demoplayer.c
     ${SOURCE_DIR}/cgame/cg_localents.c
     ${SOURCE_DIR}/cgame/cg_players.c
     ${SOURCE_DIR}/cgame/cg_playerstate.c
@@ -65,6 +70,7 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/cgame/cg_worldflags.c
     ${SOURCE_DIR}/cgame/cg_cvardescriptions.c
     ${SOURCE_DIR}/cgame/superhud/superhud.c
+    ${SOURCE_DIR}/cgame/superhud/superhud_edit.c
     ${SOURCE_DIR}/cgame/superhud/superhud_configparser.c
     ${SOURCE_DIR}/cgame/superhud/superhud_util.c
     ${SOURCE_DIR}/cgame/superhud/superhud_private.c
@@ -221,6 +227,7 @@ set(COMMON_HEADERS
     ${SOURCE_DIR}/qcommon/qfiles.h
     ${SOURCE_DIR}/qcommon/surfaceflags.h
     ${SOURCE_DIR}/qcommon/engine_fonts.h
+    ${SOURCE_DIR}/qcommon/a51_fonts.h
     ${SOURCE_DIR}/qcommon/be_font_shadow.h
     ${SOURCE_DIR}/qcommon/osp_fonts.h
 )
@@ -228,6 +235,10 @@ set(COMMON_HEADERS
 set(CGAME_HEADERS
     ${SOURCE_DIR}/cgame/cg_local.h
     ${SOURCE_DIR}/cgame/cg_public.h
+    ${SOURCE_DIR}/be_ui/shared/be_loadscreen.h
+    ${SOURCE_DIR}/be_ui/shared/be_msg.h
+    ${SOURCE_DIR}/be_ui/shared/be_huff_table.h
+    ${SOURCE_DIR}/be_ui/shared/be_demoscan.h
     ${SOURCE_DIR}/cgame/superhud/superhud_private.h
     ${SOURCE_DIR}/cgame/superhud/superhud.h
     ${SOURCE_DIR}/cgame/chatWindow/be_chatwindow_emoji.h
@@ -273,6 +284,7 @@ set(GAME_MODULE_SHARED_SOURCES
     ${SOURCE_DIR}/qcommon/q_shared.c
     ${SOURCE_DIR}/qcommon/beinfo_cfg.c
     ${SOURCE_DIR}/qcommon/engine_fonts.c
+    ${SOURCE_DIR}/qcommon/a51_fonts.c
     ${SOURCE_DIR}/qcommon/be_font_shadow.c
     ${SOURCE_DIR}/qcommon/osp_fonts.c
 )

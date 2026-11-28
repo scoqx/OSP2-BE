@@ -361,14 +361,16 @@ static void CG_PlayerColorsLoadOverrides(playerColors_t* colors,
 				CG_OSPColorFromChar(frozenColor->string[0], colors->frozen);
 			}
 		}
-
-		// 8bit hex format: rrggbb
-		if (len == 6)
+		// color name or hex (rrggbb, with or without a prefix)
+		else if (len > 1)
 		{
-			if (override) override->isFrozenColorSet = qtrue;
-			CG_Hex16GetColor(&frozenColor->string[0], &colors->frozen[0]);
-			CG_Hex16GetColor(&frozenColor->string[2], &colors->frozen[1]);
-			CG_Hex16GetColor(&frozenColor->string[4], &colors->frozen[2]);
+			vec4_t parsedColor;
+
+			if (CG_ParseColorStr(frozenColor->string, parsedColor))
+			{
+				if (override) override->isFrozenColorSet = qtrue;
+				VectorCopy(parsedColor, colors->frozen);
+			}
 		}
 	}
 	if (lightningColor)

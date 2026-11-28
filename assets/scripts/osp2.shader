@@ -590,91 +590,78 @@ plasmaExplosionQL
 	}
 }
 
-// cg_damageDraw 1 — overwrites stock viewBloodBlend / blood_screen
-blood_screen
+// new blood (cg_oldBlood 0), cg_damageDraw 1 screen splat
+beBloodScreen
 {
 	sort nearest
 	nopicmip
 	nomipmaps
 	{
-		clampmap gfx/damage/blood_screen.tga
+		clampmap gfx/damage/be_blood_screen.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
 		rgbGen vertex
 		alphaGen vertex
 	}
 }
 
-viewBloodBlend
-{
-	sort nearest
-	nopicmip
-	nomipmaps
-	{
-		clampmap gfx/damage/blood_screen.tga
-		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
-		rgbGen vertex
-		alphaGen vertex
-	}
-}
-
-// hit spurt — overwrites stock bloodExplosion (tint/alpha from code)
-bloodExplosion
+// hit spurt — new bloodExplosion (tint/alpha from code)
+beBloodExplosion
 {
 	cull disable
 	nopicmip
 	{
-		animmap 5 models/weaphits/blood201.tga models/weaphits/blood202.tga models/weaphits/blood203.tga models/weaphits/blood204.tga models/weaphits/blood205.tga
+		animmap 5 models/weaphits/be_blood201.tga models/weaphits/be_blood202.tga models/weaphits/be_blood203.tga models/weaphits/be_blood204.tga models/weaphits/be_blood205.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
 		rgbGen vertex
 		alphaGen vertex
 	}
 }
 
-bloodExplosionNoPicMip
+beBloodExplosionNoPicMip
 {
 	cull disable
 	nopicmip
 	nomipmaps
 	{
-		animmap 5 models/weaphits/blood201.tga models/weaphits/blood202.tga models/weaphits/blood203.tga models/weaphits/blood204.tga models/weaphits/blood205.tga
+		animmap 5 models/weaphits/be_blood201.tga models/weaphits/be_blood202.tga models/weaphits/be_blood203.tga models/weaphits/be_blood204.tga models/weaphits/be_blood205.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
 		rgbGen vertex
 		alphaGen vertex
 	}
 }
 
-// wall marks — overwrites stock bloodMark
-bloodMark
+// wall marks — new bloodMark
+beBloodMark
 {
 	nopicmip
 	polygonOffset
 	{
-		clampmap gfx/damage/blood_stain.tga
+		clampmap gfx/damage/be_blood_stain.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
 		rgbGen vertex
 		alphaGen vertex
 	}
 }
 
-// gib trail — overwrites stock bloodTrail (random 1 of 2 in code)
-bloodTrail
+// gib trail — new bloodTrail (random 1 of 2 in code)
+beBloodTrail
 {
 	nopicmip
 	entityMergable
 	{
-		clampmap gfx/damage/blood_sprut_1.tga
+		clampmap gfx/damage/be_blood_sprut_1.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
 		rgbGen vertex
 		alphaGen vertex
 	}
 }
 
-bloodTrail2
+beBloodTrail2
 {
 	nopicmip
 	entityMergable
 	{
-		clampmap gfx/damage/blood_sprut_2.tga
+		clampmap gfx/damage/be_blood_sprut_2.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
 		rgbGen vertex
 		alphaGen vertex

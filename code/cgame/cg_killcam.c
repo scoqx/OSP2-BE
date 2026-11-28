@@ -129,6 +129,82 @@ static int kc_voipKey;
 
 #define KC_RECORD(index) (&kc_records[(index) % KC_MAX_RECORDS])
 
+/* The teams at the start of the replay. A team change that comes in during it (ours or anyone's) would make
+   the replayed friends enemies and the other way round: through walls, in colors, in names. The replay frame
+   is drawn with these, the live game (server commands, the scoreboard, binds) keeps the real ones. */
+static int      kc_frozenTeam[MAX_CLIENTS];
+static int      kc_frozenRt[MAX_CLIENTS];
+static qboolean kc_frozenValid[MAX_CLIENTS];
+static int      kc_realTeam[MAX_CLIENTS];
+static int      kc_realRt[MAX_CLIENTS];
+static qboolean kc_teamsSwapped;
+
+static void CG_KillcamFreezeTeams(void)
+{
+	int i;
+
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		const clientInfo_t* ci = &cgs.clientinfo[i];
+
+		kc_frozenValid[i] = ci->infoValid;
+		kc_frozenTeam[i] = ci->team;
+		kc_frozenRt[i] = ci->rt;
+	}
+}
+
+void CG_KillcamTeamsEnter(void)
+{
+	int i;
+
+	if (kc_teamsSwapped || cg_killcamState != CG_KILLCAM_REPLAY)
+	{
+		return;
+	}
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		clientInfo_t* ci = &cgs.clientinfo[i];
+
+		kc_realTeam[i] = ci->team;
+		kc_realRt[i] = ci->rt;
+		if (kc_frozenValid[i] && ci->infoValid)
+		{
+			ci->team = kc_frozenTeam[i];
+			ci->rt = kc_frozenRt[i];
+		}
+	}
+	kc_teamsSwapped = qtrue;
+}
+
+void CG_KillcamTeamsLeave(void)
+{
+	int i;
+
+	if (!kc_teamsSwapped)
+	{
+		return;
+	}
+	for (i = 0; i < MAX_CLIENTS; i++)
+	{
+		clientInfo_t* ci = &cgs.clientinfo[i];
+
+		if (!kc_frozenValid[i] || !ci->infoValid)
+		{
+			continue;
+		}
+		/* what a server command set meanwhile is newer than the saved one */
+		if (ci->team == kc_frozenTeam[i])
+		{
+			ci->team = kc_realTeam[i];
+		}
+		if (ci->rt == kc_frozenRt[i])
+		{
+			ci->rt = kc_realRt[i];
+		}
+	}
+	kc_teamsSwapped = qfalse;
+}
+
 static void CG_KillcamRingPut(const snapshot_t* snap)
 {
 	const int   headSize = (const char*)snap->entities - (const char*)snap;
@@ -405,6 +481,7 @@ static void CG_KillcamBegin(int serverTime)
 	kc_fragMessage[0] = '\0';
 	kc_fragTime = 0;
 
+	CG_KillcamFreezeTeams();
 	cg_killcamState = CG_KILLCAM_REPLAY;
 	cg_killcamRingRead = qtrue;
 	kc_scoresHeld = qfalse;
@@ -422,6 +499,7 @@ static void CG_KillcamEnd(int serverTime)
 {
 	int index = kc_next - 1;
 
+	CG_KillcamTeamsLeave();
 	cg_killcamState = CG_KILLCAM_OFF;
 	cg_killcamEyesClient = -1;
 	kc_fadeInStart = serverTime;
@@ -939,14 +1017,15 @@ static void CG_KillcamApplyDeadKillerView(centity_t* killer)
 
 void CG_KillcamAddViewWeapon(void)
 {
+	const int     eyes = CG_EYES_CLIENT();   /* the killer, or the player picked on the demo panel */
 	playerState_t ps;
 	centity_t*    killer;
 
-	if (cg_killcamEyesClient < 0)
+	if (eyes < 0)
 	{
 		return;
 	}
-	killer = &cg_entities[cg_killcamEyesClient];
+	killer = &cg_entities[eyes];
 	if (!cg_drawGun.integer)
 	{
 		/* The beam with no gun, as CG_AddViewWeapon draws it */
@@ -962,11 +1041,11 @@ void CG_KillcamAddViewWeapon(void)
 	}
 
 	ps = cg.predictedPlayerState;
-	ps.clientNum = cg_killcamEyesClient;
+	ps.clientNum = eyes;
 	ps.weapon = killer->currentState.weapon;
 	ps.eFlags = killer->currentState.eFlags;
 	ps.pm_type = PM_NORMAL;
-	ps.persistant[PERS_TEAM] = cgs.clientinfo[cg_killcamEyesClient].team;
+	ps.persistant[PERS_TEAM] = cgs.clientinfo[eyes].team;
 	CG_AddViewWeaponFor(&ps, killer);
 }
 
@@ -1116,6 +1195,7 @@ typedef struct
 	qboolean        demoPlayback;
 	playerState_t   predicted;
 	qboolean        withPredicted;
+	qboolean        teamsSwapped;
 } kcLiveSave_t;
 
 static snapshot_t   kc_liveView;
@@ -1147,6 +1227,8 @@ static qboolean CG_KillcamLiveEnter(qboolean withPredicted)
 	cg.snap = &kc_liveView;
 	cg.time = kc_liveTime;
 	cg.demoPlayback = qfalse;
+	kc_liveSave.teamsSwapped = kc_teamsSwapped;
+	CG_KillcamTeamsLeave();
 	kc_liveEntered = qtrue;
 	return qtrue;
 }
@@ -1163,6 +1245,10 @@ static void CG_KillcamLiveLeave(void)
 	if (kc_liveSave.withPredicted)
 	{
 		cg.predictedPlayerState = kc_liveSave.predicted;
+	}
+	if (kc_liveSave.teamsSwapped)
+	{
+		CG_KillcamTeamsEnter();
 	}
 	kc_liveEntered = qfalse;
 }
@@ -1612,7 +1698,9 @@ static qboolean CG_AutoFollowAlive(int client, int team)
 /* As a spectator: the killer, else the next one by number after the one who died */
 static int CG_AutoFollowPick(void)
 {
-	const int team = af_spectator ? -1 : cgs.clientinfo[cg.clientNum].team;
+	/* CA: the dead are spectators, their real team is rt */
+	const clientInfo_t* own = &cgs.clientinfo[cg.clientNum];
+	const int team = af_spectator ? -1 : (CG_OSPIsGameTypeCA(cgs.gametype) ? own->rt : own->team);
 	const int start = af_victim >= 0 ? af_victim : cg.clientNum;
 	int i;
 
@@ -1673,6 +1761,15 @@ void CG_AutoFollowFrame(void)
 	}
 
 	af_nextTry = cg.time + AF_RETRY_MS;
+
+	/* CA: after our own death the server keeps us in our team for ~2.5 s until OSP_Respawn.
+	   "follow N" from there runs SetTeam "spectator" and takes us out of the game,
+	   so wait until our session team is spectator. */
+	if (!af_spectator && CG_OSPIsGameTypeCA(cgs.gametype) && cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR)
+	{
+		return;
+	}
+
 	next = CG_AutoFollowPick();
 	if (next >= 0)
 	{

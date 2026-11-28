@@ -807,8 +807,11 @@ static void CG_Missile(centity_t* cent)
 
 	/*
 	 * Drop matching predicted bolt when network missile arrives (Devotion-style).
-	 * The server's trTime is about a ping + a tick after the predicted one; take
-	 * the bolt nearest to that, so a fast PG stream pairs in order.
+	 * q3msk-style servers: the server's trTime is about a ping + a tick after the
+	 * predicted one. Ruthless (CS 910 mc 1) launches on our own fire time, so the
+	 * two are equal, later only by what its g_delagMissileCompLimit (ml) cut off
+	 * a high ping. Take the bolt nearest to the expected offset, so a fast PG
+	 * stream pairs in order.
 	 */
 	if (cgs.missilePredictEnabled
 	        && s1->otherEntityNum == cg.clientNum
@@ -822,6 +825,7 @@ static void CG_Missile(centity_t* cent)
 		int ping = cg.snap ? cg.snap->ping : 0;
 		int window = (tick * 3) / 2;
 		int lateMax;
+		int expect;
 		int best = -1;
 		int bestErr = 0;
 
@@ -829,7 +833,16 @@ static void CG_Missile(centity_t* cent)
 		{
 			ping = 0;
 		}
-		lateMax = ping + 4 * tick + 100;
+		if (cgs.missileClockAttack)
+		{
+			expect = (cgs.missileClockLimit > 0 && ping > cgs.missileClockLimit) ? ping - cgs.missileClockLimit : 0;
+			lateMax = expect + 2 * tick + 50;
+		}
+		else
+		{
+			expect = ping + tick;
+			lateMax = ping + 4 * tick + 100;
+		}
 		for (i = 0; i < MAX_PREDICTED_MISSILES; i++)
 		{
 			predictedMissile_t* pm = &cg_predictedMissiles[i];
@@ -845,7 +858,7 @@ static void CG_Missile(centity_t* cent)
 			{
 				continue;
 			}
-			err = d - (ping + tick);
+			err = d - expect;
 			if (err < 0)
 			{
 				err = -err;
@@ -861,9 +874,9 @@ static void CG_Missile(centity_t* cent)
 		{
 			if (best >= 0)
 			{
-				CG_Printf("^3pms:^7 network wp %i #%i ^2took bolt #%i^7: trTime - bolt %i ms (expected ping %i + tick %i, off %i)\n",
+				CG_Printf("^3pms:^7 network wp %i #%i ^2took bolt #%i^7: trTime - bolt %i ms (expected %i, %s, ping %i tick %i, off %i)\n",
 				          s1->weapon, s1->number, best, s1->pos.trTime - cg_predictedMissiles[best].pos.trTime,
-				          ping, tick, bestErr);
+				          expect, cgs.missileClockAttack ? "fire-time clock" : "ping + tick", ping, tick, bestErr);
 			}
 			else
 			{
@@ -982,9 +995,7 @@ static void CG_Missile(centity_t* cent)
 			{
 				const clientInfo_t* ci = &cgs.clientinfo[owner];
 
-				qboolean isAlly = (!cgs.beSupportedServer
-				                   && (CG_OSPIsGameTypeCA(cgs.gametype) || cgs.gametype == GT_TOURNAMENT))
-				                  || !CG_CACHED_IS_ENEMY_CI(ci);
+				qboolean isAlly = CG_MISSILE_OWNER_UNKNOWN() || !CG_CACHED_IS_ENEMY_CI(ci);
 
 				if (isAlly)
 				{

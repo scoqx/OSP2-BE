@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../qcommon/qcommon.h"
 #include "../qcommon/osp_fonts.h"
 #include "../qcommon/engine_fonts.h"
+#include "../qcommon/a51_fonts.h"
 
 
 typedef struct OSP_ClientFont_t
@@ -1095,18 +1096,24 @@ typedef struct
 	char            ttfPath[MAX_QPATH];
 } font_t;
 
-#define MAX_FONTS 48
+#define MAX_FONTS OSP_FONT_SLOTS_MAX
 static font_t fonts[MAX_FONTS];
-static char customFontNames[MAX_FONTS - OSP_BUILTIN_FONT_COUNT][MAX_QPATH];
+static char customFontNames[OSP_FONT_LEGACY_MAX - OSP_BUILTIN_FONT_COUNT][MAX_QPATH];
 static char engTtfNames[16][MAX_QPATH];
 static int fonts_num = OSP_BUILTIN_FONT_COUNT;
 static int bitmap_fonts_num = OSP_BUILTIN_FONT_COUNT;
+static int a51_fonts_end; /* OSP_A51_FONT_BASE + table size once loaded, 0 before */
 static const font_t* font = &fonts[0];
 static const font_metric_t* metrics = &fonts[0].metrics[0];
 
+/* Legacy slots [0, fonts_num) and the fixed a51 block; the gap between them is empty. */
+#define CG_FONT_SLOT_VALID(i) \
+	((i) >= 0 && ((i) < fonts_num || ((i) >= OSP_A51_FONT_BASE && (i) < a51_fonts_end && fonts[(i)].name)))
+
+/* Upper bound for index loops; check CG_GetFontName(i) for gaps. */
 int CG_GetFontCount(void)
 {
-	return fonts_num;
+	return a51_fonts_end > fonts_num ? a51_fonts_end : fonts_num;
 }
 
 int CG_GetBitmapFontCount(void)
@@ -1116,7 +1123,7 @@ int CG_GetBitmapFontCount(void)
 
 qboolean CG_FontIsTtf(int index)
 {
-	if (index < 0 || index >= fonts_num)
+	if (!CG_FONT_SLOT_VALID(index))
 	{
 		return qfalse;
 	}
@@ -1125,7 +1132,7 @@ qboolean CG_FontIsTtf(int index)
 
 const char* CG_FontTtfPath(int index)
 {
-	if (index < 0 || index >= fonts_num || !fonts[index].isTtf)
+	if (!CG_FONT_SLOT_VALID(index) || !fonts[index].isTtf)
 	{
 		return NULL;
 	}
@@ -1144,7 +1151,7 @@ static void CG_InitFontNames(void)
 
 qboolean CG_FontAvailable(int index)
 {
-	if (index >= 0 && index < fonts_num)
+	if (CG_FONT_SLOT_VALID(index))
 	{
 		return qtrue;
 	}
@@ -1155,7 +1162,7 @@ qboolean CG_FontAvailable(int index)
 
 void CG_FontSelect(int index)
 {
-	if (index >= 0 && index < fonts_num)
+	if (CG_FONT_SLOT_VALID(index))
 	{
 		font = &fonts[index];
 		metrics = &font->metrics[0];
@@ -1220,7 +1227,7 @@ qhandle_t CG_OSPFontShaderForHeight(int fontIndex, float charHeight)
 	int i;
 	qhandle_t sh;
 
-	if (fontIndex < 0 || fontIndex >= fonts_num)
+	if (!CG_FONT_SLOT_VALID(fontIndex))
 	{
 		fontIndex = 0;
 	}
@@ -1239,7 +1246,7 @@ qhandle_t CG_OSPFontShaderForHeight(int fontIndex, float charHeight)
 
 const cg_osp_font_metric_t* CG_OSPFontMetricsPtr(int fontIndex)
 {
-	if (fontIndex < 0 || fontIndex >= fonts_num)
+	if (!CG_FONT_SLOT_VALID(fontIndex))
 	{
 		fontIndex = 0;
 	}
@@ -1261,9 +1268,9 @@ int CG_FontIndexFromName(const char* name)
 		name = "id";
 	}
 
-	for (index = 0; index < fonts_num; ++index)
+	for (index = 0; index < CG_GetFontCount(); ++index)
 	{
-		if (Q_stricmp(name, fonts[index].name) == 0)
+		if (CG_FONT_SLOT_VALID(index) && Q_stricmp(name, fonts[index].name) == 0)
 		{
 			return index;
 		}
@@ -1336,7 +1343,7 @@ int CG_FontIndexFromString(const char* str)
 		{
 			fontIndex = -fontIndex;
 		}
-		if (fontIndex < 0 || fontIndex >= fonts_num)
+		if (!CG_FONT_SLOT_VALID(fontIndex))
 		{
 			return 0;
 		}
@@ -1415,7 +1422,7 @@ int CG_FontIndexFromCvar(vmCvar_t* cvar)
 
 const char* CG_GetFontName(int index)
 {
-	if (index >= 0 && index < fonts_num)
+	if (CG_FONT_SLOT_VALID(index))
 	{
 		return fonts[index].name;
 	}
@@ -1668,6 +1675,8 @@ static void CG_LoadFont(font_t* fnt, const char* fontName)
 	CG_Printf("Font '%s' loaded with %i chars and %i images\n", fontName, chars, shaderCount);
 }
 
+static qboolean CG_LoadFontAny(int index, const char* cfgPath);
+
 static void CG_LoadCustomFonts(void)
 {
 	char buf[8192];
@@ -1725,28 +1734,28 @@ static void CG_LoadCustomFonts(void)
 			continue;
 		}
 
-		if (fonts_num >= MAX_FONTS)
+		if (fonts_num >= OSP_FONT_LEGACY_MAX)
 		{
-			CG_Printf(S_COLOR_YELLOW "CG_LoadCustomFonts: maximum number of fonts (%d) reached, skipping '%s'\n", MAX_FONTS, fontName);
+			CG_Printf(S_COLOR_YELLOW "CG_LoadCustomFonts: maximum number of fonts (%d) reached, skipping '%s'\n", OSP_FONT_LEGACY_MAX, fontName);
 			continue;
 		}
 
-		if (customFontIndex >= (MAX_FONTS - OSP_BUILTIN_FONT_COUNT))
+		if (customFontIndex >= (OSP_FONT_LEGACY_MAX - OSP_BUILTIN_FONT_COUNT))
 		{
 			CG_Printf(S_COLOR_YELLOW "CG_LoadCustomFonts: maximum number of custom fonts reached, skipping '%s'\n", fontName);
 			continue;
 		}
 
-		for (i = 0; i < fonts_num; i++)
+		for (i = 0; i < CG_GetFontCount(); i++)
 		{
-			if (Q_stricmp(fonts[i].name, fontName) == 0)
+			if (CG_FONT_SLOT_VALID(i) && Q_stricmp(fonts[i].name, fontName) == 0)
 			{
 				CG_Printf(S_COLOR_YELLOW "CG_LoadCustomFonts: font name '%s' already exists, skipping\n", fontName);
 				break;
 			}
 		}
 
-		if (i < fonts_num)
+		if (i < CG_GetFontCount())
 		{
 			continue;
 		}
@@ -1770,9 +1779,7 @@ static void CG_LoadCustomFonts(void)
 		fonts_num++;
 		customFontIndex++;
 
-		CG_LoadFont(&fonts[fonts_num - 1], fontPath);
-
-		if (fonts[fonts_num - 1].shaderCount > 0)
+		if (CG_LoadFontAny(fonts_num - 1, fontPath))
 		{
 			CG_Printf("Custom font '%s' registered from '%s'\n", fontName, fontPath);
 		}
@@ -1786,16 +1793,90 @@ static void CG_LoadCustomFonts(void)
 	}
 }
 
+/* Wrappers: QVM syscall stubs are not taken by address. */
+static qhandle_t CG_A51Fonts_RegisterShader(const char* name)
+{
+	return trap_R_RegisterShaderNoMip(name);
+}
+
+static int CG_A51Fonts_FSOpen(const char* qpath, fileHandle_t* f, fsMode_t mode)
+{
+	return trap_FS_FOpenFile(qpath, f, mode);
+}
+
+static int CG_A51Fonts_FSRead(void* buffer, int len, fileHandle_t f)
+{
+	trap_FS_Read(buffer, len, f);
+	return len;
+}
+
+static void CG_A51Fonts_FSClose(fileHandle_t f)
+{
+	trap_FS_FCloseFile(f);
+}
+
+static void CG_A51Fonts_Print(const char* msg)
+{
+	CG_Printf("%s", msg);
+}
+
+static void CG_A51Fonts_Init(void)
+{
+	A51Fonts_Hooks hooks;
+
+	Com_Memset(&hooks, 0, sizeof(hooks));
+	hooks.registerShader = CG_A51Fonts_RegisterShader;
+	hooks.fsOpen = CG_A51Fonts_FSOpen;
+	hooks.fsRead = CG_A51Fonts_FSRead;
+	hooks.fsClose = CG_A51Fonts_FSClose;
+	hooks.print = CG_A51Fonts_Print;
+	A51Fonts_SetHooks(&hooks);
+	A51Fonts_Reset();
+}
+
+/* a51font atlas: no bitmap metrics, drawn through the atlas path like TTF. */
+static qboolean CG_LoadFontAny(int index, const char* cfgPath)
+{
+	if (A51Fonts_Load(index, cfgPath))
+	{
+		fonts[index].shaderCount = 0;
+		Com_Memset(fonts[index].metrics, 0, sizeof(fonts[index].metrics));
+		return qtrue;
+	}
+	CG_LoadFont(&fonts[index], cfgPath);
+	return fonts[index].shaderCount > 0 ? qtrue : qfalse;
+}
+
 void CG_LoadFonts(void)
 {
 	int i;
 
 	CG_InitFontNames();
+	CG_A51Fonts_Init();
+
+	/* Fixed a51 block first, so fonts.cfg / TTF names cannot shadow it. */
+	for (i = 0; i < OSP_A51_FONT_COUNT; i++)
+	{
+		font_t* f = &fonts[OSP_A51_FONT_BASE + i];
+
+		f->name = ospA51Fonts[i].name;
+		f->isTtf = qfalse;
+		f->ttfPath[0] = '\0';
+		f->shaderCount = 0;
+		Com_Memset(f->metrics, 0, sizeof(f->metrics));
+		if (!A51Fonts_Load(OSP_A51_FONT_BASE + i, ospA51Fonts[i].cfgPath))
+		{
+			CG_Printf(S_COLOR_YELLOW "CG_LoadFonts: failed to load '%s'\n", ospA51Fonts[i].cfgPath);
+			f->name = NULL;
+		}
+	}
+	a51_fonts_end = OSP_A51_FONT_BASE + OSP_A51_FONT_COUNT;
+
 	for (i = 0; i < OSP_BUILTIN_FONT_COUNT; i++)
 	{
 		fonts[i].isTtf = qfalse;
 		fonts[i].ttfPath[0] = '\0';
-		CG_LoadFont(&fonts[i], ospBuiltinFonts[i].cfgPath);
+		CG_LoadFontAny(i, ospBuiltinFonts[i].cfgPath);
 	}
 	CG_LoadCustomFonts();
 	bitmap_fonts_num = fonts_num;
@@ -1895,9 +1976,9 @@ static qboolean CG_EngFonts_HasName(const char* bareName)
 {
 	int i;
 
-	for (i = 0; i < fonts_num; i++)
+	for (i = 0; i < CG_GetFontCount(); i++)
 	{
-		if (fonts[i].name && !Q_stricmp(fonts[i].name, bareName))
+		if (CG_FONT_SLOT_VALID(i) && fonts[i].name && !Q_stricmp(fonts[i].name, bareName))
 		{
 			return qtrue;
 		}
@@ -1907,7 +1988,7 @@ static qboolean CG_EngFonts_HasName(const char* bareName)
 
 static qboolean CG_EngFonts_AddTtf(const char* bareName, const char* ttfPath)
 {
-	if (cg_engTtfNameIdx >= (int)ARRAY_LEN(engTtfNames) || fonts_num >= MAX_FONTS)
+	if (cg_engTtfNameIdx >= (int)ARRAY_LEN(engTtfNames) || fonts_num >= OSP_FONT_LEGACY_MAX)
 	{
 		return qfalse;
 	}
@@ -1928,7 +2009,7 @@ void CG_AppendEngineTtfFonts(void)
 	fonts_num = bitmap_fonts_num;
 	cg_engTtfNameIdx = 0;
 	Com_Memset(engTtfNames, 0, sizeof(engTtfNames));
-	EngFonts_AppendFaces(CG_EngFonts_AddTtf, CG_EngFonts_HasName, MAX_FONTS, fonts_num);
+	EngFonts_AppendFaces(CG_EngFonts_AddTtf, CG_EngFonts_HasName, OSP_FONT_LEGACY_MAX, fonts_num);
 }
 
 void CG_EngineFonts_Init(void)
@@ -1958,6 +2039,13 @@ void CG_EngineFonts_Init(void)
 
 const fontAtlasInfo_t* CG_EngineFontInfo(int fontIndex, float charHeight)
 {
+	const fontAtlasInfo_t* a51;
+
+	a51 = A51Fonts_Info(fontIndex, charHeight);
+	if (a51)
+	{
+		return a51;
+	}
 	if (!cgs.engineFontAtlas)
 	{
 		return NULL;

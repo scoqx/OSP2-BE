@@ -275,6 +275,12 @@ void CG_LocalEventCvarChanged_cg_teamModel(cvarTable_t* cvart)
 	CG_UpdateAllClientsInfo();
 }
 
+void CG_LocalEventCvarChanged_cg_teamModelFilter(cvarTable_t* cvart)
+{
+	CG_RebuildPlayerColors();
+	CG_UpdateAllClientsInfo();
+}
+
 
 void CG_LocalEventCvarChanged_handicap(cvarTable_t* cvart)
 {

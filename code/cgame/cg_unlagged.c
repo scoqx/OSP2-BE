@@ -87,11 +87,18 @@ static int CG_PredictInfoInt(const char* info, const char* key, int def)
 
 void CG_PredictInfoUpdate(void)
 {
-	const char* str = CG_ConfigString(CS_OSP2BE_PREDICT);
+	const char* str = cgs.gamename_unfreeze ? "" : CG_ConfigString(CS_OSP2BE_PREDICT);
 	int pr = 0;
 
 	cgs.missilePredictEnabled = qfalse;
 	cgs.missilePrestep = 0;
+	cgs.missileClockAttack = qfalse;
+	cgs.missileClockLimit = 0;
+	cgs.lgKnockbackPredict = qfalse;
+	cgs.selfSplashPredict = qfalse;
+	cgs.hitscanTrailBack = 0;
+	cgs.hitscanTrailFwd = 0;
+	cgs.selfSplashQLOn = qfalse;
 	cgs.muzzleForward = 14.0f;
 	cgs.muzzleForwardDucked = 14.0f;
 	cgs.missilePredictRlSpeed = 900;
@@ -152,14 +159,42 @@ void CG_PredictInfoUpdate(void)
 		cgs.hitscanDamageSg = CG_PredictInfoInt(str, "sg", cgs.hitscanDamageSg);
 		cgs.hitscanDamageLg = CG_PredictInfoInt(str, "lg", cgs.hitscanDamageLg);
 		cgs.hitscanDamageRg = CG_PredictInfoInt(str, "rg", cgs.hitscanDamageRg);
+		cgs.missileClockAttack = CG_PredictInfoInt(str, "mc", 0) ? qtrue : qfalse;
+		cgs.missileClockLimit = CG_PredictInfoInt(str, "ml", 0);
+		cgs.lgKnockbackPredict = CG_PredictInfoInt(str, "kb", 0) ? qtrue : qfalse;
+		cgs.selfSplashPredict = CG_PredictInfoInt(str, "sj", 0) ? qtrue : qfalse;
+		cgs.hitscanTrailBack = CG_PredictInfoInt(str, "hb", 0);
+		cgs.hitscanTrailFwd = CG_PredictInfoInt(str, "hn", 0);
+		cgs.selfSplashKnockback = 1000.0f;
+		v = Info_ValueForKey(str, "kn");
+		if (v[0])
+		{
+			cgs.selfSplashKnockback = atof(v);
+		}
+		cgs.selfSplashRlDamage = CG_PredictInfoInt(str, "rsd", 100);
+		cgs.selfSplashRlRadius = CG_PredictInfoInt(str, "rsr", 120);
+		cgs.selfSplashNewExplosions = CG_PredictInfoInt(str, "ne", 0);
+		cgs.selfSplashThroughWalls = CG_PredictInfoInt(str, "dtw", 0);
+		/* ruthless g_knockBackQL 1: Quake Live self knockback */
+		cgs.selfSplashQLOn = CG_PredictInfoInt(str, "ql", 0) ? qtrue : qfalse;
+		v = Info_ValueForKey(str, "qrs");
+		cgs.selfSplashQL.scale = v[0] ? atof(v) : 1.1f;
+		cgs.selfSplashQL.maxKnockback = CG_PredictInfoInt(str, "qmk", 120);
+		v = Info_ValueForKey(str, "qcr");
+		cgs.selfSplashQL.cripple = v[0] ? atof(v) : 0.0f;
+		v = Info_ValueForKey(str, "qz");
+		cgs.selfSplashQL.z = v[0] ? atof(v) : 24.0f;
 	}
 	else if (str && str[0])
 	{
-		int enabled = 0, prestep = 0, rl = 0, pg = 0, bfg = 0;
+		int enabled = 0, prestep = 0, rl = 0, pg = 0, bfg = 0, fromPos = 0;
+		int n = Q_sscanf(str, "%i %i %i %i %i %i", &enabled, &prestep, &rl, &pg, &bfg, &fromPos);
 
-		if (Q_sscanf(str, "%i %i %i %i %i", &enabled, &prestep, &rl, &pg, &bfg) >= 5 && enabled)
+		if (n >= 5 && enabled)
 		{
 			pr = 1;
+			/* the 6-field form (fromPos) is older ruthless: launch on our fire time */
+			cgs.missileClockAttack = (n >= 6) ? qtrue : qfalse;
 			cgs.missilePrestep = prestep;
 			cgs.missilePredictRlSpeed = rl;
 			cgs.missilePredictPgSpeed = pg;
@@ -220,6 +255,9 @@ void CG_DebugPredictStatus(const char* why)
 	          cgs.missilePredictEnabled ? "^2on^7" : "^1off^7", cgs.hitscanPredictEnabled ? "^2on^7" : "^1off^7",
 	          cgs.hitscanPredictSeed, cgs.missilePrestep,
 	          cgs.missilePredictRlSpeed, cgs.missilePredictPgSpeed, cgs.missilePredictBfgSpeed);
+	CG_Printf("  missile clock %s (ml %i), LG knockback predict: server %i, cg_predictKnockback %i\n",
+	          cgs.missileClockAttack ? "^2fire time (ruthless)^7" : "ping + tick (q3msk)", cgs.missileClockLimit,
+	          cgs.lgKnockbackPredict, cg_predictKnockback.integer);
 	CG_Printf("  damage: mg %i sg %i (outer %i, falloff %i/%i) lg %i rg %i, qd %.1f; mg spread %.0f / %.0f ducked\n",
 	          cgs.hitscanDamageMg, cgs.hitscanDamageSg, cgs.hitscanDamageSgOuter, cgs.hitscanSgFalloff,
 	          cgs.hitscanSgFalloffRange, cgs.hitscanDamageLg, cgs.hitscanDamageRg, cgs.hitscanQuadFactor,
@@ -408,9 +446,60 @@ typedef struct
 
 static predictedHit_t  cg_predictedHits[PREDICT_HIT_MAX];
 static predictedPose_t cg_predictedPoses[MAX_CLIENTS];
+static void CG_PredictHitscanExpire(void);
 #ifdef CG_DEBUG_SERVER
 static int cg_phsPredicted, cg_phsConfirmed, cg_phsFalse, cg_phsMissed;
 #endif
+
+/*
+Hits the server did not confirm, told in the console: one line a second at
+most, the ones in between are added to the next line. The tip to turn the
+prediction off once a map, on the PREDICT_HIT_FALSE_TIP-th one.
+*/
+#define PREDICT_HIT_FALSE_PRINT_MS  1000
+#define PREDICT_HIT_FALSE_TIP       10
+
+static int cg_phsNextExpire;    /* cg.time the oldest pending hit expires at, 0 - none */
+static int cg_phsUnconfirmed;   /* this map */
+static int cg_phsLastPrint;
+static int cg_phsSkipped;       /* not printed since the last line */
+
+static void CG_PredictHitscanReportFalse(int n, int weapon, int victim)
+{
+	const int prev = cg_phsUnconfirmed;
+
+	cg_phsUnconfirmed += n;
+	if (cg_predictHitscan.integer & CG_HITSCAN_PREDICT_HIDE_MISS)
+	{
+		return;
+	}
+	if (cg_phsLastPrint && cg.time - cg_phsLastPrint < PREDICT_HIT_FALSE_PRINT_MS)
+	{
+		cg_phsSkipped += n;
+	}
+	else
+	{
+		n += cg_phsSkipped;
+		cg_phsSkipped = 0;
+		cg_phsLastPrint = cg.time;
+		if (n == 1)
+		{
+			CG_Printf("^7[^9OSP2-BE^7]^1 Predicted hit not confirmed by server^7: %s -> %s^7\n",
+			          cg_weapons[weapon].item ? cg_weapons[weapon].item->pickup_name : "?",
+			          cgs.clientinfo[victim].name);
+		}
+		else
+		{
+			CG_Printf("^7[^9OSP2-BE^7]^1 %i predicted hits not confirmed by server^7 (%s)\n", n,
+			          cg_weapons[weapon].item ? cg_weapons[weapon].item->pickup_name : "?");
+		}
+	}
+	if (prev < PREDICT_HIT_FALSE_TIP && cg_phsUnconfirmed >= PREDICT_HIT_FALSE_TIP)
+	{
+		CG_Printf("^7[^9OSP2-BE^7]^2 Tip:^7 %i predicted hits were not confirmed by the server. "
+		          "Set ^3cg_predictHitscan 0^7 to hear only real hits.\n", PREDICT_HIT_FALSE_TIP);
+	}
+}
 
 static int CG_PredictHitscanLerpSolid(int lo, int hi, float f)
 {
@@ -537,6 +626,11 @@ void CG_PredictHitscanSavePoses(void)
 	int i;
 	float f;
 
+	/* the only per-frame cost of the unconfirmed hits report */
+	if (cg_phsNextExpire && cg.time > cg_phsNextExpire)
+	{
+		CG_PredictHitscanExpire();
+	}
 	if (!CG_HITSCAN_PREDICT_ON() || cg.demoPlayback || !CG_PredictHitscanWeapon(cg.predictedPlayerState.weapon))
 	{
 		return;
@@ -580,6 +674,9 @@ static void CG_PredictHitscanSwapPoses(void)
 {
 	int i;
 
+	/* swapped in = a hitscan predict trace: stretch the boxes as the server does */
+	cg_hitscanTrailOn = !cg_hitscanTrailOn;
+
 	for (i = 0; i < MAX_CLIENTS; i++)
 	{
 		centity_t* cent = &cg_entities[i];
@@ -597,6 +694,84 @@ static void CG_PredictHitscanSwapPoses(void)
 		cent->currentState.solid = pose->solid;
 		VectorCopy(org, pose->origin);
 		pose->solid = solid;
+	}
+}
+
+/*
+The server's shot hitbox (CS 911) for a player box: qfalse when the server
+uses the plain AABB.
+*/
+qboolean CG_PlayerHbShapeFor(const vec3_t origin, const vec3_t mins, const vec3_t maxs, bgPlayerHb_t* hb)
+{
+	if (!cgs.hbEnabled)
+	{
+		return qfalse;
+	}
+	if (cgs.hbMode == 1 ? (cgs.hbWide <= 0.0f || cgs.hbHgh <= 0.0f) : cgs.hbScale <= 0.0f)
+	{
+		return qfalse;
+	}
+	BG_PlayerHbShape(cgs.hbMode, cgs.hbWide, cgs.hbHgh, cgs.hbScale, origin, mins, maxs, hb);
+	return qtrue;
+}
+
+static qboolean CG_PlayerHbShapeOf(int num, bgPlayerHb_t* hb)
+{
+	const centity_t* cent = &cg_entities[num];
+	const int solid = cent->currentState.solid;
+	vec3_t mins, maxs;
+	int x;
+
+	if (!solid || solid == SOLID_BMODEL)
+	{
+		return qfalse;
+	}
+	x = solid & 255;
+	mins[0] = mins[1] = -x;
+	maxs[0] = maxs[1] = x;
+	mins[2] = -((solid >> 8) & 255);
+	maxs[2] = ((solid >> 16) & 255) - 32;
+	return CG_PlayerHbShapeFor(cent->lerpOrigin, mins, maxs, hb);
+}
+
+/*
+CG_Trace for a shot, as the server's G_NewHbAcceptPlayerHit: a player box hit
+that misses the hitbox shape lets the shot go on through that player.
+shapeEnd: endpos on the shape (hitscan), else the box contact (missiles).
+*/
+void CG_PredictHitTrace(trace_t* tr, const vec3_t start, const vec3_t end, int skip, int mask, qboolean shapeEnd)
+{
+	int lifted[8];
+	float height[8];
+	int n = 0;
+	int i;
+
+	for (;;)
+	{
+		bgPlayerHb_t hb;
+		vec3_t hitPos;
+
+		CG_Trace(tr, start, NULL, NULL, end, skip, mask);
+		if (tr->fraction >= 1.0f || tr->entityNum >= MAX_CLIENTS || n >= 8 ||
+		        !CG_PlayerHbShapeOf(tr->entityNum, &hb))
+		{
+			break;
+		}
+		if (BG_RayHitsPlayerHb(&hb, start, end, hitPos))
+		{
+			if (shapeEnd)
+			{
+				VectorCopy(hitPos, tr->endpos);
+			}
+			break;
+		}
+		lifted[n] = tr->entityNum;
+		height[n++] = cg_entities[tr->entityNum].lerpOrigin[2];
+		cg_entities[tr->entityNum].lerpOrigin[2] += 65536.0f;
+	}
+	for (i = 0; i < n; i++)
+	{
+		cg_entities[lifted[i]].lerpOrigin[2] = height[i];
 	}
 }
 
@@ -620,14 +795,36 @@ static void CG_PredictHitscanExpire(void)
 {
 	int i;
 	const int window = cg.snap->ping + PREDICT_HIT_CONFIRM_MS;
+	int falseHits = 0, falseWeapon = 0, falseVictim = 0;
 
+	cg_phsNextExpire = 0;
 	for (i = 0; i < PREDICT_HIT_MAX; i++)
 	{
 		predictedHit_t* hit = &cg_predictedHits[i];
 
-		if (!hit->time || cg.time - hit->time <= window)
+		if (!hit->time)
 		{
 			continue;
+		}
+		if (cg.time - hit->time <= window)
+		{
+			if (hit->pending & PHS_SOUND)
+			{
+				const int at = hit->time + window;
+
+				if (!cg_phsNextExpire || at < cg_phsNextExpire)
+				{
+					cg_phsNextExpire = at;
+				}
+			}
+			continue;
+		}
+		/* a victim killed meanwhile was likely finished by someone else */
+		if ((hit->pending & PHS_SOUND) && !(cg_entities[hit->victim].currentState.eFlags & EF_DEAD))
+		{
+			falseHits++;
+			falseWeapon = hit->weapon;
+			falseVictim = hit->victim;
 		}
 #ifdef CG_DEBUG_SERVER
 		if (hit->pending & PHS_SOUND)
@@ -642,15 +839,18 @@ static void CG_PredictHitscanExpire(void)
 #endif
 		hit->time = 0;
 	}
+	if (falseHits)
+	{
+		CG_PredictHitscanReportFalse(falseHits, falseWeapon, falseVictim);
+	}
 }
 
 /* the oldest hit that still waits for this kind of confirm */
-static predictedHit_t* CG_PredictHitscanPending(int kind)
+static predictedHit_t* CG_PredictHitscanOldest(int kind)
 {
 	int i;
 	predictedHit_t* found = NULL;
 
-	CG_PredictHitscanExpire();
 	for (i = 0; i < PREDICT_HIT_MAX; i++)
 	{
 		predictedHit_t* hit = &cg_predictedHits[i];
@@ -663,8 +863,19 @@ static predictedHit_t* CG_PredictHitscanPending(int kind)
 	return found;
 }
 
-/* The server's hit sound is about to play. qtrue: we have played it already. */
-qboolean CG_PredictHitscanConfirm(void)
+static predictedHit_t* CG_PredictHitscanPending(int kind)
+{
+	CG_PredictHitscanExpire();
+	return CG_PredictHitscanOldest(kind);
+}
+
+/*
+The server's hit sound is about to play. qtrue: we have played it already.
+hits: the PERS_HITS delta of the snapshot, as many of ours are confirmed (two LG
+ticks in one snapshot, an SG shot on two players). isDamage: it is the damage
+(OSP), not the number of hits: then as many of ours as make it up.
+*/
+qboolean CG_PredictHitscanConfirm(int hits, qboolean isDamage)
 {
 	predictedHit_t* hit = CG_PredictHitscanPending(PHS_SOUND);
 
@@ -679,17 +890,42 @@ qboolean CG_PredictHitscanConfirm(void)
 #endif
 		return qfalse;
 	}
-	hit->pending &= ~PHS_SOUND;
-#ifdef CG_DEBUG_SERVER
-	cg_phsConfirmed++;
-	if (PHS_LOG)
+	while (hit && hits > 0)
 	{
-		CG_Printf("^3phs: ^2ok^7 wp %i victim %i in %i ms  [pred %i ok %i false %i missed %i]\n",
-		          hit->weapon, hit->victim, cg.time - hit->time,
-		          cg_phsPredicted, cg_phsConfirmed, cg_phsFalse, cg_phsMissed);
-	}
+		hit->pending &= ~PHS_SOUND;
+		hits -= (isDamage && hit->damage > 0) ? hit->damage : 1;
+#ifdef CG_DEBUG_SERVER
+		cg_phsConfirmed++;
+		if (PHS_LOG)
+		{
+			CG_Printf("^3phs: ^2ok^7 wp %i victim %i in %i ms  [pred %i ok %i false %i missed %i]\n",
+			          hit->weapon, hit->victim, cg.time - hit->time,
+			          cg_phsPredicted, cg_phsConfirmed, cg_phsFalse, cg_phsMissed);
+		}
 #endif
+		hit = CG_PredictHitscanOldest(PHS_SOUND);
+	}
 	return qtrue;
+}
+
+/*
+The PERS_HITS delta of this snapshot is not looked at (a spawn, a map restart,
+the intermission), so the confirms in it are lost: a frag that ends a freeze
+round comes with our respawn. Stop waiting. The plums come as events, they stay.
+*/
+void CG_PredictHitscanDrop(void)
+{
+	int i;
+
+	if (!cg_phsNextExpire)
+	{
+		return;
+	}
+	for (i = 0; i < PREDICT_HIT_MAX; i++)
+	{
+		cg_predictedHits[i].pending &= ~PHS_SOUND;
+	}
+	cg_phsNextExpire = 0;
 }
 
 /* The server's damage plum has come. qtrue: we have drawn it already. */
@@ -750,13 +986,17 @@ static void CG_PredictHitscanAdd(int victim, int weapon, int damage)
 	hit->weapon = weapon;
 	hit->damage = damage;
 	hit->pending = PHS_SOUND;
+	if (!cg_phsNextExpire || cg.time + cg.snap->ping + PREDICT_HIT_CONFIRM_MS < cg_phsNextExpire)
+	{
+		cg_phsNextExpire = cg.time + cg.snap->ping + PREDICT_HIT_CONFIRM_MS;
+	}
 #ifdef CG_DEBUG_SERVER
 	cg_phsPredicted++;
 #endif
 
 	CG_PlayPredictedHitSound(damage);
-	/* the plum: when the server turns it on, by cg_damagePlums alone; else only on cg_predictHitscan 2 */
-	if ((cgs.hitscanPredictEnabled || cg_predictHitscan.integer >= 2) && (cg_damagePlums.integer & CG_DAMAGEPLUMS_ACTIVE) &&
+	/* the plum: when the server turns it on, by cg_damagePlums alone; else only on cg_predictHitscan bit 2 */
+	if ((cgs.hitscanPredictEnabled || (cg_predictHitscan.integer & 2)) && (cg_damagePlums.integer & CG_DAMAGEPLUMS_ACTIVE) &&
 	        (cg_damagePlumsWeapons.integer & (1 << (weapon - 1))))
 	{
 		vec3_t org;
@@ -889,7 +1129,7 @@ void CG_DebugPredictSeedServer(int weapon, const vec3_t point, int serverSeed)
 		const int delta = (serverSeed - shot->seed) & 255;
 
 		CG_Printf("^3seed^7 SG: ours ^5%i^7 (cmd %i), server ^5%i^7 -> %s\n", shot->seed, shot->fireTime, serverSeed,
-		          delta == 0 ? "^2MATCH^7" : va("^1DIFFER^7 by %+i (server = cmd %+i ms, & 255)", delta > 127 ? delta - 256 : delta, delta > 127 ? delta - 256 : delta));
+		          delta == 0 ? "^2MATCH^7" : va("^1DIFFER^7 by %s%i (server = cmd + that, & 255)", (delta > 127 ? delta - 256 : delta) >= 0 ? "+" : "", delta > 127 ? delta - 256 : delta));
 		return;
 	}
 
@@ -916,7 +1156,40 @@ void CG_DebugPredictSeedServer(int weapon, const vec3_t point, int serverSeed)
 		}
 		CG_Printf("^3seed^7 MG: ours ^5%i^7 (cmd %i) off %.1fu, server hit fits seed ^5%i^7 (off %.1fu), %.0fu away -> %s\n",
 		          shot->seed, shot->fireTime, ours, best, bestOff, Distance(point, shot->muzzle),
-		          ours <= bestOff + 1.0f ? "^2MATCH^7" : va("^1DIFFER^7 by %i (server cmd time %+i ms?)", delta, delta));
+		          ours <= bestOff + 1.0f ? "^2MATCH^7" : va("^1DIFFER^7 by %s%i", delta >= 0 ? "+" : "", delta));
+
+		/*
+		Where the server may take its seed from, each & 255. The event comes in the
+		snapshot of the frame after the shot: the command ran at the level.time of
+		the frame before (snap - tick).
+		*/
+		{
+			const int tick = CG_ServerTick();
+			const int snapTime = cg.snap ? cg.snap->serverTime : 0;
+			const int psCmd = cg.snap ? cg.snap->ps.commandTime : 0;
+			static const char* names[5] =
+			{
+				"cmd (ours)", "ps.commandTime", "level.time (snap-tick)", "level.time-tick", "snap (level.time+tick)"
+			};
+			int times[5];
+			int c;
+
+			/* q3lcc: no non-constant initializers */
+			times[0] = shot->fireTime;
+			times[1] = psCmd;
+			times[2] = snapTime - tick;
+			times[3] = snapTime - 2 * tick;
+			times[4] = snapTime;
+			for (c = 0; c < 5; c++)
+			{
+				const int s = times[c] & 255;
+				const float off = CG_DebugSeedMgOff(shot, s, point);
+				const int dt = times[c] - shot->fireTime;
+
+				CG_Printf("     %-22s %8i -> seed %3i  off %6.1fu  (cmd %s%i ms)%s\n", names[c], times[c], s, off,
+				          dt >= 0 ? "+" : "", dt, (s == best || off <= bestOff + 1.0f) ? "  ^2<- fits the server^7" : "");
+			}
+		}
 	}
 }
 #endif
@@ -1080,7 +1353,7 @@ static void CG_PredictHitscanFire(int weapon)
 
 		while (count < PREDICT_HIT_RAIL_MAX)
 		{
-			CG_Trace(&trace, muzzle, vec3_origin, vec3_origin, end, ps->clientNum, MASK_SHOT);
+			CG_PredictHitTrace(&trace, muzzle, end, ps->clientNum, MASK_SHOT, qtrue);
 			if (trace.fraction >= 1.0f || trace.entityNum >= MAX_CLIENTS)
 			{
 				break;
@@ -1106,7 +1379,7 @@ static void CG_PredictHitscanFire(int weapon)
 		return;
 	}
 
-	CG_Trace(&trace, muzzle, vec3_origin, vec3_origin, end, ps->clientNum, MASK_SHOT);
+	CG_PredictHitTrace(&trace, muzzle, end, ps->clientNum, MASK_SHOT, qtrue);
 	CG_PredictHitscanSwapPoses();
 
 	/* the impact at once; the server's one of ours is skipped (CG_PredictHitscanOwnImpact) */

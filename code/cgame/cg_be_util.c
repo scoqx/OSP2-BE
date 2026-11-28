@@ -154,20 +154,18 @@ void CG_UpdateFontIndices(void)
 
 int CG_ApplyFpsclassicoDisableMask(int raw)
 {
-#if 0
 	if (cgs.gamename_unfreeze)
 	{
 		return 0; /* server cannot disable any BE features */
 	}
-#endif
 	return raw;
 }
 
+/* names also in bsi_features (be_ui/screens/beui_serverinfo.c) */
 void CG_PrintDisabledFeatures(qboolean request)
 {
 	int value = cgs.beDisableFeatures;
 
-#if 0
 	if (cgs.gamename_unfreeze)
 	{
 		if (request)
@@ -176,7 +174,6 @@ void CG_PrintDisabledFeatures(qboolean request)
 		}
 		return;
 	}
-#endif
 
 	if (value == 0)
 	{
@@ -452,12 +449,10 @@ void CG_UpdateDamageInfoAllowed(void)
 	{
 		cgs.damageInfoAllowed = qtrue;
 	}
-#if 0
 	else if (cgs.gamename_unfreeze)
 	{
 		cgs.damageInfoAllowed = qfalse;
 	}
-#endif
 	else
 	{
 		cgs.damageInfoAllowed = (CG_BE_FEATURE_ENABLED(CG_BE_DAMAGEINFO) || OSP_CUSTOM_CLIENT_2_IS_DMG_INFO_ALLOWED());

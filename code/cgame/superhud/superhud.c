@@ -357,6 +357,14 @@ static void CG_SHUDFinalizeElementChain(superhudElement_t** head)
 		vflagsNeg = el->element.visibilityNeg;
 		CG_SHUDElementVisPrepare(el);
 
+		/* the editor shows elements of other game types and styles */
+		if (shudEditShowAll)
+		{
+			link = &el->next;
+			el = el->next;
+			continue;
+		}
+
 		if (CG_SHUDVisflagsAreGametypeOnly(vflags, vflagsNeg) &&
 		        CG_SHUDGametypeSkipForGt(vflags, cgs.gametype, cgs.osp.gameTypeFreeze))
 		{
@@ -450,12 +458,10 @@ static void CG_SHUDFillFrameContext(superhudFrameContext_t* fc)
 	{
 		fc->is_promode = (cgs.pmove_phy_movetype == 0) ? qtrue : qfalse; /* OSDF CPM */
 	}
-#if 0
 	else if (cgs.gamename_unfreeze)
 	{
 		fc->is_promode = qfalse; /* gamename=unfreeze / stock VQ3 */
 	}
-#endif
 	else
 	{
 		fc->is_promode = (cgs.osp.server_mode & (OSP_SERVER_MODE_PROMODE | OSP_SERVER_MODE_CPMA)) ? qtrue : qfalse;
@@ -556,6 +562,14 @@ static qboolean shud_visContextValid;
 
 qboolean CG_SHUDLoadConfigPrivate(const char* filename, qboolean silent)
 {
+	char superhudFilename[MAX_QPATH];
+
+	Com_sprintf(superhudFilename, MAX_QPATH, "hud/%s.cfg", filename);
+	return CG_SHUDLoadConfigPath(superhudFilename, silent);
+}
+
+qboolean CG_SHUDLoadConfigPath(const char* superhudFilename, qboolean silent)
+{
 	fileHandle_t fileHandle;
 	int rc;
 	char* fileContent;
@@ -568,14 +582,11 @@ qboolean CG_SHUDLoadConfigPrivate(const char* filename, qboolean silent)
 	superhudConfig_t* defaultElement = NULL;
 	superhudConfigParseElement_t statusElement;
 	superhudConfigParseCommand_t statusCommand;
-	char superhudFilename[MAX_QPATH];
 	int numberOfElements = 0;
 	int numberOfElementsCreated = 0;
 	qboolean hasTeamElements = qfalse;
 
 	/* loading config file */
-	Com_sprintf(superhudFilename, MAX_QPATH, "hud/%s.cfg", filename);
-
 	rc = trap_FS_FOpenFile(superhudFilename, &fileHandle, FS_READ);
 	if (rc < 0 || !fileHandle)
 	{
@@ -691,7 +702,7 @@ qboolean CG_SHUDLoadConfigPrivate(const char* filename, qboolean silent)
 					CG_Printf("^1SuperHUD: error parsing EXECUTE element: file %s, line %d, pos %d.\n", superhudFilename, finfo.last_line->line_number, finfo.pos);
 					goto error_exit;
 				}
-				if (execConfig.execute.isSet && cg_exec_shud.integer)
+				if (execConfig.execute.isSet && cg_exec_shud.integer && !shudEditActive)
 				{
 					CG_SHUDExecuteCommands(execConfig.execute.value);
 				}
@@ -774,6 +785,7 @@ qboolean CG_SHUDLoadConfigPrivate(const char* filename, qboolean silent)
 				}
 			}
 			while (!eoe);
+			newElementLast->srcIndex = numberOfElements;
 			++numberOfElements;
 			memcpy(&newElementLast->element, statusElement.item, sizeof(newElementLast->element));
 
@@ -794,7 +806,7 @@ qboolean CG_SHUDLoadConfigPrivate(const char* filename, qboolean silent)
 	else
 	{
 		/* Check for team overlay elements if cg_drawTeamOverlay is disabled */
-		if (cg_drawTeamOverlay.integer == 0 && hasTeamElements)
+		if (cg_drawTeamOverlay.integer == 0 && hasTeamElements && !shudEditActive)
 		{
 			CG_Printf("^3[SuperHUD] Teamoverlay elements disabled by ^1cg_drawTeamOverlay^3, set ^21^3 to enable\n");
 		}
@@ -1024,8 +1036,50 @@ qboolean CG_SHUDHasTeamRedBlueElements(void)
 	return qfalse;
 }
 
+void CG_SHUDInvalidateVisibility(void)
+{
+	shud_visContextValid = qfalse;
+}
+
+/* an element moved in the editor: made again at its new place */
+void CG_SHUDSetElementRect(int srcIndex, const vec4_t rect)
+{
+	superhudElement_t* el;
+	void* context;
+
+	for (el = elementsHead; el; el = el->next)
+	{
+		if (el->srcIndex == srcIndex)
+		{
+			break;
+		}
+	}
+	if (!el || !el->element.create)
+	{
+		return;
+	}
+	Vector4Copy(rect, el->config.rect.value);
+	el->config.rect.isSet = qtrue;
+	context = el->element.create(&el->config);
+	if (!context)
+	{
+		return;
+	}
+	if (el->element.destroy)
+	{
+		el->element.destroy(el->element.context);
+	}
+	el->element.context = context;
+	CG_SHUDRefreshSpectatorItemSpawnsTeamTables();
+}
+
 void CG_SHUDLoadConfig(qboolean silent)
 {
+	/* the editor has its own; this one is loaded when it ends */
+	if (shudEditActive)
+	{
+		return;
+	}
 	if (!CG_SHUDLoadConfigPrivate(ch_file.string, silent))
 	{
 		CG_Printf("^1SuperHUD: couldn't load file %s, going to load default.cfg\n", ch_file.string);
@@ -1086,6 +1140,11 @@ void CG_SHUDRoutine(void)
 	superhudFrameContext_t* fc = &superhudGlobalContext.frame;
 	qboolean visSame;
 
+	if (shudEditActive)
+	{
+		CG_SHUDEditFrame();
+		last = elementsHead;    /* the end of the editor loads the HUD again */
+	}
 	CG_DrawCrosshair();
 	if (CG_DrawIntermission() == 0)
 	{
@@ -1108,7 +1167,7 @@ void CG_SHUDRoutine(void)
 	{
 		if (!visSame)
 		{
-			last->visibleCached = CG_SHUDElementVisible(last, fc);
+			last->visibleCached = (shudEditShowAll || CG_SHUDElementVisible(last, fc)) ? qtrue : qfalse;
 		}
 		if (last->visibleCached && last->element.routine)
 		{

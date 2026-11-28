@@ -94,6 +94,8 @@ CG_ClipMoveToEntities
 
 ====================
 */
+qboolean cg_hitscanTrailOn;
+
 static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end,
                                   int skipNumber, int mask, trace_t* tr)
 {
@@ -158,6 +160,47 @@ static void CG_ClipMoveToEntities(const vec3_t start, const vec3_t mins, const v
 			bmaxs[0] = bmaxs[1] = x;
 			bmins[2] = -zd;
 			bmaxs[2] = zu;
+
+			/* CS 911 hitbox wider or taller than the box: the server grows the clip box to it
+			 * (G_PlayerHbExpandClipBounds); the shape itself is checked by CG_PredictHitTrace */
+			if (cg_hitscanTrailOn && ent->number < MAX_CLIENTS)
+			{
+				bgPlayerHb_t hb;
+				vec3_t hbMins, hbMaxs;
+
+				if (CG_PlayerHbShapeFor(vec3_origin, bmins, bmaxs, &hb))
+				{
+					int k;
+
+					BG_PlayerHbBounds(&hb, hbMins, hbMaxs);
+					for (k = 0; k < 3; k++)
+					{
+						if (hbMins[k] < bmins[k])
+						{
+							bmins[k] = hbMins[k];
+						}
+						if (hbMaxs[k] > bmaxs[k])
+						{
+							bmaxs[k] = hbMaxs[k];
+						}
+					}
+				}
+			}
+
+			/* g_delagHitscanBigger/Nudge: the union of the box hb ms back and hn ms ahead along the velocity */
+			if (cg_hitscanTrailOn && ent->number < MAX_CLIENTS && (cgs.hitscanTrailBack || cgs.hitscanTrailFwd))
+			{
+				int k;
+
+				for (k = 0; k < 3; k++)
+				{
+					const float back = -ent->pos.trDelta[k] * cgs.hitscanTrailBack * 0.001f;
+					const float fwd = ent->pos.trDelta[k] * cgs.hitscanTrailFwd * 0.001f;
+
+					bmins[k] += back < fwd ? (back < 0.0f ? back : 0.0f) : (fwd < 0.0f ? fwd : 0.0f);
+					bmaxs[k] += back > fwd ? (back > 0.0f ? back : 0.0f) : (fwd > 0.0f ? fwd : 0.0f);
+				}
+			}
 
 			cmodel = trap_CM_TempBoxModel(bmins, bmaxs);
 			VectorCopy(vec3_origin, angles);
@@ -951,6 +994,226 @@ static void CG_QLStepSmooth(void)
 	cg.stepTime = cg.time;
 }
 
+/*
+=======================
+Devotion LG knockback prediction
+
+The ruthless server (g_predictLightningKnockback, CS 910 kb 1) does not push us
+when its lightning hits, it sends "lgkb <applyTime> <vx> <vy> <vz> <pmTime>
+<epoch>" and applies the push on our command at applyTime. We apply the same
+impulse before the Pmove of that command, so the push does not come a ping
+late as a prediction error. "lgkbclear <epoch>" drops it (teleport, respawn).
+The server sends them only with cg_predictKnockback 1 in our userinfo.
+=======================
+*/
+static void CG_LightningKnockbackDropEpoch(int epoch)
+{
+	int i;
+
+	for (i = 0; i < LG_KNOCKBACK_SLOTS; i++)
+	{
+		if (cg.lgKnockback[i].valid && cg.lgKnockback[i].epoch < epoch)
+		{
+			cg.lgKnockback[i].valid = qfalse;
+		}
+	}
+}
+
+void CG_ClearLightningKnockback(void)
+{
+	int i;
+
+	for (i = 0; i < LG_KNOCKBACK_SLOTS; i++)
+	{
+		cg.lgKnockback[i].valid = qfalse;
+	}
+	cg.lgKnockbackEpoch = 0;
+	cg.lgKnockbackEpochConfirmed = 0;
+	memset(cg.selfSplash, 0, sizeof(cg.selfSplash));
+}
+
+/*
+=======================
+Own rocket jump prediction (ruthless CS 910 sj, cg_predictKnockback bit 2)
+
+Our rocket flies on our command clock (mc 1). On the firing command we trace
+it through the world and queue the push for the command at
+BG_SelfSplashApplyTime. The server defers its own push of our splash to the
+same command, both sides compute it there from the origin with
+BG_ApplySelfSplash, so a rocket jump is no prediction error. A rocket that
+hits a player on the way is not predicted: then the server has no splash on
+that command and we get a miss as before.
+=======================
+*/
+static qboolean CG_SelfSplashOn(void)
+{
+	return (cgs.selfSplashPredict && cgs.missilePredictEnabled
+	        && (cg_predictKnockback.integer & 2)) ? qtrue : qfalse;
+}
+
+/* g_weapon.c SnapVectorTowards: the server snaps the impact towards the muzzle */
+static void CG_SnapVectorTowards(vec3_t v, const vec3_t to)
+{
+	int i;
+
+	for (i = 0; i < 3; i++)
+	{
+		if (to[i] <= v[i])
+		{
+			v[i] = (int)v[i];
+		}
+		else
+		{
+			v[i] = (int)v[i] + 1;
+		}
+	}
+}
+
+/* right after the Pmove of the firing command (missileFire* stashed) */
+static void CG_SelfSplashOnFire(void)
+{
+	vec3_t muzzle, forward, end;
+	trace_t tr;
+	int damage;
+	int applyTime;
+
+	if (!CG_SelfSplashOn() || cg.predictedPlayerState.weapon != WP_ROCKET_LAUNCHER
+	        || cgs.missilePredictRlSpeed <= 0)
+	{
+		return;
+	}
+
+	AngleVectors(cg.missileFireAngles, forward, NULL, NULL);
+	VectorCopy(cg.missileFireOriginNew, muzzle);
+	muzzle[2] += cg.missileFireViewHeight;
+	VectorMA(muzzle, CG_PredictMuzzleForward(cg.predictedPlayerState.pm_flags), forward, muzzle);
+	SnapVector(muzzle);
+
+	/* the jump is in the first second, a later impact is too far to push us */
+	VectorMA(muzzle, (float)cgs.missilePredictRlSpeed, forward, end);
+	/* MASK_SHOT like the server rocket: a player hit close to us splashes us too,
+	 * from that point (the server rewinds others to what we saw) */
+	CG_PredictHitTrace(&tr, muzzle, end, cg.predictedPlayerState.clientNum, MASK_SHOT, qfalse);
+	if (tr.fraction >= 1.0f || tr.startsolid || (tr.surfaceFlags & SURF_NOIMPACT))
+	{
+		return;
+	}
+	CG_SnapVectorTowards(tr.endpos, muzzle);
+
+	damage = cgs.selfSplashRlDamage;
+	if (cg.predictedPlayerState.powerups[PW_QUAD] && cgs.hitscanQuadFactor > 0.0f)
+	{
+		damage = (int)(damage * cgs.hitscanQuadFactor);
+	}
+
+	applyTime = BG_SelfSplashApplyTime(cg.missileFireTime, cgs.missilePrestep, muzzle,
+	                                   tr.endpos, cgs.missilePredictRlSpeed);
+	BG_InsertSelfSplash(cg.selfSplash, SELF_SPLASH_SLOTS, cg.missileFireTime, applyTime,
+	                    tr.endpos, damage, cgs.selfSplashRlRadius);
+#ifdef CG_DEBUG_SERVER
+	if (CG_DBGP(CG_DBGP_MISSILE))
+	{
+		CG_Printf("^3pms:^7 self splash: fire %i apply %i (+%i), dmg %i\n",
+		          cg.missileFireTime, applyTime, applyTime - cg.missileFireTime, damage);
+	}
+#endif
+}
+
+/* the snapshot playerState already carries the pushes up to its commandTime;
+ * a teleport or respawn makes the server drop them all */
+static void CG_SelfSplashDropExpired(int commandTime, qboolean teleport)
+{
+	int i;
+
+	for (i = 0; i < SELF_SPLASH_SLOTS; i++)
+	{
+		if (cg.selfSplash[i].valid && (teleport || cg.selfSplash[i].applyTime <= commandTime))
+		{
+			cg.selfSplash[i].valid = qfalse;
+		}
+	}
+}
+
+void CG_LightningKnockbackClearCommand(void)
+{
+	int epoch;
+
+	if (trap_Argc() < 2)
+	{
+		return;
+	}
+	epoch = atoi(CG_Argv(1));
+	if (epoch < cg.lgKnockbackEpoch)
+	{
+		return;
+	}
+	cg.lgKnockbackEpoch = epoch;
+	CG_LightningKnockbackDropEpoch(epoch);
+}
+
+void CG_LightningKnockbackCommand(void)
+{
+	int applyTime;
+	int vx, vy, vz;
+	int pmTime;
+	int epoch;
+
+	if (trap_Argc() < 7)
+	{
+		return;
+	}
+	applyTime = atoi(CG_Argv(1));
+	vx = atoi(CG_Argv(2));
+	vy = atoi(CG_Argv(3));
+	vz = atoi(CG_Argv(4));
+	pmTime = atoi(CG_Argv(5));
+	epoch = atoi(CG_Argv(6));
+	if (epoch < cg.lgKnockbackEpoch)
+	{
+		return;
+	}
+	if (epoch > cg.lgKnockbackEpoch)
+	{
+		cg.lgKnockbackEpoch = epoch;
+		CG_LightningKnockbackDropEpoch(epoch);
+	}
+	BG_InsertLightningKnockback(cg.lgKnockback, LG_KNOCKBACK_SLOTS,
+	                            applyTime, vx, vy, vz, pmTime, epoch);
+}
+
+/*
+ * Teleport: drop impulses from generations that were current on the previous
+ * snapshot. A clear that already arrived has bumped the epoch, so same-frame
+ * hits after the teleport (new epoch) stay queued.
+ */
+static void CG_LightningKnockbackOnTeleport(void)
+{
+	int i;
+
+	for (i = 0; i < LG_KNOCKBACK_SLOTS; i++)
+	{
+		if (cg.lgKnockback[i].valid && cg.lgKnockback[i].epoch <= cg.lgKnockbackEpochConfirmed)
+		{
+			cg.lgKnockback[i].valid = qfalse;
+		}
+	}
+	cg.lgKnockbackEpochConfirmed = cg.lgKnockbackEpoch;
+}
+
+/* the snapshot playerState already carries the impulses up to its commandTime */
+static void CG_LightningKnockbackDropExpired(int commandTime)
+{
+	int i;
+
+	for (i = 0; i < LG_KNOCKBACK_SLOTS; i++)
+	{
+		if (cg.lgKnockback[i].valid && cg.lgKnockback[i].applyTime <= commandTime)
+		{
+			cg.lgKnockback[i].valid = qfalse;
+		}
+	}
+}
+
 void CG_PredictPlayerState(void)
 {
 	int         cmdNum, current;
@@ -1062,6 +1325,13 @@ void CG_PredictPlayerState(void)
 		cg.physicsTime = cg.snap->serverTime;
 	}
 
+	if (cg.thisFrameTeleport)
+	{
+		CG_LightningKnockbackOnTeleport();
+	}
+	CG_LightningKnockbackDropExpired(cg.predictedPlayerState.commandTime);
+	CG_SelfSplashDropExpired(cg.predictedPlayerState.commandTime, cg.thisFrameTeleport);
+
 	/* OSDF CPM/CQ3: STAT_TIME_LASTJUMP is absolute serverTime but stats[] are
 	 * networked as signed 16-bit — expand so DJ / air-step timers match the server. */
 	if (cgs.pmove_phy_movetype == CPM || cgs.pmove_phy_movetype == CQ3)
@@ -1165,7 +1435,13 @@ void CG_PredictPlayerState(void)
 	 */
 	if (cg_optimizePrediction.integer)
 	{
-		if (cg.nextFrameTeleport || cg.thisFrameTeleport)
+		/* a pending LG impulse: full replay, so it goes in before the Pmove of its
+		 * command instead of a saved state built without it */
+		if (cg.nextFrameTeleport || cg.thisFrameTeleport
+		        || BG_LightningKnockbackPending(cg.lgKnockback, LG_KNOCKBACK_SLOTS,
+		                                        cg.predictedPlayerState.commandTime)
+		        || BG_SelfSplashPending(cg.selfSplash, SELF_SPLASH_SLOTS,
+		                                cg.predictedPlayerState.commandTime))
 		{
 			cg.lastPredictedCommand = 0;
 			cg.stateTail = cg.stateHead;
@@ -1386,6 +1662,18 @@ void CG_PredictPlayerState(void)
 				}
 			}
 
+			/* Devotion: the server applies queued LG knockback right before this command's Pmove */
+			BG_ApplyLightningKnockback(&cg.predictedPlayerState, cg_pmove.cmd.serverTime,
+			                           cg.lgKnockback, LG_KNOCKBACK_SLOTS);
+			/* and our own rocket jump (CG_SelfSplashOnFire) */
+			if (CG_SelfSplashOn())
+			{
+				BG_ApplySelfSplash(&cg.predictedPlayerState, cg_pmove.cmd.serverTime,
+				                   cg.selfSplash, SELF_SPLASH_SLOTS, cgs.selfSplashKnockback,
+				                   cgs.selfSplashNewExplosions, cgs.selfSplashThroughWalls, CG_Trace,
+				                   cgs.selfSplashQLOn ? &cgs.selfSplashQL : NULL);
+			}
+
 			// run the Pmove
 			if (cgs.qlMovement)
 			{
@@ -1432,6 +1720,7 @@ void CG_PredictPlayerState(void)
 					cg.missileFireViewHeight = cg.predictedPlayerState.viewheight;
 					cg.missileFireTime = cg_pmove.cmd.serverTime;
 					cg.missileFireValid = qtrue;
+					CG_SelfSplashOnFire();
 				}
 			}
 

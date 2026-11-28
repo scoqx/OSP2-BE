@@ -2317,7 +2317,7 @@ qboolean CG_CrosshairTargetIsTeamAlly(const clientInfo_t* ci)
 		return qfalse;
 	}
 	/* In a killcam we look with the killer: we are his enemy, unless it was a teamkill */
-	viewTeam = CG_KILLCAM_EYES_ACTIVE() ? cgs.clientinfo[cg_killcamEyesClient].team : CG_CrosshairViewTeam();
+	viewTeam = CG_KILLCAM_EYES_ACTIVE() ? cgs.clientinfo[CG_EYES_CLIENT()].team : CG_CrosshairViewTeam();
 	if (viewTeam == TEAM_FREE || viewTeam == TEAM_SPECTATOR)
 	{
 		return qfalse;
@@ -2399,7 +2399,7 @@ void CG_ScanForCrosshairEntity(void)
 	VectorMA(start, 131072, cg.refdef.viewaxis[0], end);
 
 	/* The view of a killcam is inside the killer's body */
-	skip = CG_KILLCAM_EYES_ACTIVE() ? cg_killcamEyesClient : cg.snap->ps.clientNum;
+	skip = CG_KILLCAM_EYES_ACTIVE() ? CG_EYES_CLIENT() : cg.snap->ps.clientNum;
 
 	CG_Trace(&trace, start, vec3_origin, vec3_origin, end,
 	         skip, CONTENTS_SOLID);
@@ -2409,7 +2409,7 @@ void CG_ScanForCrosshairEntity(void)
 
 	CG_Trace(&trace, start, vec3_origin, vec3_origin, end,
 	         skip, CONTENTS_SOLID | CONTENTS_BODY);
-	if (CG_KILLCAM_EYES_ACTIVE())
+	if (CG_KILLCAM_EYES_ACTIVE() && cg_killcamState == CG_KILLCAM_REPLAY)
 	{
 		CG_ScanKillcamVictim(&trace, start, end);
 	}
@@ -2421,11 +2421,13 @@ void CG_ScanForCrosshairEntity(void)
 			int frozenClientNum;
 			clientInfo_t* ci;
 
-			frozenClientNum = centp->currentState.otherEntityNum;
+			/* Only the hit entity itself may name a frozen player: world, movers
+			   and items carry otherEntityNum too (usually 0). */
+			frozenClientNum = CG_IS_FROZEN_ENTITY(centp) ? centp->currentState.otherEntityNum : -1;
 			if (frozenClientNum >= 0 && frozenClientNum < MAX_CLIENTS)
 			{
 				ci = &cgs.clientinfo[frozenClientNum];
-				if (ci->infoValid && ci->isFrozenEnt)
+				if (ci->infoValid)
 				{
 					if (cg_drawCrosshairNames.integer == 2)
 					{
@@ -4507,6 +4509,35 @@ static void CG_Draw2D(void)
 		return;
 	}
 
+	/* A demo watched with another player or the free camera: the HUD is of the one who recorded it, so only
+	   the SuperHUD elements of a killcam (FollowMessage, GameTime, TargetName, ...) */
+	if (cg_shud.integer && CG_DemoPlayer_Following())
+	{
+		qboolean followDrawn, fragDrawn;
+
+		if (CG_KILLCAM_EYES_ACTIVE())
+		{
+			const qboolean healthLow = cg.beIsHealthLow;
+
+			cg.beIsHealthLow = qfalse;
+			CG_DrawDamageFrame();
+			cg.beIsHealthLow = healthLow;
+		}
+		/* names and HP/AP over the recorder's teammates, under the scoreboard */
+		if (CG_BE_FEATURE_ENABLED(CG_BE_TEAM_INDICATOR) && cg_teamIndicator.integer)
+		{
+			CG_DrawPlayerIndicatorOnScreen();
+		}
+		CG_DrawCrosshair();
+		cg.scoreBoardShowing = CG_DrawIntermission();
+		if (cg.scoreBoardShowing == qfalse)
+		{
+			CG_OSPDrawCenterString();
+			CG_SHUDDrawKillcam(NULL, 0, &followDrawn, &fragDrawn);
+		}
+		return;
+	}
+
 	CG_DrawDamageFrame();
 
 	// Team task wheel marker: always update (selection logic); draw cursor only when bit 4 set
@@ -4697,6 +4728,7 @@ void CG_DrawActive(stereoFrame_t stereoView)
 		CG_BEChat_Draw();
 		cg.time = chatSavedTime;
 	}
+	CG_DemoPlayer_Draw();
 
 	if (cg_killcamState != CG_KILLCAM_OFF)
 	{

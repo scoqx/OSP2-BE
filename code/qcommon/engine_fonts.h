@@ -8,7 +8,7 @@ engine_fonts.h - FreeType atlas + cl_fontList (cgame + ui)
 #define ENG_FONTS_H
 
 #define ENG_FONTS_MAX_TTF         16
-#define ENG_FONTS_FONT_INDEX_MAX  48
+#define ENG_FONTS_FONT_INDEX_MAX  64
 #define ENG_FONTS_SIZES           4
 
 typedef qboolean (*EngFonts_GetValueFn)(const char* key, char* out, int outSize);

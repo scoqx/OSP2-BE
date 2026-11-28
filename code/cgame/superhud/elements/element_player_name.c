@@ -15,6 +15,7 @@ void* CG_SHUDElementPlayerNameCreate(const superhudConfig_t* config)
 	SHUD_ELEMENT_INIT(element, config);
 
 	CG_SHUDTextMakeContext(&element->config, &element->ctx);
+	CG_SHUDTextApplyClip(&element->config, &element->ctx);
 
 	CG_SHUDFillAndFrameForText(&element->config, &element->ctx);
 
@@ -27,7 +28,9 @@ void CG_SHUDElementPlayerNameRoutine(void* context)
 
 	char textBuffer[MAX_CLIENTNAME];
 
-	int clientNum = cg.snap->ps.clientNum;
+	/* in a demo: the player picked on the demo panel */
+	const int follow = CG_DemoPlayer_FollowClient();
+	int clientNum = follow >= 0 ? follow : cg.snap->ps.clientNum;
 
 	if (clientNum >= 0 && clientNum < MAX_CLIENTS && cgs.clientinfo[clientNum].infoValid)
 	{

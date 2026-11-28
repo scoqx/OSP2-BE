@@ -496,6 +496,14 @@ void CG_DrawInformation(void)
 		loadingFadeTime = 0;
 		loadingFadeLast = 0;
 	}
+
+	// BE new menu: its connection screen goes on
+	if (CG_LoadScreenActive())
+	{
+		CG_LoadScreenDraw(loadingFading, loadingBarFraction, loadingAlpha);
+		return;
+	}
+
 	CG_LoadingColor(colorWhite, white);
 	CG_LoadingColor(colorBlack, black);
 
@@ -709,6 +717,7 @@ void CG_DrawInformationFade(void)
 	if (loadingFadeTime >= LOADING_FADE_MS)
 	{
 		loadingShown = qfalse;
+		CG_LoadScreenDone();
 		return;
 	}
 

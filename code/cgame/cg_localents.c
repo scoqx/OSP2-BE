@@ -145,7 +145,10 @@ void CG_BloodTrail(localEntity_t* le)
 		BG_EvaluateTrajectory(&le->pos, t, newOrigin);
 
 		CG_GetBloodColor(bloodColor);
-		trailShader = (rand() & 1) ? cgs.media.bloodTrailShader : cgs.media.bloodTrailShader2;
+		if (cg_oldBlood.integer)
+			trailShader = cgs.media.bloodTrailShaderOld;
+		else
+			trailShader = (rand() & 1) ? cgs.media.bloodTrailShader : cgs.media.bloodTrailShader2;
 
 		blood = CG_SmokePuff(newOrigin, vec3_origin,
 		                     20,       // radius
@@ -199,7 +202,7 @@ void CG_FragmentBounceMark(localEntity_t* le, trace_t* trace)
 					vec4_t bloodColor;
 
 					CG_GetBloodColor(bloodColor);
-					CG_ImpactMark(cgs.media.bloodMarkShader, offset, trace->plane.normal, random() * 360,
+					CG_ImpactMark(cg_oldBlood.integer ? cgs.media.bloodMarkShaderOld : cgs.media.bloodMarkShader, offset, trace->plane.normal, random() * 360,
 					              bloodColor[0], bloodColor[1], bloodColor[2], bloodColor[3],
 					              qtrue, radius, qfalse, qfalse);
 				}
@@ -219,7 +222,7 @@ void CG_FragmentBounceMark(localEntity_t* le, trace_t* trace)
 				vec4_t bloodColor;
 
 				CG_GetBloodColor(bloodColor);
-				CG_ImpactMark(cgs.media.bloodMarkShader, trace->endpos, trace->plane.normal, random() * 360,
+				CG_ImpactMark(cg_oldBlood.integer ? cgs.media.bloodMarkShaderOld : cgs.media.bloodMarkShader, trace->endpos, trace->plane.normal, random() * 360,
 				              bloodColor[0], bloodColor[1], bloodColor[2], bloodColor[3],
 				              qtrue, radius, qfalse, qfalse);
 			}

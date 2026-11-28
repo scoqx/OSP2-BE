@@ -2215,6 +2215,31 @@ void CG_AddLGTrails(void)
 	CG_PolyBatchFlush();
 }
 
+/* our own continuous fire (LG / gauntlet) state: predicted with the hitscan predict or
+   cg_delag 1/2, so the beam starts at the press, not a ping later; else the server's */
+static qboolean CG_OwnFirePredicted(void)
+{
+	if (cg.demoPlayback || (cg.snap->ps.pm_flags & PMF_FOLLOW))
+		return qfalse;
+#ifdef CG_PREDICT_HITSCAN
+	if (CG_HITSCAN_PREDICT_ON())
+		return qtrue;
+#endif
+	return (cg_delag.integer & 1 || cg_delag.integer & 2) ? qtrue : qfalse;
+}
+
+static const playerState_t* CG_OwnFirePs(void)
+{
+	return CG_OwnFirePredicted() ? &cg.predictedPlayerState : &cg.snap->ps;
+}
+
+/* can we shoot at all: alive, normal movement, weapon held, has ammo, attack pressed */
+static qboolean CG_OwnCanFire(const playerState_t* ps, int weapon)
+{
+	return ps->weapon == weapon && ps->stats[STAT_HEALTH] > 0 && ps->pm_type == PM_NORMAL &&
+	       (weapon == WP_GAUNTLET || ps->ammo[weapon] != 0) && (ps->eFlags & EF_FIRING);
+}
+
 /*
 ===============
 CG_LightningBolt
@@ -2237,21 +2262,26 @@ void CG_LightningBolt(centity_t* cent, float* origin)
 	qboolean hideBeam;
 
 	shaft_type = cg_altLightning.integer;
-	/* In a killcam replay our own body is seen from outside: its beam is drawn like anyone else's */
-	isViewClient = cent->currentState.number == cg.predictedPlayerState.clientNum && cg_killcamState != CG_KILLCAM_REPLAY;
+	/* In a killcam replay our own body is seen from outside: its beam is drawn like anyone else's.
+	   The same in a demo seen not through the recorder's eyes (free camera, another player, 3rd person):
+	   the view is not his aim, the beam and its trail would follow the camera. */
+	isViewClient = cent->currentState.number == cg.predictedPlayerState.clientNum && cg_killcamState != CG_KILLCAM_REPLAY &&
+	               !(cg.demoPlayback && cg.renderingThirdPerson);
 	CG_LightningShooterRelation(cent, &isOurClient, &isEnemyClient);
-	isDelagEnabled = (cg_delag.integer & 1 || cg_delag.integer & 2) && !cg.demoPlayback;
+	isDelagEnabled = CG_OwnFirePredicted();
 
 	if (cent->currentState.weapon != WP_LIGHTNING)
 		return;
 	if (isViewClient)
 	{
-		if (cg.snap->ps.weapon != WP_LIGHTNING)
+		const playerState_t* ps = CG_OwnFirePs();
+
+		if (!CG_OwnCanFire(ps, WP_LIGHTNING))
 			return;
 		/* cg_lightningHide hides our beam, the alternative trail still works */
 		if (cg_lightningHide.integer && !CG_LGTrailMask())
 			return;
-		if (cg.snap->ps.weaponstate != WEAPON_FIRING || !(cg.snap->ps.eFlags & EF_FIRING))
+		if (ps->weaponstate != WEAPON_FIRING)
 			return;
 	}
 	else if (!(cent->currentState.eFlags & EF_FIRING))
@@ -2699,9 +2729,11 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
 	continuousWeaponFiring = (cent->currentState.eFlags & EF_FIRING) != 0;
 	if ((weaponNum == WP_LIGHTNING || weaponNum == WP_GAUNTLET) && cent->currentState.number == cg.predictedPlayerState.clientNum)
 	{
-		continuousWeaponFiring = cg.snap->ps.weapon == weaponNum && (cg.snap->ps.eFlags & EF_FIRING) &&
-		                         (weaponNum == WP_LIGHTNING ? cg.snap->ps.weaponstate == WEAPON_FIRING :
-		                          cg.snap->ps.weaponstate == WEAPON_READY || cg.snap->ps.weaponstate == WEAPON_FIRING);
+		const playerState_t* fps = CG_OwnFirePs();
+
+		continuousWeaponFiring = CG_OwnCanFire(fps, weaponNum) &&
+		                         (weaponNum == WP_LIGHTNING ? fps->weaponstate == WEAPON_FIRING :
+		                          fps->weaponstate == WEAPON_READY || fps->weaponstate == WEAPON_FIRING);
 	}
 
 	/* --- base gun refEntity (default white; rail overrides below when applicable) --- */
@@ -3579,8 +3611,7 @@ void CG_FireWeapon(centity_t* cent)
 			cg_doubleShootAddTime[WP_GRAPPLING_HOOK] = 360;
 			cg_doubleShootAddTimeInited = qtrue;
 		}
-		cg_doubleShootAddTime[WP_MACHINEGUN] = 90;
-		/* cg_doubleShootAddTime[WP_MACHINEGUN] = cgs.gamename_unfreeze ? 70 : 90; */
+		cg_doubleShootAddTime[WP_MACHINEGUN] = cgs.gamename_unfreeze ? 70 : 90;
 		cg_doubleShootAddTime[WP_GRENADE_LAUNCHER] = modeGrenadeTime - 100;
 		addTime = cg_doubleShootAddTime[ent->weapon];
 		if (cg.predictedPlayerState.powerups[PW_HASTE])
@@ -3652,9 +3683,7 @@ static qboolean CG_PlasmaColorFromCvars(int owner, vec4_t color)
 		return qfalse;
 	}
 
-	if ((!cgs.beSupportedServer
-	     && (CG_OSPIsGameTypeCA(cgs.gametype) || cgs.gametype == GT_TOURNAMENT))
-	    || !CG_CACHED_IS_ENEMY_NUM(owner))
+	if (CG_MISSILE_OWNER_UNKNOWN() || !CG_CACHED_IS_ENEMY_NUM(owner))
 	{
 		if (!cg_plasmaColor.string[0])
 		{
@@ -4300,7 +4329,7 @@ static void CG_ShotgunPellet(vec3_t start, vec3_t end, int skipNum)
 	trace_t     tr;
 	int         sourceContentType, destContentType;
 
-	CG_Trace(&tr, start, NULL, NULL, end, skipNum, MASK_SHOT);
+	CG_PredictHitTrace(&tr, start, end, skipNum, MASK_SHOT, qtrue);
 	if (cg_shotGunTracer.integer)
 	{
 		if (!(tr.surfaceFlags & SURF_NOIMPACT))
@@ -4548,7 +4577,7 @@ void CG_ShotgunPatternDamage(float* origin, float* origin2, int seed, int skipNu
 		VectorMA(origin, 8192 * 16, forward, end);
 		VectorMA(end, pellets[i].r, right, end);
 		VectorMA(end, pellets[i].u, up, end);
-		CG_Trace(&tr, origin, NULL, NULL, end, skipNum, MASK_SHOT);
+		CG_PredictHitTrace(&tr, origin, end, skipNum, MASK_SHOT, qtrue);
 		if (tr.entityNum >= MAX_CLIENTS || (tr.surfaceFlags & SURF_NOIMPACT))
 		{
 			continue;

@@ -461,11 +461,16 @@ localEntity_t* CG_MakeExplosion(vec3_t origin, vec3_t dir,
 CG_GetBloodColor
 
 Default red blood; cg_blackBlood 1 forces black (screen / hit / gibs).
+cg_oldBlood 1: stock shaders, no tint (white).
 =================
 */
 void CG_GetBloodColor(vec4_t color)
 {
-	if (cg_blackBlood.integer)
+	if (cg_oldBlood.integer)
+	{
+		color[0] = color[1] = color[2] = 1.0f;
+	}
+	else if (cg_blackBlood.integer)
 	{
 		color[0] = color[1] = color[2] = 0.0f;
 	}
@@ -520,7 +525,9 @@ void CG_Bleed(vec3_t origin, int entityNum)
 	}
 	else
 	{
-		if ((cg_nomip.integer & 0x80) == 0)
+		if (cg_oldBlood.integer)
+			ex->refEntity.customShader = cgs.media.bloodExplosionShaderOld;
+		else if ((cg_nomip.integer & 0x80) == 0)
 			ex->refEntity.customShader = cgs.media.bloodExplosionShader;
 		else
 			ex->refEntity.customShader = cgs.media.bloodExplosionNoPicMipShader;
@@ -1089,7 +1096,7 @@ void CG_TeamTaskMark(vec3_t coord, int markType, int clientNum, int toClient)
 	}
 
 	/* One pack pass: remove marks to be replaced before adding new (O(n) not O(n²)) */
-	isOverheadMark = (markType == TEAMTASK_YES || markType == TEAMTASK_NO ||
+	isOverheadMark = (markType == TEAMTASK_YES || markType == TEAMTASK_NO || markType == TEAMTASK_THANKS ||
 	                  markType == TEAMTASK_MEDIC || markType == TEAMTASK_HERE_ALIVE);
 	isHereWarnDead = (markType == TEAMTASK_HERE_DEAD || markType == TEAMTASK_WARN_DEAD);
 	/* Top/overhead slot: own FP overlay + overhead sprites — one active per client */
@@ -1138,7 +1145,7 @@ void CG_TeamTaskMark(vec3_t coord, int markType, int clientNum, int toClient)
 	/* Store markType directly (no overhead flag anymore) */
 	mark->markType = markType;
 
-	/* Check if this is an overhead mark type (YES, NO, MEDIC, or HERE_ALIVE) - if so, track player dynamically */
+	/* Check if this is an overhead mark type (YES, NO, THANKS, MEDIC, or HERE_ALIVE) - if so, track player dynamically */
 	/* Also check for pickup marks (isPickup=true) - they should track player if available */
 	playerAvailable = qfalse;
 	if ((isOverheadMark || (toClient == 1)) && clientNum >= 0 && clientNum < MAX_CLIENTS)

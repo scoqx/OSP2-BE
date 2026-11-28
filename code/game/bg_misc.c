@@ -1772,3 +1772,589 @@ unsigned BG_BE_AuthResponse(unsigned challenge)
 	x ^= x >> 16;
 	return x & ((1u << BE_AUTH_NUM_BITS) - 1u);
 }
+
+/*
+========================
+BG_InsertLightningKnockback
+
+Devotion LG knockback prediction: queue one deferred impulse. When the
+queue is full, the impulse with the earliest applyTime is replaced. The
+queue is sized for a long lightning stream at high ping; eviction is a
+fallback, not the normal path.
+========================
+*/
+void BG_InsertLightningKnockback( lgKnockbackCmd_t *kb, int slots, int applyTime,
+		int vx, int vy, int vz, int pmTime, int epoch ) {
+	int i;
+	int slot;
+	int oldestTime;
+
+	slot = -1;
+	oldestTime = 0;
+	for ( i = 0; i < slots; i++ ) {
+		if ( !kb[i].valid ) {
+			slot = i;
+			break;
+		}
+		if ( slot < 0 || kb[i].applyTime < oldestTime ) {
+			slot = i;
+			oldestTime = kb[i].applyTime;
+		}
+	}
+	if ( slot < 0 ) {
+		return;
+	}
+	kb[slot].valid = qtrue;
+	kb[slot].applyTime = applyTime;
+	kb[slot].vel[0] = vx;
+	kb[slot].vel[1] = vy;
+	kb[slot].vel[2] = vz;
+	kb[slot].pmTime = pmTime;
+	kb[slot].epoch = epoch;
+}
+
+/*
+========================
+BG_ApplyLightningKnockback
+
+Add impulses whose applyTime falls in (ps->commandTime, cmdTime].
+Does not consume them; the caller drops entries once they are passed.
+Call immediately before Pmove so both sides integrate the same velocity
+through that command.
+========================
+*/
+void BG_ApplyLightningKnockback( playerState_t *ps, int cmdTime, lgKnockbackCmd_t *kb, int count ) {
+	int i;
+	int prev;
+	vec3_t kvel;
+
+	if ( !ps ) {
+		return;
+	}
+	prev = ps->commandTime;
+	for ( i = 0; i < count; i++ ) {
+		int t;
+
+		if ( !kb[i].valid ) {
+			continue;
+		}
+		if ( kb[i].applyTime <= prev || kb[i].applyTime > cmdTime ) {
+			continue;
+		}
+		kvel[0] = kb[i].vel[0] * ( 1.0f / LG_KNOCKBACK_VEL_SCALE );
+		kvel[1] = kb[i].vel[1] * ( 1.0f / LG_KNOCKBACK_VEL_SCALE );
+		kvel[2] = kb[i].vel[2] * ( 1.0f / LG_KNOCKBACK_VEL_SCALE );
+		VectorAdd( ps->velocity, kvel, ps->velocity );
+		if ( !ps->pm_time ) {
+			/* server sends Q3 (50..200) or QL (no floor) time, keep it */
+			t = kb[i].pmTime;
+			if ( t < 1 ) {
+				t = 1;
+			}
+			if ( t > 200 ) {
+				t = 200;
+			}
+			ps->pm_time = t;
+			ps->pm_flags |= PMF_TIME_KNOCKBACK;
+		}
+	}
+}
+
+qboolean BG_LightningKnockbackPending( const lgKnockbackCmd_t *kb, int count, int commandTime ) {
+	int i;
+
+	for ( i = 0; i < count; i++ ) {
+		if ( kb[i].valid && kb[i].applyTime > commandTime ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+/*
+========================
+Self splash knockback prediction (rocket jump)
+
+The shooter's own rocket lives on the shooter's command clock (CS 910 mc 1:
+trTime = fire command - prestep). Both sides compute when it hits the static
+world and push the shooter right before the Pmove of the command at
+applyTime, from the origin at that moment, so the rocket jump is not a
+prediction error. Must stay byte-identical in ruthless-server and OSP2-BE.
+========================
+*/
+
+/* the first command that may carry the push: never the firing one itself */
+int BG_SelfSplashApplyTime( int fireTime, int prestep, const vec3_t muzzle,
+		const vec3_t impact, int speed ) {
+	vec3_t	d;
+	int		t;
+
+	if ( speed <= 0 ) {
+		return fireTime + 1;
+	}
+	VectorSubtract( impact, muzzle, d );
+	t = fireTime - prestep + (int)( VectorLength( d ) * 1000.0f / (float)speed );
+	if ( t <= fireTime ) {
+		t = fireTime + 1;
+	}
+	return t;
+}
+
+/* same fireTime replaces (prediction replays the firing command), else a free
+ * slot, else the earliest applyTime */
+void BG_InsertSelfSplash( selfSplashCmd_t *kb, int slots, int fireTime, int applyTime,
+		const vec3_t impact, int damage, int radius ) {
+	int i;
+	int slot;
+
+	slot = -1;
+	for ( i = 0; i < slots; i++ ) {
+		if ( kb[i].valid && kb[i].fireTime == fireTime ) {
+			slot = i;
+			break;
+		}
+	}
+	if ( slot < 0 ) {
+		for ( i = 0; i < slots; i++ ) {
+			if ( !kb[i].valid ) {
+				slot = i;
+				break;
+			}
+			if ( slot < 0 || kb[i].applyTime < kb[slot].applyTime ) {
+				slot = i;
+			}
+		}
+	}
+	if ( slot < 0 ) {
+		return;
+	}
+	kb[slot].valid = qtrue;
+	kb[slot].fireTime = fireTime;
+	kb[slot].applyTime = applyTime;
+	VectorCopy( impact, kb[slot].impact );
+	kb[slot].damage = damage;
+	kb[slot].radius = radius;
+}
+
+/* g_combat.c CanDamage for a player box (baseq3a corners, or id +/-15 probes) */
+static qboolean BG_SelfSplashCanDamage( const vec3_t absmin, const vec3_t absmax,
+		const vec3_t origin, int newExplosions, bgTraceFn_t trace ) {
+	vec3_t	dest;
+	vec3_t	mid;
+	vec3_t	size;
+	trace_t	tr;
+	int		i;
+
+	VectorAdd( absmin, absmax, mid );
+	VectorScale( mid, 0.5f, mid );
+	trace( &tr, origin, vec3_origin, vec3_origin, mid, ENTITYNUM_NONE, MASK_SOLID );
+	if ( tr.fraction == 1.0f ) {
+		return qtrue;
+	}
+
+	if ( newExplosions ) {
+		static const float ofs[4][2] = { { 15, 15 }, { 15, -15 }, { -15, 15 }, { -15, -15 } };
+
+		for ( i = 0; i < 4; i++ ) {
+			VectorCopy( mid, dest );
+			dest[0] += ofs[i][0];
+			dest[1] += ofs[i][1];
+			trace( &tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID );
+			if ( tr.fraction == 1.0f ) {
+				return qtrue;
+			}
+		}
+		return qfalse;
+	}
+
+	VectorSubtract( absmax, absmin, size );
+	for ( i = 0; i < 8; i++ ) {
+		/* top quad from absmax, bottom quad from absmin, same walk as CanDamage */
+		static const int walk[8][2] = {
+			{ 0, 0 }, { -1, 0 }, { -1, -1 }, { 0, -1 },
+			{ 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+
+		if ( i < 4 ) {
+			VectorCopy( absmax, dest );
+		} else {
+			VectorCopy( absmin, dest );
+		}
+		dest[0] += walk[i][0] * size[0];
+		dest[1] += walk[i][1] * size[1];
+		trace( &tr, origin, vec3_origin, vec3_origin, dest, ENTITYNUM_NONE, MASK_SOLID );
+		if ( tr.fraction == 1.0f ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+/*
+ * Push from entries whose applyTime falls in (ps->commandTime, cmdTime].
+ * Does not consume them. Math of G_RadiusDamage + G_Damage knockback.
+ */
+void BG_ApplySelfSplash( playerState_t *ps, int cmdTime, const selfSplashCmd_t *kb, int count,
+		float knockbackScale, int newExplosions, int throughWalls, bgTraceFn_t trace,
+		const bgSelfSplashQL_t *ql ) {
+	int		i, j;
+	int		prev;
+	int		knockback;
+	float	dist;
+	vec3_t	absmin, absmax;
+	vec3_t	v, dir, kvel;
+
+	if ( !ps || !trace || ps->pm_type != PM_NORMAL ) {
+		return;
+	}
+	prev = ps->commandTime;
+	for ( i = 0; i < count; i++ ) {
+		if ( !kb[i].valid || kb[i].radius < 1 ) {
+			continue;
+		}
+		if ( kb[i].applyTime <= prev || kb[i].applyTime > cmdTime ) {
+			continue;
+		}
+
+		absmin[0] = ps->origin[0] - 15;
+		absmin[1] = ps->origin[1] - 15;
+		absmin[2] = ps->origin[2] + MINS_Z;
+		absmax[0] = ps->origin[0] + 15;
+		absmax[1] = ps->origin[1] + 15;
+		absmax[2] = ps->origin[2] + ( ( ps->pm_flags & PMF_DUCKED ) ? 16 : 32 );
+
+		for ( j = 0; j < 3; j++ ) {
+			if ( kb[i].impact[j] < absmin[j] ) {
+				v[j] = absmin[j] - kb[i].impact[j];
+			} else if ( kb[i].impact[j] > absmax[j] ) {
+				v[j] = kb[i].impact[j] - absmax[j];
+			} else {
+				v[j] = 0;
+			}
+		}
+		dist = VectorLength( v );
+		if ( dist >= kb[i].radius ) {
+			continue;
+		}
+		if ( !throughWalls
+				&& !BG_SelfSplashCanDamage( absmin, absmax, kb[i].impact, newExplosions, trace ) ) {
+			continue;
+		}
+
+		knockback = (int)( kb[i].damage * ( 1.0f - dist / kb[i].radius ) );
+		if ( ql ) {
+			/* G_Damage g_knockBackQL 1: (int)(rl_self * points), cap g_max_knockback */
+			volatile double qkb = (double)ql->scale * (double)knockback;
+
+			knockback = (int)qkb;
+			if ( knockback > ql->maxKnockback ) {
+				knockback = ql->maxKnockback;
+			}
+		} else if ( knockback > 200 ) {
+			knockback = 200;
+		}
+		if ( knockback <= 0 ) {
+			continue;
+		}
+
+		VectorSubtract( ps->origin, kb[i].impact, dir );
+		dir[2] += ql ? ql->z : 24.0f;
+		VectorNormalize( dir );
+		VectorScale( dir, knockbackScale * (float)knockback / 200.0f, kvel );
+		VectorAdd( ps->velocity, kvel, ps->velocity );
+
+		if ( !ps->pm_time ) {
+			int t;
+
+			if ( ql ) {
+				/* G_KnockbackPmTime QL: max(cripple, min(2*kb, 200)), no floor */
+				float f = (float)( knockback * 2 );
+
+				if ( ql->cripple > f ) {
+					f = ql->cripple;
+				} else if ( f > 200.0f ) {
+					f = 200.0f;
+				}
+				t = (int)f;
+				if ( t < 1 ) {
+					t = 1;
+				}
+			} else {
+				t = knockback * 2;
+				if ( t < 50 ) {
+					t = 50;
+				}
+				if ( t > 200 ) {
+					t = 200;
+				}
+			}
+			ps->pm_time = t;
+			ps->pm_flags |= PMF_TIME_KNOCKBACK;
+		}
+	}
+}
+
+qboolean BG_SelfSplashPending( const selfSplashCmd_t *kb, int count, int commandTime ) {
+	int i;
+
+	for ( i = 0; i < count; i++ ) {
+		if ( kb[i].valid && kb[i].applyTime > commandTime ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+/*
+================
+BG_PlayerHbShape
+
+mins/maxs: the true (unexpanded) player box. Same math as the server's
+G_PlayerHbBuild (ruthless) and qalive CM_TraceCylinderAndHead (QL).
+================
+*/
+void BG_PlayerHbShape( int mode, float wide, float hgh, float scale,
+		const vec3_t origin, const vec3_t mins, const vec3_t maxs, bgPlayerHb_t *hb ) {
+	hb->cx = origin[0];
+	hb->cy = origin[1];
+	hb->hasHead = qfalse;
+	hb->headR = 0.0f;
+	VectorClear( hb->head );
+
+	if ( mode == BG_HB_QL ) {
+		float cz, halfW, halfH, r, cylHalf;
+
+		halfW = ( maxs[0] - mins[0] ) * 0.5f;
+		halfH = ( maxs[2] - mins[2] ) * 0.5f;
+		cz = origin[2] + ( mins[2] + maxs[2] ) * 0.5f;
+		if ( halfH < halfW ) {
+			r = halfH;
+			cylHalf = halfW;
+		} else {
+			r = halfW;
+			cylHalf = halfH;
+		}
+		if ( r < 1.0f ) {
+			r = 1.0f;
+		}
+		hb->bodyR = r * ( scale > 0.0f ? scale : 1.1f );
+		hb->z0 = cz - cylHalf;
+		hb->z1 = cz + cylHalf;
+		hb->hasHead = qtrue;
+		hb->head[0] = origin[0] + ( mins[0] + maxs[0] ) * 0.5f;
+		hb->head[1] = origin[1] + ( mins[1] + maxs[1] ) * 0.5f;
+		hb->head[2] = cz + halfH;
+		hb->headR = r * 0.7f;
+		return;
+	}
+
+	if ( mode == BG_HB_METARENA ) {
+		hb->bodyR = 15.0f * scale;
+		if ( hb->bodyR < 1.0f ) {
+			hb->bodyR = 1.0f;
+		}
+		hb->z0 = origin[2] + mins[2];
+		hb->z1 = origin[2] + maxs[2];
+	} else {
+		float bodyH = hgh;
+		float standExtent;
+
+		hb->bodyR = wide;
+		if ( bodyH < 1.0f ) {
+			bodyH = 1.0f;
+		}
+		if ( hb->bodyR < 1.0f ) {
+			hb->bodyR = 1.0f;
+		}
+		/* crouch: scale the rest height by ducked/stand extent */
+		standExtent = 32.0f - mins[2];
+		if ( standExtent < 1.0f ) {
+			standExtent = 56.0f;
+		}
+		if ( maxs[2] < 32.0f ) {
+			bodyH = bodyH * ( ( maxs[2] - mins[2] ) / standExtent );
+			if ( bodyH < 1.0f ) {
+				bodyH = 1.0f;
+			}
+		}
+		hb->z0 = origin[2] + mins[2];
+		hb->z1 = hb->z0 + bodyH;
+	}
+	if ( hb->z1 < hb->z0 + 1.0f ) {
+		hb->z1 = hb->z0 + 1.0f;
+	}
+}
+
+/* world bounds of the shape (the server grows the clip box to this) */
+void BG_PlayerHbBounds( const bgPlayerHb_t *hb, vec3_t absMins, vec3_t absMaxs ) {
+	absMins[0] = hb->cx - hb->bodyR;
+	absMins[1] = hb->cy - hb->bodyR;
+	absMins[2] = hb->z0;
+	absMaxs[0] = hb->cx + hb->bodyR;
+	absMaxs[1] = hb->cy + hb->bodyR;
+	absMaxs[2] = hb->z1;
+	if ( hb->hasHead && hb->head[2] + hb->headR > absMaxs[2] ) {
+		absMaxs[2] = hb->head[2] + hb->headR;
+	}
+}
+
+static void BG_RayPoint( const vec3_t start, const vec3_t end, float t, vec3_t out ) {
+	out[0] = start[0] + t * ( end[0] - start[0] );
+	out[1] = start[1] + t * ( end[1] - start[1] );
+	out[2] = start[2] + t * ( end[2] - start[2] );
+}
+
+/*
+================
+BG_RayHitsVertCylinder
+
+Ray vs finite vertical cylinder (axis world Z through cx,cy), flat caps.
+qtrue and the earliest t in [0,1].
+================
+*/
+qboolean BG_RayHitsVertCylinder( const vec3_t start, const vec3_t end,
+		float cx, float cy, float z0, float z1, float radius, float *hitT, vec3_t hitPos ) {
+	float dx, dy, dz;
+	float fx, fy;
+	float a, b, c, disc, sqrtDisc, t0, t1, t, z;
+	float r2;
+	int i;
+
+	dx = end[0] - start[0];
+	dy = end[1] - start[1];
+	dz = end[2] - start[2];
+	fx = start[0] - cx;
+	fy = start[1] - cy;
+	r2 = radius * radius;
+
+	a = dx * dx + dy * dy;
+	b = 2.0f * ( fx * dx + fy * dy );
+	c = fx * fx + fy * fy - r2;
+
+	/* start inside the cylinder */
+	if ( c <= 0.0f && start[2] >= z0 && start[2] <= z1 ) {
+		t = 0.0f;
+		goto hit;
+	}
+
+	if ( a < 0.00001f ) {
+		/* nearly vertical: inside the radius and crossing the slab */
+		if ( c > 0.0f ) {
+			return qfalse;
+		}
+		if ( fabs( dz ) < 0.00001f ) {
+			if ( start[2] >= z0 && start[2] <= z1 ) {
+				t = 0.0f;
+				goto hit;
+			}
+			return qfalse;
+		}
+		if ( start[2] < z0 && end[2] >= z0 ) {
+			t = ( z0 - start[2] ) / dz;
+		} else if ( start[2] > z1 && end[2] <= z1 ) {
+			t = ( z1 - start[2] ) / dz;
+		} else if ( start[2] >= z0 && start[2] <= z1 ) {
+			t = 0.0f;
+		} else {
+			return qfalse;
+		}
+		if ( t < 0.0f || t > 1.0f ) {
+			return qfalse;
+		}
+		goto hit;
+	}
+
+	disc = b * b - 4.0f * a * c;
+	if ( disc < 0.0f ) {
+		return qfalse;
+	}
+	sqrtDisc = sqrt( disc );
+	t0 = ( -b - sqrtDisc ) / ( 2.0f * a );
+	t1 = ( -b + sqrtDisc ) / ( 2.0f * a );
+
+	for ( i = 0; i < 2; i++ ) {
+		t = ( i == 0 ) ? t0 : t1;
+		if ( t < 0.0f || t > 1.0f ) {
+			continue;
+		}
+		z = start[2] + t * dz;
+		if ( z < z0 || z > z1 ) {
+			continue;
+		}
+		goto hit;
+	}
+
+	/* caps */
+	if ( fabs( dz ) > 0.00001f ) {
+		t = ( z0 - start[2] ) / dz;
+		if ( t >= 0.0f && t <= 1.0f ) {
+			fx = start[0] + t * dx - cx;
+			fy = start[1] + t * dy - cy;
+			if ( fx * fx + fy * fy <= r2 ) {
+				goto hit;
+			}
+		}
+		t = ( z1 - start[2] ) / dz;
+		if ( t >= 0.0f && t <= 1.0f ) {
+			fx = start[0] + t * dx - cx;
+			fy = start[1] + t * dy - cy;
+			if ( fx * fx + fy * fy <= r2 ) {
+				goto hit;
+			}
+		}
+	}
+	return qfalse;
+
+hit:
+	if ( hitT ) {
+		*hitT = t;
+	}
+	if ( hitPos ) {
+		BG_RayPoint( start, end, t, hitPos );
+	}
+	return qtrue;
+}
+
+/* Ray vs sphere, earliest t in [0,1]. */
+qboolean BG_RayHitsSphere( const vec3_t start, const vec3_t end, const vec3_t center, float radius, float *hitT ) {
+	vec3_t d, f;
+	float a, b, c, disc, t;
+
+	VectorSubtract( end, start, d );
+	VectorSubtract( start, center, f );
+	c = DotProduct( f, f ) - radius * radius;
+	if ( c <= 0.0f ) {
+		*hitT = 0.0f;
+		return qtrue;
+	}
+	a = DotProduct( d, d );
+	if ( a < 0.00001f ) {
+		return qfalse;
+	}
+	b = 2.0f * DotProduct( f, d );
+	disc = b * b - 4.0f * a * c;
+	if ( disc < 0.0f ) {
+		return qfalse;
+	}
+	t = ( -b - sqrt( disc ) ) / ( 2.0f * a );
+	if ( t < 0.0f || t > 1.0f ) {
+		return qfalse;
+	}
+	*hitT = t;
+	return qtrue;
+}
+
+qboolean BG_RayHitsPlayerHb( const bgPlayerHb_t *hb, const vec3_t start, const vec3_t end, vec3_t hitPos ) {
+	float tBody = 0.0f, tHead = 0.0f, t;
+	qboolean hitB, hitH;
+
+	hitB = BG_RayHitsVertCylinder( start, end, hb->cx, hb->cy, hb->z0, hb->z1, hb->bodyR, &tBody, NULL );
+	hitH = hb->hasHead ? BG_RayHitsSphere( start, end, hb->head, hb->headR, &tHead ) : qfalse;
+	if ( !hitB && !hitH ) {
+		return qfalse;
+	}
+	t = !hitB ? tHead : ( !hitH ? tBody : ( tHead < tBody ? tHead : tBody ) );
+	if ( hitPos ) {
+		BG_RayPoint( start, end, t, hitPos );
+	}
+	return qtrue;
+}

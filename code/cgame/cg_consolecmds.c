@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "cg_local.h"
 #include "superhud/superhud.h"
+#include "../qcommon/osp_fonts.h"
 
 #define MODIFSTR_SIZE 256
 qboolean modifState[5];
@@ -1221,19 +1222,71 @@ void CG_TeamTaskClients_f(void)
 
 void CG_Fonts_f(void)
 {
-	int i;
+	int left[OSP_A51_FONT_BASE];
+	int right[OSP_FONT_SLOTS_MAX - OSP_A51_FONT_BASE];
+	int leftCount;
+	int rightCount;
 	int fontCount;
+	int width;
+	int rows;
+	int len;
+	int i;
 	const char* fontName;
+	char line[256];
 
+	/* Two columns: legacy fonts on the left, a51 fonts on the right. */
 	fontCount = CG_GetFontCount();
-	CG_Printf("^7Registered fonts:\n");
+	leftCount = 0;
+	rightCount = 0;
+	width = 0;
 	for (i = 0; i < fontCount; i++)
 	{
 		fontName = CG_GetFontName(i);
-		if (fontName)
+		if (!fontName)
 		{
-			CG_Printf("^3%2d^7. %s\n", i, fontName);
+			continue;
 		}
+		if (i < OSP_A51_FONT_BASE)
+		{
+			left[leftCount++] = i;
+			len = strlen(fontName);
+			if (len > width)
+			{
+				width = len;
+			}
+		}
+		else if (rightCount < (int)ARRAY_LEN(right))
+		{
+			right[rightCount++] = i;
+		}
+	}
+	width += 2;
+
+	CG_Printf("^7Registered fonts:\n");
+	rows = leftCount > rightCount ? leftCount : rightCount;
+	for (i = 0; i < rows; i++)
+	{
+		line[0] = '\0';
+		if (i < leftCount)
+		{
+			fontName = CG_GetFontName(left[i]);
+			Q_strcat(line, sizeof(line), va("^3%2d^7. %s", left[i], fontName));
+			len = strlen(fontName);
+		}
+		else
+		{
+			Q_strcat(line, sizeof(line), "    ");
+			len = 0;
+		}
+		if (i < rightCount)
+		{
+			for (; len < width; len++)
+			{
+				Q_strcat(line, sizeof(line), " ");
+			}
+			Q_strcat(line, sizeof(line), va("^3%2d^7. %s", right[i], CG_GetFontName(right[i])));
+		}
+		CG_Printf("%s\n", line);
 	}
 }
 
@@ -1649,6 +1702,11 @@ void CG_TeamTaskMarkYes(void)
 void CG_TeamTaskMarkNo(void)
 {
 	CG_SendTeamTaskMarkOverhead(0, TEAMTASK_NO);
+}
+
+void CG_TeamTaskMarkThanks(void)
+{
+	CG_SendTeamTaskMarkOverhead(0, TEAMTASK_THANKS);
 }
 
 void CG_TeamTaskMarkMedic(void)
@@ -2367,6 +2425,7 @@ void CG_TeamTaskHelp_f(void)
 	CG_Printf("    ^2location^7    - Mark location/position (also accepts \"position\")\n");
 	CG_Printf("    ^2yes^7         - Send YES (overhead mark)\n");
 	CG_Printf("    ^2no^7          - Send NO (overhead mark)\n");
+	CG_Printf("    ^2thanks^7      - Send THANKS (overhead mark)\n");
 	CG_Printf("    ^2medic^7       - Request medic (overhead mark)\n");
 	CG_Printf("    ^2here^7        - Mark your current position (alive) or death location (dead)\n");
 	CG_Printf("    ^2warn^7        - Mark crosshair position (alive) or death location (dead)\n");
@@ -2383,6 +2442,7 @@ void CG_TeamTaskHelp_f(void)
 	CG_Printf("  ^2tLocation^7   - Mark location/position\n");
 	CG_Printf("  ^2tYes^7        - Send YES (overhead mark)\n");
 	CG_Printf("  ^2tNo^7         - Send NO (overhead mark)\n");
+	CG_Printf("  ^2tThanks^7     - Send THANKS (overhead mark)\n");
 	CG_Printf("  ^2tMedic^7      - Request medic (overhead mark)\n");
 	CG_Printf("  ^2tHere^7       - Mark your current position (alive) or death location (dead)\n");
 	CG_Printf("  ^2tWarn^7       - Mark crosshair position (alive) or death location (dead)\n");
@@ -2490,7 +2550,7 @@ void CG_BEHelp_f(void)
 		CG_BEHelp_PrintFeature("cg_drawHudMarkers", CG_BE_HUD_MARKERS, "Display teammate markers on the HUD", 0);
 		CG_BEHelp_PrintFeature("cg_drawHitBox", CG_BE_HITBOX, "Draw enemy hitboxes", 0);
 		CG_BEHelp_PrintFeature("cg_killcam", CG_BE_KILLCAM, "Replay of your death through the killer's view", 0);
-		CG_BEHelp_PrintFeature("cg_playerXray", CG_BE_TEAM_FOE_WH, "Player silhouettes through walls. In-game: teammates only (sv_cheats 1: everyone). Bitmask: 1=on, 2=model colors, 4=bright weapons, 8=spect/demo all (else follow=allies of viewed)", 0);
+		CG_BEHelp_PrintFeature("cg_playerXray", CG_BE_TEAM_FOE_WH, "Player silhouettes through walls. Enemies only in spect/demo or sv_cheats 1. Bitmask: 1=teammates, 2=model colors, 4=bright weapons, 8=spect/demo all, 16=enemies", 0);
 		CG_BEHelp_PrintFeature("cg_friendsWallhackFrozen", CG_BE_TEAM_FROZEN, "Show frozen teammate markers through walls", 0);
 		CG_BEHelp_PrintFeature("cg_altGrenades", CG_BE_ALT_GRENADES, "Alternative grenade appearance", 0);
 		CG_BEHelp_PrintFeature("cg_enemyLightningColor", CG_BE_ENEMYLIGHTNING, "Lightning gun beam color override", 0);
@@ -2652,6 +2712,7 @@ static consoleCommand_t commands[] =
 	{ "getroundstatsinfo", CG_GetRoundStatsInfo_f },
 	{ "getroundstatsallinfo", CG_GetRoundStatsAllInfo_f },
 	{ "testq3lb", CG_TestQ3lb_f },
+	{ "demopanel", CG_DemoPlayer_Toggle_f },
 	{ "+scores", CG_ScoresDown_f },
 	{ "-scores", CG_ScoresUp_f },
 	{ "+autojump", CG_AutoJumpDown_f },
@@ -2727,6 +2788,7 @@ static consoleCommand_t commands[] =
 	{ "decalrotcounter", CG_OSPDecalRotCounter_f },
 #endif
 	{ "reloadHUD", CG_ReloadHud_f },
+	{ "shudedit", CG_SHUDEdit_f },
 	{ "playersid", CG_PrintPlayerIDs_f },
 	{ "mute", CG_Mute_f },
 	{ "unmute", CG_UnMute_f },
@@ -2752,6 +2814,7 @@ static consoleCommand_t commands[] =
 	{ "tWatch", CG_TeamTaskMarkWatch },
 	{ "tYes", CG_TeamTaskMarkYes },
 	{ "tNo", CG_TeamTaskMarkNo },
+	{ "tThanks", CG_TeamTaskMarkThanks },
 	{ "tMedic", CG_TeamTaskMarkMedic },
 	{ "tLocation", CG_TeamTaskMarkLocation },
 	{ "tHere", CG_TeamTaskMarkHere },

@@ -491,7 +491,6 @@ void CG_MapCatalog_OnConfigStringChanged(void)
 	int         i;
 	int         len;
 
-#if 0
 	if (cgs.gamename_unfreeze)
 	{
 		cg_mapCatalogPayload[0] = '\0';
@@ -499,7 +498,6 @@ void CG_MapCatalog_OnConfigStringChanged(void)
 		(void)CG_MapTPExit_LoadFromCatalog("");
 		return;
 	}
-#endif
 
 	cg_mapCatalogPayload[0] = '\0';
 	len = 0;

@@ -411,7 +411,8 @@ teamTaskCommand_t teamTaskCommands[] =
 	{ "yellowarmor", NULL, TEAMTASK_YELLOWARMOR, qfalse, qfalse, NULL, NULL }, /* Auto-selected by smart mode */
 	{ "health", NULL, TEAMTASK_HEALTH, qfalse, qfalse, NULL, NULL }, /* Auto-selected by smart mode */
 	{ "medic", NULL, TEAMTASK_MEDIC, qtrue, qfalse, CG_TeamTaskMarkMedic, "tMedic" },
-	{ "pickup", NULL, TEAMTASK_NONE, qfalse, qtrue, CG_TeamTaskMarkPickup, "tPickup" }
+	{ "pickup", NULL, TEAMTASK_NONE, qfalse, qtrue, CG_TeamTaskMarkPickup, "tPickup" },
+	{ "thanks", NULL, TEAMTASK_THANKS, qtrue, qfalse, CG_TeamTaskMarkThanks, "tThanks" }
 };
 
 #define NUM_TEAMTASK_COMMANDS (sizeof(teamTaskCommands) / sizeof(teamTaskCommands[0]))
@@ -479,6 +480,8 @@ qhandle_t CG_GetTeamTaskShaderByType(teamtask_t taskType)
 			return cgs.media.teamTasksYes;
 		case TEAMTASK_NO:
 			return cgs.media.teamTasksNo;
+		case TEAMTASK_THANKS:
+			return cgs.media.teamTasksThanks;
 		case TEAMTASK_LOCATION:
 			return cgs.media.teamTasksLocation;
 		case TEAMTASK_MEDIC:
@@ -589,12 +592,10 @@ Check if server supports team task
 */
 qboolean CG_IsTeamTaskSupported(void)
 {
-#if 0
 	if (cgs.gamename_unfreeze)
 	{
 		return qfalse;
 	}
-#endif
 	return cg.teamMarkers.supportedServer;
 }
 

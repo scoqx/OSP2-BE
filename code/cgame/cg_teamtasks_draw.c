@@ -188,6 +188,11 @@ static void CG_GetTeamTaskShaderPair(int markType, qhandle_t* markerShader, qhan
 			*worldShader = media->teamTasksNo;
 			*worldSpriteShader = media->teamTasksNoSprite;
 			break;
+		case TEAMTASK_THANKS:
+			*markerShader = media->teamTasksThanks_marker;
+			*worldShader = media->teamTasksThanks;
+			*worldSpriteShader = media->teamTasksThanksSprite;
+			break;
 		case TEAMTASK_LOCATION:
 			*markerShader = media->teamTasksLocation_marker;
 			*worldShader = media->teamTasksLocation;

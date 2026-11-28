@@ -144,6 +144,7 @@ ELEMENT { ELEMENT_COMMAND VALUE; ELEMENT_COMMAND VALUE; }
 | Image2        | string         | Путь к шейдеру или картинке для второго слоя.             |
 | imageAlignh   | L/C/R          | Выравнивание изображения по горизонтали.                  |
 | imageAlignv   | T/C/B          | Выравнивание изображения по вертикали.                    |
+| MaxChars      | n              | Ограничить текст n видимыми символами (цвет. коды не в счёт). |
 | Monospace     |                | Использовать моноширинную печать.                         |
 | Rect          | x y w h        | Координаты и размер элемента.                             |
 | Text          | string         | Текстовая строка.                                         |
@@ -157,6 +158,13 @@ ELEMENT { ELEMENT_COMMAND VALUE; ELEMENT_COMMAND VALUE; }
 
 
 ## Пояснения к некоторым элементам
+
+### Обрезка имён (MaxChars)
+
+- Элементы `player_name`, `AttackerName`, `FollowMessage`, `FragMessage`, `Name_OWN`, `Name_NME`, `TargetName` обрезают текст по ширине `rect` в пикселях (как `Obituary`), если ширина больше 0. При ширине 0 текст не обрезается.
+- `maxchars n` дополнительно ограничивает текст n видимыми символами; цветовые коды `^X` не считаются. Если заданы и ширина, и `maxchars`, срабатывает более строгое ограничение.
+- У `FollowMessage` и `FragMessage` ограничение действует на всю строку целиком.
+- Пример: `TargetName { rect 320 284 80 12; alignh C; maxchars 12; }`
 
 ### !DEFAULT
 

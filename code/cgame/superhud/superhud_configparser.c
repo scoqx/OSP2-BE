@@ -36,6 +36,7 @@ static superhudConfigParseStatus_t CG_SHUDConfigCommandParseTime(configFileInfo_
 static superhudConfigParseStatus_t CG_SHUDConfigCommandParseVisFlags(configFileInfo_t* finfo, superhudConfig_t* config);
 static superhudConfigParseStatus_t CG_SHUDConfigCommandParseHlColor(configFileInfo_t* finfo, superhudConfig_t* config);
 static superhudConfigParseStatus_t CG_SHUDConfigCommandParseHlSize(configFileInfo_t* finfo, superhudConfig_t* config);
+static superhudConfigParseStatus_t CG_SHUDConfigCommandParseMaxChars(configFileInfo_t* finfo, superhudConfig_t* config);
 static superhudConfigParseStatus_t CG_SHUDConfigCommandParseBorder(configFileInfo_t* finfo, superhudConfig_t* config);
 static superhudConfigParseStatus_t CG_SHUDConfigCommandParseBorderColor(configFileInfo_t* finfo, superhudConfig_t* config);
 static superhudConfigParseStatus_t CG_SHUDConfigCommandParseBorderColor2(configFileInfo_t* finfo, superhudConfig_t* config);
@@ -67,6 +68,7 @@ static const superHUDConfigCommand_t superHUDConfigItemCommands[] =
 	{ "imagetc", CG_SHUDConfigCommandParseImageTC },
 	{ "itteam", CG_SHUDConfigCommandParseItTeam },
 	{ "margins", CG_SHUDConfigCommandParseMargins },
+	{ "maxchars", CG_SHUDConfigCommandParseMaxChars },
 	{ "model", CG_SHUDConfigCommandParseModel },
 	{ "monospace", CG_SHUDConfigCommandParseMonospace },
 	{ "offset", CG_SHUDConfigCommandParseOffset },
@@ -765,6 +767,23 @@ static superhudConfigParseStatus_t CG_SHUDConfigCommandParseHlSize(configFileInf
 		return status;
 	}
 	config->hlsize.isSet = qtrue;
+
+	return SUPERHUD_CONFIG_OK;
+}
+
+/*
+ * parse MAXCHARS n
+ */
+static superhudConfigParseStatus_t CG_SHUDConfigCommandParseMaxChars(configFileInfo_t* finfo, superhudConfig_t* config)
+{
+	superhudConfigParseStatus_t status;
+	config->maxchars.isSet = qfalse;
+	status = CG_SHUDParseInt(finfo, &config->maxchars.value);
+	if (status != SUPERHUD_CONFIG_OK)
+	{
+		return status;
+	}
+	config->maxchars.isSet = config->maxchars.value > 0 ? qtrue : qfalse;
 
 	return SUPERHUD_CONFIG_OK;
 }

@@ -171,8 +171,42 @@ qboolean CG_BEStatsInitTokenDefaults(void)
 	return qtrue;
 }
 
+/*
+The settings are copied into beStatsSettings once; they are read again when one
+of these cvars changes (the menu layout editor moves / scales / restyles the
+window while it is shown), so style, position and sizes never get out of step.
+*/
+static qboolean CG_BEStatsCvarsChanged(void)
+{
+	static int last[7] = { -1, -1, -1, -1, -1, -1, -1 };
+	int        now[7];
+	qboolean   changed = qfalse;
+	int        i;
+
+	now[0] = cg_bestats_style.modificationCount;
+	now[1] = cg_bestats_pos.modificationCount;
+	now[2] = cg_bestats_textSize.modificationCount;
+	now[3] = cg_bestats_spacingAdjust.modificationCount;
+	now[4] = cg_bestats_widthCutoff.modificationCount;
+	now[5] = cg_bestats_bgColor.modificationCount;
+	now[6] = cg_bestats_bgOpaque.modificationCount;
+	for (i = 0; i < 7; i++)
+	{
+		if (now[i] != last[i])
+		{
+			last[i] = now[i];
+			changed = qtrue;
+		}
+	}
+	return changed;
+}
+
 void CG_BEStatsInit(void)
 {
+	if (CG_BEStatsCvarsChanged())
+	{
+		beStatsInitialized = qfalse;
+	}
 	if (!beStatsInitialized)
 	{
 		if (!CG_BEStatsInitSettings())
@@ -303,7 +337,7 @@ static void CG_BEStatsBuildGeneral_Tournament(BEStatToken_t tokens[32][12], int*
 		outCols = &col; // dummy address to avoid segfault
 	}
 
-	if (cg_bestats_style.integer == 2)
+	if (set->statsStyle == 2)
 	{
 		// 1st row
 		CG_BEStatsSetTokenLabel(tokens, 0, col, "Score", beStatsSettings.colorY);
@@ -363,7 +397,7 @@ static void CG_BEStatsBuildGeneral_Team(BEStatToken_t tokens[32][12], int* outCo
 {
 	int col = 0;
 	const newStatsInfo_t* s = &cgs.newStats;
-	int style = cg_bestats_style.integer;  // global cvar/setting
+	int style = set->statsStyle;
 	qboolean isFreeze = cgs.osp.gameTypeFreeze;
 	qboolean isKillConfirm = cgs.killConfirmMode;
 
@@ -481,7 +515,7 @@ static void CG_BEStatsBuildGeneral_CTF(BEStatToken_t tokens[32][12], int* outCol
 		outCols = &col; // dummy address to avoid segfault
 	}
 
-	if (cg_bestats_style.integer == 2)
+	if (set->statsStyle == 2)
 	{
 		int mins = s->flagTime / 60;
 		float secs = (float)s->flagTime - 60.0f * (float)mins;
@@ -575,7 +609,7 @@ static void CG_BEStatsBuildGeneral_CA(BEStatToken_t tokens[32][12], int* outCols
 		outCols = &col; // dummy address to avoid segfault
 	}
 
-	if (cg_bestats_style.integer == 2)
+	if (set->statsStyle == 2)
 	{
 		// 1st row
 		CG_BEStatsSetTokenLabel(tokens, 0, col, "Score", beStatsSettings.colorY);
@@ -628,7 +662,7 @@ static void CG_BEStatsBuildGeneral_CA(BEStatToken_t tokens[32][12], int* outCols
 static void CG_BEStatsBuildGeneral_Default(BEStatToken_t tokens[32][12], int* outCols)
 {
 	int dummy = 0;
-	int style = cg_bestats_style.integer;
+	int style = set->statsStyle;
 	const newStatsInfo_t* s = &cgs.newStats;
 
 	if (outCols == NULL)
@@ -1245,12 +1279,10 @@ qboolean CG_GetDeadInFreeze(int clientNum)
  */
 qboolean CG_BEStatsIsShowing(void)
 {
-#if 0
 	if (cgs.gamename_unfreeze)
 	{
 		return qfalse;
 	}
-#endif
 	if (!cg.showWStats)
 	{
 		return qfalse;
@@ -1269,12 +1301,10 @@ void CG_BEStatsShowStatsInfo(void)
 
 	cg.beStatsShowing = qfalse;
 
-#if 0
 	if (cgs.gamename_unfreeze)
 	{
 		return;
 	}
-#endif
 
 	if (!cg.showWStats)
 		return;

@@ -9,6 +9,7 @@ Single-pass parse; plain-text fast path; static command buffer.
 #include "../qcommon/be_font_shadow.h"
 #include "../qcommon/beinfo_cfg.h"
 #include "../qcommon/engine_fonts.h"
+#include "../qcommon/a51_fonts.h"
 
 static text_command_t ospstr_cmdbuf[OSP_TEXT_CMD_MAX];
 
@@ -125,6 +126,7 @@ static void ospstr_rec_color(const float* color)
 
 /* Module-local engine font context for measure/draw (cgame is single-threaded). */
 static const fontAtlasInfo_t* ospstr_eng;
+static const short*           ospstr_engXOff; /* a51font left offsets, NULL for TTF */
 static float                  ospstr_engUnit;
 static float                  ospstr_engDrawUnit; /* unit * scale — ink + prop advance */
 static float                  ospstr_engAsc; /* ascender * unit — once per string */
@@ -244,7 +246,8 @@ static void ospstr_bind_engine(int fontIndex, float aw, float ah, int proportion
 	boundProportional = proportional;
 	boundTuneGeneration = ospstr_ttfTuneGeneration;
 
-	if (!cgs.engineFontAtlas)
+	ospstr_engXOff = NULL;
+	if (!cgs.engineFontAtlas && !A51Fonts_Has(fontIndex))
 	{
 		ospstr_eng = NULL;
 		ospstr_engUnit = 1.0f;
@@ -269,6 +272,7 @@ static void ospstr_bind_engine(int fontIndex, float aw, float ah, int proportion
 
 	font = CG_EngineFontInfo(fontIndex, need);
 	ospstr_eng = font;
+	ospstr_engXOff = A51Fonts_XOffsets(font);
 	if (!font)
 	{
 		ospstr_engUnit = 1.0f;
@@ -1014,8 +1018,10 @@ static void ospstr_render_commands(text_command_t* text_commands, int stopIdx,
 							float                   gw;
 							float                   gh;
 							float                   gy;
+							float                   gx;
 
 							g = &ospstr_eng->glyphs[(unsigned char)index];
+							gx = ospstr_engXOff ? (float)ospstr_engXOff[(unsigned char)index] * ospstr_engDrawUnit : 0.0f;
 							if (g->glyph)
 							{
 								gw = (float)g->imageWidth * ospstr_engDrawUnit;
@@ -1036,11 +1042,11 @@ static void ospstr_render_commands(text_command_t* text_commands, int stopIdx,
 								}
 								if (shadowEnabled && pass == 0)
 								{
-									trap_R_DrawStretchPic(ax + xx_add, gy + yy_add, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
+									trap_R_DrawStretchPic(ax + gx + xx_add, gy + yy_add, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
 								}
 								else
 								{
-									trap_R_DrawStretchPic(ax, gy, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
+									trap_R_DrawStretchPic(ax + gx, gy, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
 								}
 							}
 						}
@@ -1439,8 +1445,10 @@ static void ospstr_draw_plain_mono(const char* string, float ax, float ay, float
 					float                   gw;
 					float                   gh;
 					float                   gy;
+					float                   gx;
 
 					g = &ospstr_eng->glyphs[*s];
+					gx = ospstr_engXOff ? (float)ospstr_engXOff[*s] * ospstr_engDrawUnit : 0.0f;
 					if (g->glyph)
 					{
 						gw = (float)g->imageWidth * ospstr_engDrawUnit;
@@ -1461,11 +1469,11 @@ static void ospstr_draw_plain_mono(const char* string, float ax, float ay, float
 						}
 						if (shadowEnabled && pass == 0)
 						{
-							trap_R_DrawStretchPic(ax + xx_add, gy + yy_add, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
+							trap_R_DrawStretchPic(ax + gx + xx_add, gy + yy_add, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
 						}
 						else
 						{
-							trap_R_DrawStretchPic(ax, gy, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
+							trap_R_DrawStretchPic(ax + gx, gy, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
 						}
 					}
 				}
@@ -1552,6 +1560,7 @@ static void ospstr_draw_plain_prop(const char* string, float ax, float ay, float
 					float                   gw;
 					float                   gh;
 					float                   gy;
+					float                   gx;
 
 					advance = ospstr_eng->glyphs[*s].xSkip * ospstr_engDrawUnit;
 					if (!widthIsChars && maxWidth > 0.0f && (usedW + advance) > maxWidth && *s != '.')
@@ -1559,6 +1568,7 @@ static void ospstr_draw_plain_prop(const char* string, float ax, float ay, float
 						break;
 					}
 					g = &ospstr_eng->glyphs[*s];
+					gx = ospstr_engXOff ? (float)ospstr_engXOff[*s] * ospstr_engDrawUnit : 0.0f;
 					if (g->glyph)
 					{
 						gw = (float)g->imageWidth * ospstr_engDrawUnit;
@@ -1575,11 +1585,11 @@ static void ospstr_draw_plain_prop(const char* string, float ax, float ay, float
 						}
 						if (shadowEnabled && pass == 0)
 						{
-							trap_R_DrawStretchPic(ax + xx_add, gy + yy_add, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
+							trap_R_DrawStretchPic(ax + gx + xx_add, gy + yy_add, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
 						}
 						else
 						{
-							trap_R_DrawStretchPic(ax, gy, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
+							trap_R_DrawStretchPic(ax + gx, gy, gw, gh, g->s, g->t, g->s2, g->t2, g->glyph);
 						}
 					}
 				}

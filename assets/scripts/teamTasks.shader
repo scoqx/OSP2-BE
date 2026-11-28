@@ -74,6 +74,17 @@ teamTasks_no
 	}
 }
 
+teamTasks_thanks
+{
+	nomipmaps
+	nopicmip
+	{
+		map sprites/teamTasks/thanks.tga
+		blendfunc blend
+		rgbgen vertex
+	}
+}
+
 teamTasks_target
 {
 	nomipmaps
@@ -508,6 +519,17 @@ teamTasks_no_m
 	nopicmip
 	{
 		map sprites/teamTasks/no_marker.tga
+		blendfunc blend
+		rgbgen vertex
+	}
+}
+
+teamTasks_thanks_m
+{
+	nomipmaps
+	nopicmip
+	{
+		map sprites/teamTasks/thanks_marker.tga
 		blendfunc blend
 		rgbgen vertex
 	}

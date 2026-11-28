@@ -35,6 +35,15 @@ function(add_pk3)
   if(ARG_VM_DIR)
     set(PK3_FILES_TO_PACK ${ARG_ASSETS_DIR}/* ./vm/)
 
+    # files made by the build that go into folders of the assets (hud/): 7z takes no two
+    # folders of one name in one call, so they are added by a second call from their own dir
+    set(PK3_GEN_DIR ${CMAKE_BINARY_DIR}/pk3gen)
+    set(PK3_GENERATE
+      COMMAND ${CMAKE_COMMAND} -DHUD_DIR=${ARG_ASSETS_DIR}/hud -DOUT=${PK3_GEN_DIR}/hud/be_builtin.lst
+              -P ${CMAKE_SOURCE_DIR}/cmake/utils/hud_list.cmake)
+    set(PK3_ADD_GENERATED
+      COMMAND ${CMAKE_COMMAND} -E chdir ${PK3_GEN_DIR} ${PK3_ARCHIVE} ${PK3_OUTPUT_FILE} hud/be_builtin.lst)
+
     set(PK3_DEPENDS
       ${ARG_VM_DIR}/vm/cgame.qvm
       ${ARG_VM_DIR}/vm/ui.qvm
@@ -42,6 +51,8 @@ function(add_pk3)
       qvm_tools)
   else()
     set(PK3_FILES_TO_PACK ${ARG_ASSETS_DIR}/*)
+    set(PK3_GENERATE "")
+    set(PK3_ADD_GENERATED "")
 
     set(PK3_DEPENDS "")
   endif()
@@ -52,8 +63,12 @@ function(add_pk3)
 
   add_custom_command(
     OUTPUT ${PK3_OUTPUT_FILE} ${DUMMY_DEPENDENCY}
+    ${PK3_GENERATE}
+    # a new pk3 each time: 7z only adds to an old one, so files gone from the assets would stay
+    COMMAND ${CMAKE_COMMAND} -E rm -f ${PK3_OUTPUT_FILE}
     COMMAND
       ${PK3_ARCHIVE} ${PK3_OUTPUT_FILE} ${PK3_FILES_TO_PACK}
+    ${PK3_ADD_GENERATED}
     COMMENT "Packing ${PK3_OUTPUT_FILE}"
     DEPENDS ${PK3_DEPENDS}
     WORKING_DIRECTORY ${ARG_VM_DIR}

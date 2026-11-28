@@ -2334,6 +2334,82 @@ TEST_CASE("Test SuperHUD: parse HLSIZE command", "[cgame][cg_superhud_configpars
   CG_SHUDParserTeardown();
 }
 
+TEST_CASE("Test SuperHUD: parse MAXCHARS command", "[cgame][cg_superhud_configparser]")
+{
+  const char *config1 = " !default\n {MAXCHARS 12}\n fps {}";
+  const char *config2 = " !default\n {MAXCHARS}\n fps {}";
+
+  qboolean result;
+  configFileInfo_t info{};
+
+  Com_InitZoneMemory();
+  CG_SHUDParserInit();
+
+  {
+    superhudConfig_t config{}; 
+
+    result = CG_SHUDFileInfoInit(&info, config1);
+    CHECK(result == qtrue);
+
+    auto elemResult = CG_SHUDFileInfoGetElementItem(&info);
+    CHECK(elemResult.status == SUPERHUD_CONFIG_OK);
+
+    auto comResult = CG_SHUDFileInfoGetCommandItem(&info);
+    CHECK(comResult.status == SUPERHUD_CONFIG_OK);
+
+    REQUIRE(comResult.item);
+
+    CHECK(std::strcmp(comResult.item->name, "maxchars") == 0);
+
+    REQUIRE(comResult.item->parse);
+
+    CHECK(comResult.item->parse(&info, &config) == SUPERHUD_CONFIG_OK);
+    CHECK(config.maxchars.isSet == qtrue);
+    CHECK(config.maxchars.value == 12);
+  }
+
+  {
+    superhudConfig_t config{}; 
+
+    result = CG_SHUDFileInfoInit(&info, config2);
+    CHECK(result == qtrue);
+
+    auto elemResult = CG_SHUDFileInfoGetElementItem(&info);
+    CHECK(elemResult.status == SUPERHUD_CONFIG_OK);
+
+    auto comResult = CG_SHUDFileInfoGetCommandItem(&info);
+    CHECK(comResult.status == SUPERHUD_CONFIG_OK);
+
+    REQUIRE(comResult.item);
+
+    CHECK(std::strcmp(comResult.item->name, "maxchars") == 0);
+
+    REQUIRE(comResult.item->parse);
+
+    CHECK(comResult.item->parse(&info, &config) != SUPERHUD_CONFIG_OK);
+    CHECK(config.maxchars.isSet == qfalse);
+  }
+
+  {
+    superhudConfig_t config{};
+
+    result = CG_SHUDFileInfoInit(&info, " !default\n {MAXCHARS 0}\n fps {}");
+    CHECK(result == qtrue);
+
+    auto elemResult = CG_SHUDFileInfoGetElementItem(&info);
+    CHECK(elemResult.status == SUPERHUD_CONFIG_OK);
+
+    auto comResult = CG_SHUDFileInfoGetCommandItem(&info);
+    REQUIRE(comResult.item);
+    REQUIRE(comResult.item->parse);
+    CHECK(comResult.item->parse(&info, &config) == SUPERHUD_CONFIG_OK);
+    CHECK(config.maxchars.isSet == qfalse);
+  }
+
+  CG_SHUDFileInfoTeardown(&info);
+  CG_SHUDParserTeardown();
+}
+
 TEST_CASE("Test SuperHUD: parse HLCOLOR command", "[cgame][cg_superhud_configparser]")
 {
   const char *config1 = " !default\n {HLCOLOR 0.1 -0.2 0.3 -0.4}\n fps {}";

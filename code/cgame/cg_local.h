@@ -208,8 +208,11 @@ typedef struct
 #define CG_DrawFriendMode()     (cg_drawFriend.integer & ~CG_DRAW_FRIEND_SPECTATOR)
 #define CG_DrawFriendForSpecs() ((cg_drawFriend.integer & CG_DRAW_FRIEND_SPECTATOR) != 0)
 
-/* cg_playerXray: bit 1 on, bit 2 model colors, bit 4 bright weapons, bit 8 spect/demo all players */
+/* cg_playerXray: bit 1 teammates, bit 2 model colors, bit 4 bright weapons, bit 8 spect/demo all players,
+   bit 16 enemies (spect/demo follow or sv_cheats 1) */
+#define CG_PLAYER_XRAY_TEAM      1
 #define CG_PLAYER_XRAY_SPECTATOR 8
+#define CG_PLAYER_XRAY_ENEMIES   16
 
 #define DRAW_REWARDS_NOICON (1 << 1)
 #define DRAW_REWARDS_NOSPRITE (1 << 2)
@@ -1172,6 +1175,14 @@ typedef struct
 	playerState_t savedPmoveStates[NUM_SAVED_STATES];
 	int         stateHead, stateTail;
 
+	/* Devotion LG knockback prediction: impulses the server applies later (lgkb) */
+	lgKnockbackCmd_t lgKnockback[LG_KNOCKBACK_SLOTS];
+	int         lgKnockbackEpoch;
+	int         lgKnockbackEpochConfirmed;
+
+	/* own rocket jump: pushes the server gives on our command clock (CS 910 sj) */
+	selfSplashCmd_t selfSplash[SELF_SPLASH_SLOTS];
+
 } cg_t;
 
 
@@ -1316,6 +1327,7 @@ typedef struct
 
 	qhandle_t   selectShader;
 	qhandle_t   viewBloodShader;
+	qhandle_t   viewBloodShaderOld;
 	qhandle_t   damageIndicatorCenter;
 	qhandle_t   vignetteShader;
 	qhandle_t   tracerShader;
@@ -1343,6 +1355,7 @@ typedef struct
 	qhandle_t   snowflakeShader;
 	qhandle_t   bloodTrailShader;
 	qhandle_t   bloodTrailShader2;
+	qhandle_t   bloodTrailShaderOld;
 
 	qhandle_t   numberShaders[11];
 
@@ -1354,6 +1367,7 @@ typedef struct
 	// wall mark shaders
 	qhandle_t   wakeMarkShader;
 	qhandle_t   bloodMarkShader;
+	qhandle_t   bloodMarkShaderOld;
 	qhandle_t   bulletMarkShader;
 	qhandle_t   bulletMarkNoPicMipShader;
 	qhandle_t   burnMarkShader;
@@ -1425,6 +1439,7 @@ typedef struct
 	qhandle_t   bfgExplosionShaderNoPicMip;
 	qhandle_t   bloodExplosionShader;
 	qhandle_t   bloodExplosionNoPicMipShader;
+	qhandle_t   bloodExplosionShaderOld;
 	qhandle_t   bloodExplosionShaderNew[MAX_ALT_SHADERS];
 	// pre-alpha shaders
 	qhandle_t   plasmaOldBallShader;
@@ -1512,6 +1527,7 @@ typedef struct
 	qhandle_t teamTasksDead;
 	qhandle_t teamTasksYes;
 	qhandle_t teamTasksNo;
+	qhandle_t teamTasksThanks;
 	qhandle_t teamTasksLocation;
 	qhandle_t teamTasksTarget;
 	qhandle_t teamTasksRedarmor;
@@ -1535,6 +1551,7 @@ typedef struct
 	// team tasks overhead sprites (world only)
 	qhandle_t teamTasksYesSprite;
 	qhandle_t teamTasksNoSprite;
+	qhandle_t teamTasksThanksSprite;
 	qhandle_t teamTasksLocationSprite;
 	qhandle_t teamTasksMedicSprite;
 	qhandle_t teamTasksWarningSprite;
@@ -1551,6 +1568,7 @@ typedef struct
 	qhandle_t teamTasksDead_marker;
 	qhandle_t teamTasksYes_marker;
 	qhandle_t teamTasksNo_marker;
+	qhandle_t teamTasksThanks_marker;
 	qhandle_t teamTasksLocation_marker;
 	qhandle_t teamTasksTarget_marker;
 	qhandle_t teamTasksRedarmor_marker;
@@ -1838,26 +1856,6 @@ typedef struct
 #define CG_BE_FEATURE_ENABLED(feature) (cgs.beFeaturesEnabled & (feature))
 
 
-#define CG_BE_TEAM_FOE_WH       (1 << 0) // 1
-#define CG_BE_MODELSOUND        (1 << 1) // 2
-#define CG_BE_ALT_GRENADES      (1 << 2) // 4
-#define CG_BE_ENEMYLIGHTNING    (1 << 3) // 8
-#define CG_BE_MARK_TEAMMATE     (1 << 4) // 16
-#define CG_BE_ALT_SHADOW        (1 << 5) // 32
-#define CG_BE_ALT_BLOOD         (1 << 6) // 64
-#define CG_BE_PLASMAGUN_COLOR     (1 << 7) // 128
-#define CG_BE_OUTLINE           (1 << 8) // 256
-#define CG_BE_TEAM_INDICATOR    (1 << 9) // 512
-#define CG_BE_DAMAGEINFO        (1 << 10) // 1024
-#define CG_BE_FULLBRIGHT        (1 << 11) // 2048
-#define CG_BE_TEAMTASKS         (1 << 12) // 4096
-#define CG_BE_NO_EXPLOSIONS     (1 << 13) // 8192
-#define CG_BE_TEAM_FROZEN       (1 << 14) // 16384
-#define CG_BE_HUD_MARKERS       (1 << 15) // 32768
-#define CG_BE_METAL_FOOTSTEPS   (1 << 16) // 65536
-#define CG_BE_AUTOJUMP          (1 << 17) // 131072
-#define CG_BE_HITBOX            (1 << 18) // 262144
-#define CG_BE_KILLCAM           (1 << 19) // 524288
 
 #define CG_SHADOW_ITEMS_CAT_HEALTH      (1 << 0)
 #define CG_SHADOW_ITEMS_CAT_ARMOR       (1 << 1)
@@ -1867,8 +1865,6 @@ typedef struct
 #define CG_SHADOW_ITEMS_CAT_FLAG        (1 << 5)
 #define CG_SHADOW_ITEMS_CATEGORY_MASK   (CG_SHADOW_ITEMS_CAT_HEALTH | CG_SHADOW_ITEMS_CAT_ARMOR | CG_SHADOW_ITEMS_CAT_WEAPON | CG_SHADOW_ITEMS_CAT_AMMO | CG_SHADOW_ITEMS_CAT_POWERUP | CG_SHADOW_ITEMS_CAT_FLAG)
 
-// CS 889 (CS_OSP2BE_TOURNEY_RESTRICTIONS) bitmask
-#define OSP2BE_TOURNEY_MODE_FPS_LOCK              (1 << 0) // 1 - com_maxfps 125/250, locked during match
 
 // Team task flags (bitmask for cg_teamTask)
 #define CG_TEAMTASK_ENABLED        (1 << 0)  // 1 - Enable team task markers
@@ -1887,12 +1883,6 @@ typedef struct
 /* Border damage plums: scale edge offset toward crosshair (1 = on edge, lower = inward) */
 #define CG_DAMAGE_PLUM_BORDER_POS_SCALE    0.9f
 
-#define  OSP_SERVER_MODE_VQ3      0
-#define  OSP_SERVER_MODE_PROMODE  1
-#define  OSP_SERVER_MODE_CQ3      2
-#define  OSP_SERVER_MODE_CPMA     4
-#define  OSP_SERVER_MODE_PROMODE_OPT1      0x11
-#define  OSP_SERVER_MODE_PROMODE_OPT2      0x21
 
 /* shotgun spread patterns, by the physics (CS 806) or a QL server (CS 940): CG_ShotgunPatternType */
 #define  SGP_VQ3    0   /* VQ3: 11 pellets, random spread 700 */
@@ -1923,6 +1913,7 @@ typedef struct cgs_osp_s
 	int nextCvarsUpdateTime;
 	// int cvarsUpdateDelay;
 	qboolean isOSPv1;
+	qboolean isOSPbe;	/* gameversion "OSP v1.03be": OSP2-BE's qagame, missiles carry their owner (s.otherEntityNum) */
 	int stats_mask;
 	int stats_shift;
 	qhandle_t quadSoundTime;
@@ -2126,7 +2117,20 @@ typedef struct
 	qboolean        missilePredictEnabled; /* CS_OSP2BE_PREDICT pr & 1 */
 	qboolean        qlMovement;            /* qalive (Quake Live) server: predict with bg_pmove_ql.c */
 	int             missilePrestep;
-	float           muzzleForward;         /* CS_OSP2BE_PREDICT mz: shot start in front of the eye; 14 (Q3) if missing */
+	qboolean        missileClockAttack;    /* CS_OSP2BE_PREDICT mc 1 (ruthless): server trTime = our fire time - pre */
+	int             missileClockLimit;     /* CS_OSP2BE_PREDICT ml: how far back the server launches (0 unknown) */
+	qboolean        lgKnockbackPredict;    /* CS_OSP2BE_PREDICT kb 1: server sends lgkb / lgkbclear (Devotion) */
+	int             hitscanTrailBack;      /* CS_OSP2BE_PREDICT hb: server unions the victim box with its pose hb ms earlier */
+	int             hitscanTrailFwd;       /* hn: and hn ms later (G_TimeShiftClient) */
+	qboolean        selfSplashPredict;     /* CS_OSP2BE_PREDICT sj 1: own rocket jump push predicted (BG_ApplySelfSplash) */
+	float           selfSplashKnockback;   /* sj kn: g_knockback */
+	int             selfSplashRlDamage;    /* sj rsd: RL splash damage without quad */
+	int             selfSplashRlRadius;    /* sj rsr */
+	int             selfSplashNewExplosions; /* sj ne: g_newExplosions line of sight */
+	int             selfSplashThroughWalls;  /* sj dtw: g_damageThroughWalls */
+	qboolean        selfSplashQLOn;          /* sj ql: server g_knockBackQL 1 */
+	bgSelfSplashQL_t selfSplashQL;           /* qrs qmk qcr qz */
+	float           muzzleForward;        /* CS_OSP2BE_PREDICT mz: shot start in front of the eye; 14 (Q3) if missing */
 	float           muzzleForwardDucked;   /* CS_OSP2BE_PREDICT mzd: the same crouched */
 	int             missilePredictRlSpeed;
 	int             missilePredictPgSpeed;
@@ -2158,7 +2162,7 @@ typedef struct
 	qboolean        q3msk;        // Q3msk.net
 	qboolean        ruthless;     /* q3a.space* hostname (colors ignored) */
 	qboolean        q3mskRoundWarmup; /* q3msk/ruthless freeze team round warmup active */
-	/* qboolean        gamename_unfreeze; */  /* SERVERINFO gamename=unfreeze — disabled */
+	qboolean        gamename_unfreeze;  /* SERVERINFO gamename=unfreeze: demos only, the server itself is refused */
 	qboolean        uf_baseq3;    /* UnFreeZe SERVERINFO path A */
 	qboolean        uf_osp;
 	qboolean        uf_rampjump;  /* default ON when gamename=unfreeze and key missing */
@@ -2680,7 +2684,7 @@ extern vmCvar_t         cg_altRailBeefy;
 extern vmCvar_t         cg_teamTaskNewSounds;
 extern vmCvar_t         cg_teamTaskVersion;
 extern vmCvar_t         cg_freezeSoundFix;
-// extern vmCvar_t          cg_snow;
+extern vmCvar_t          cg_snow;
 extern vmCvar_t         be_infoDetail;
 extern vmCvar_t         cg_enhancedInterpolation;
 extern vmCvar_t         cg_entityOverpolate;
@@ -2766,9 +2770,20 @@ extern vmCvar_t         cg_playerXray;
 extern vmCvar_t         cg_specMode;
 extern vmCvar_t         cg_teamTaskSentPos;
 extern vmCvar_t         cg_predictHitscan;
+extern vmCvar_t         cg_predictKnockback;
+extern vmCvar_t         cg_teamModelFilter;
 
 
 
+
+extern vmCvar_t         cg_oldBlood;
+extern vmCvar_t         cg_demoPanel;
+extern vmCvar_t         cg_demoPanelHide;
+extern vmCvar_t         cg_demoSeekStep;
+extern vmCvar_t         cg_demoSeekSpeed;
+extern vmCvar_t         cg_demoMarkers;
+extern vmCvar_t         cg_demoPanelAlpha;
+extern vmCvar_t         cg_demoView;
 
 // temp cvars
 extern vmCvar_t           cg_shud_chatindex;
@@ -3256,6 +3271,9 @@ int CG_PointContents(const vec3_t point, int passEntityNum);
 void CG_Trace(trace_t* result, const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end,
               int skipNumber, int mask);
 void CG_PredictPlayerState(void);
+void CG_ClearLightningKnockback(void);
+void CG_LightningKnockbackCommand(void);
+void CG_LightningKnockbackClearCommand(void);
 
 
 //
@@ -3482,6 +3500,8 @@ void CG_KillcamConsoleCommand(void (*function)(void));
 void CG_KillcamMouseEvent(int dx, int dy);
 void CG_KillcamDrawLive2D(void);
 void CG_KillcamSkip(void);
+void CG_KillcamTeamsEnter(void);
+void CG_KillcamTeamsLeave(void);
 void CG_ScoresUp_f(void);
 void CG_SelwheelMarkStop(void);
 void CG_SelwheelMouseMove(int dx, int dy);
@@ -3493,14 +3513,43 @@ void CG_AddViewWeaponFor(playerState_t* ps, centity_t* cent);
 	(((weaponNum) == WP_ROCKET_LAUNCHER && cg_newRocket.integer && cgs.media.rocketNewModel) ? cgs.media.rocketNewModel : (wi)->missileModel)
 void CG_FastSinCos(float degrees, float* outSin, float* outCos);
 void CG_DrawInformationFade(void);
+
+//
+// cg_be_demoplayer.c: control panel while a demo is played
+//
+void     CG_DemoPlayer_Frame(void);
+void     CG_DemoPlayer_ViewSetup(void);
+void     CG_DemoPlayer_ApplyView(void);
+void     CG_DemoPlayer_Draw(void);
+void     CG_DemoPlayer_Shutdown(void);
+void     CG_DemoPlayer_Toggle_f(void);
+qboolean CG_DemoPlayer_WantsInput(void);
+void     CG_DemoPlayer_KeyEvent(int key, qboolean down);
+void     CG_DemoPlayer_MouseEvent(int dx, int dy);
+void     CG_DemoPlayer_EscapeEvent(void);
+qboolean CG_DemoPlayer_Following(void);
+int      CG_DemoPlayer_FollowClient(void);
+const char* CG_DemoPlayer_FollowText(void);
+extern int cg_demoEyesClient;    /* the player whose eyes the demo panel looks through, or -1 */
+
+//
+// cg_loadscreen.c: loading screen of the BE new menu
+//
+qboolean CG_LoadScreenActive(void);
+void CG_LoadScreenDraw(qboolean entering, float progress, float alpha);
+void CG_LoadScreenDone(void);
+
 void CG_PolyBatchFlush(void);
 polyVert_t* CG_PolyBatchAlloc(qhandle_t shader, int numVerts);
 void CG_ModelAnglesToAxis(const vec3_t angles, vec3_t axis[3]);
 float CG_TanHalfFov(float fovDegrees);
 void CG_LightningBolt(centity_t* cent, float* origin);
 extern int cg_killcamEyesClient;    /* the killer whose eyes the first person replay looks through, or -1 */
-#define CG_KILLCAM_EYES_ACTIVE() (cg_killcamState == CG_KILLCAM_REPLAY && cg_killcamEyesClient >= 0)
-#define CG_KILLCAM_EYES_OF(number) (cg_killcamState == CG_KILLCAM_REPLAY && (number) == cg_killcamEyesClient)
+/* The player whose eyes the view looks through, other than our own: the killer in a first person killcam,
+   or the player picked on the demo panel. His body is hidden, his gun is in the view. -1 - none. */
+#define CG_EYES_CLIENT() (cg_killcamState == CG_KILLCAM_REPLAY ? cg_killcamEyesClient : cg_demoEyesClient)
+#define CG_KILLCAM_EYES_ACTIVE() (CG_EYES_CLIENT() >= 0)
+#define CG_KILLCAM_EYES_OF(number) (CG_EYES_CLIENT() >= 0 && (number) == CG_EYES_CLIENT())
 /* A first person replay: what our own player state says about us is not shown */
 #define CG_KILLCAM_FIRST_PERSON() (cg_killcamState == CG_KILLCAM_REPLAY && cg_killcam.integer == 2)
 /* The killer's shots start at the gun in the view, not at the hidden model around the camera.
@@ -3513,8 +3562,11 @@ extern qboolean cg_autoFollowActive;
 #ifdef CG_PREDICT_HITSCAN
 /* testing: cg_predictHitscan 0 turns it off also when the server turns it on (CS 910 pr & 2);
    without the server it forces it (LG/RG only without the server's seed) */
-#define CG_HITSCAN_PREDICT_ON() (cg_predictHitscan.integer != 0)
-qboolean CG_PredictHitscanConfirm(void);
+#define CG_HITSCAN_PREDICT_ON() ((cg_predictHitscan.integer & 3) != 0)
+/* cg_predictHitscan bit 4: no console lines about predicted hits the server did not confirm */
+#define CG_HITSCAN_PREDICT_HIDE_MISS 4
+qboolean CG_PredictHitscanConfirm(int hits, qboolean isDamage);
+void CG_PredictHitscanDrop(void);
 qboolean CG_PredictHitscanConfirmPlum(int client, int damage);
 /* our MG / SG / LG impacts are drawn at the shot: the server's event of the same shot is skipped */
 qboolean CG_PredictHitscanOwnImpact(int weapon, int shooter);
@@ -4091,15 +4143,7 @@ extern int statsInfo[24];
 #define OSP_STATS_NUM               24
 
 
-// OSP Custom client
-#define OSP_CUSTOM_CLIENT_ALT_WEAPON_FLAG      (1 << 2) // 4
-#define OSP_CUSTOM_CLIENT_OSP_HUD_FLAG         (1 << 3) // 8
-#define OSP_CUSTOM_CLIENT_TIMER_FLAG           (1 << 4) // 16
-#define OSP_CUSTOM_CLIENT_MAXFPS_FLAG          (1 << 5) // 32
 
-// OSP Custom client 2
-#define OSP_CUSTOM_CLIENT_2_ENABLE_DMG_INFO     (1 << 0) // 1
-#define OSP_CUSTOM_CLIENT_2_MAXFPS_RESTRICTED   (1 << 1) // 2
 
 
 #define OSP_CUSTOM_CLIENT_2_IS_OPTION_ENABLED(BIT) (cgs.osp.custom_client_2 & BIT)
@@ -4112,6 +4156,9 @@ void CG_OSPEnforceCustomClientSettings(void);
 void CG_BETourneyRestrict(void);
 void CG_OSPCvarsRestrictValues(void);
 #define CG_OSPIsGameTypeCA(gt) ((gt) >= GT_CA)
+/* Missile owner (s.otherEntityNum) can't be trusted: plain OSP in CA / tourney, so own/enemy
+ * plasma and grenade colors fall back to the own color. OSP2-BE servers and OSP v1.03be send it. */
+#define CG_MISSILE_OWNER_UNKNOWN() (!cgs.beSupportedServer && !cgs.osp.isOSPbe                                     && (CG_OSPIsGameTypeCA(cgs.gametype) || cgs.gametype == GT_TOURNAMENT))
 qboolean CG_OSPIsGameTypeFreeze(void);
 qboolean CG_ClientInfoIsFreezeTinfoFrozen(const clientInfo_t* ci);
 #define CG_OBITUARY_DROP_PU_MASK \
@@ -4122,7 +4169,8 @@ qboolean CG_OSPIsGameTypeTDM(void);
 qboolean CG_OSPIsStatsHidden(qboolean check_gametype, qboolean check_warmup);
 void CG_OSPUpdateUserInfo(qboolean arg);
 void CG_BEUpdateUserInfo(void);
-/* void CG_ApplyUnfreezePhysFromServerinfo(void); */
+void CG_ApplyUnfreezePhysFromServerinfo(void);
+void CG_UnfreezeServerRefuse(void);
 
 void CG_OSPConfigSetMode(int value);
 void CG_OSPConfigPmoveSet(int value);
@@ -4349,6 +4397,7 @@ void CG_TeamTaskMarkOffense(void);
 void CG_TeamTaskMarkDefence(void);
 void CG_TeamTaskMarkWatch(void);
 void CG_TeamTaskMarkYes(void);
+void CG_TeamTaskMarkThanks(void);
 void CG_TeamTaskMarkNo(void);
 void CG_TeamTaskMarkMedic(void);
 void CG_TeamTaskMarkLocation(void);
@@ -4422,6 +4471,7 @@ void CG_LocalEventCvarChanged_cg_enemyColors(cvarTable_t* cvart);
 void CG_LocalEventCvarChanged_cg_enemyModel(cvarTable_t* cvart);
 void CG_LocalEventCvarChanged_cg_teamColors(cvarTable_t* cvart);
 void CG_LocalEventCvarChanged_cg_teamModel(cvarTable_t* cvart);
+void CG_LocalEventCvarChanged_cg_teamModelFilter(cvarTable_t* cvart);
 
 void CG_LocalEventCvarChanged_handicap(cvarTable_t* cvart);
 void CG_LocalEventCvarChanged_s_ambient(cvarTable_t* cvart);
@@ -4567,4 +4617,8 @@ void CG_LocalEventCvarChanged_cg_oldFlags(cvarTable_t* cvart);
 #ifdef __cplusplus
 }
 #endif
+qboolean CG_PlayerHbShapeFor(const vec3_t origin, const vec3_t mins, const vec3_t maxs, bgPlayerHb_t* hb);
+void CG_PredictHitTrace(trace_t* tr, const vec3_t start, const vec3_t end, int skip, int mask, qboolean shapeEnd);
+extern qboolean cg_hitscanTrailOn; /* CG_ClipMoveToEntities stretches enemy boxes (hitscan predict) */
+
 #endif //ifndef CG_LOCAL_H

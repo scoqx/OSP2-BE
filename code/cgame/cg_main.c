@@ -579,7 +579,7 @@ vmCvar_t        cg_freezeSoundFix;
 vmCvar_t        be_infoDetail;
 vmCvar_t        cg_enhancedInterpolation;
 vmCvar_t        cg_entityOverpolate;
-// vmCvar_t        cg_snow;
+vmCvar_t        cg_snow;
 
 vmCvar_t        cg_healthBarStyle;
 vmCvar_t        cg_teamHealthBar;
@@ -654,8 +654,18 @@ vmCvar_t        cg_playerXray;
 vmCvar_t        cg_specMode;
 vmCvar_t        cg_teamTaskSentPos;
 vmCvar_t        cg_predictHitscan;
+vmCvar_t        cg_predictKnockback;
+vmCvar_t        cg_teamModelFilter;
 
 
+vmCvar_t        cg_oldBlood;
+vmCvar_t        cg_demoPanel;
+vmCvar_t        cg_demoPanelHide;
+vmCvar_t        cg_demoSeekStep;
+vmCvar_t        cg_demoSeekSpeed;
+vmCvar_t        cg_demoMarkers;
+vmCvar_t        cg_demoPanelAlpha;
+vmCvar_t        cg_demoView;
 cgFontIndices_t cgFontIndices;
 
 cvarTable_t cvarTable[] =
@@ -1094,7 +1104,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_teamTaskFadeRadius, "cg_teamTaskFadeRadius", "128", CVAR_ARCHIVE },
 	{ &cg_teamTaskFont, "cg_teamTaskfont", "19", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamTaskFont, },
 	{ &cg_teamTaskWheel, "cg_teamTaskWheel", "12", CVAR_ARCHIVE, CG_LocalEventCvarChanged_ReloadTeamTaskWheel },
-	{ &cg_teamTaskWheelSet, "cg_teamTaskWheelSet", "defence here medic smart yes no warn pickup", CVAR_ARCHIVE, CG_LocalEventCvarChanged_ReloadTeamTaskWheel },
+	{ &cg_teamTaskWheelSet, "cg_teamTaskWheelSet", "defence here medic smart yes no warn pickup thanks", CVAR_ARCHIVE, CG_LocalEventCvarChanged_ReloadTeamTaskWheel },
 	{ &cg_teamTaskWheelSensitivity, "cg_teamTaskWheelSensitivity", "3.0", CVAR_ARCHIVE },
 	{ &cg_teamTaskWheelScale, "cg_teamTaskWheelScale", "1.0", CVAR_ARCHIVE },
 	{ &cg_storedSensitivity, "cg_storedSensitivity", "1.0", CVAR_NOTABCOMPLETE | CVAR_ARCHIVE | CVAR_INIT },
@@ -1107,7 +1117,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_printui, "cg_printui", "1", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_printui },
 	{ &cg_printui_template, "cg_printui_template", "640 20 18x24 hR font 2 time 2000", CVAR_ARCHIVE },
 	{ &cg_printui_template2, "cg_printui_template2", "320 100 22x30 hC font 4 time 2000", CVAR_ARCHIVE },
-	// { &cg_snow, "cg_snow", "1", CVAR_ARCHIVE | CVAR_LATCH },
+	{ &cg_snow, "cg_snow", "2", CVAR_ARCHIVE | CVAR_LATCH },
 	{ &cg_teamIndicatorFontSize, "cg_teamIndicatorFontSize", "8 10", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorFontSize },
 	{ &cg_exec_intermission, "cg_exec_intermission", "", CVAR_ARCHIVE },
 	{ &cg_exec_warmupEnded, "cg_exec_warmupEnded", "", CVAR_ARCHIVE },
@@ -1207,13 +1217,23 @@ cvarTable_t cvarTable[] =
 	{ &cg_kcEnemyColor, "cg_kcEnemyColor", "", CVAR_ARCHIVE | CVAR_NEW, CG_LocalEventCvarChanged_cg_kcEnemyColor },
 	{ &cg_kcTeamColor, "cg_kcTeamColor", "", CVAR_ARCHIVE | CVAR_NEW, CG_LocalEventCvarChanged_cg_kcTeamColor },
 	{ &cg_enemyAltShadowColor, "cg_enemyAltShadowColor", "", CVAR_ARCHIVE | CVAR_NEW, CG_LocalEventCvarChanged_cg_enemyAltShadowColor },
-	{ &cg_playerXray, "cg_playerXray", "6", CVAR_ARCHIVE | CVAR_NEW, CG_LocalEventBeFeaturesChanged },
+	{ &cg_playerXray, "cg_playerXray", "7", CVAR_ARCHIVE | CVAR_NEW, CG_LocalEventBeFeaturesChanged },
 	{ &cg_specMode, "cg_specMode", "0", CVAR_ARCHIVE, CG_LocalEventBeFeaturesChanged },
 	{ &cg_teamTaskSentPos, "cg_teamTaskSentPos", "320 20", CVAR_ARCHIVE | CVAR_NEW },
 #ifdef CG_PREDICT_HITSCAN
 	{ &cg_predictHitscan, "cg_predictHitscan", "0", CVAR_ARCHIVE | CVAR_NEW },
 #endif
+	{ &cg_predictKnockback, "cg_predictKnockback", "3", CVAR_ARCHIVE | CVAR_USERINFO | CVAR_NEW },
+	{ &cg_teamModelFilter, "cg_teamModelFilter", "0", CVAR_ARCHIVE | CVAR_NEW, CG_LocalEventCvarChanged_cg_teamModelFilter },
 
+	{ &cg_oldBlood, "cg_oldBlood", "0", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_demoPanel, "cg_demoPanel", "1", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_demoPanelHide, "cg_demoPanelHide", "3000", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_demoSeekStep, "cg_demoSeekStep", "10", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_demoSeekSpeed, "cg_demoSeekSpeed", "0", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_demoMarkers, "cg_demoMarkers", "7", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_demoPanelAlpha, "cg_demoPanelAlpha", "0.6", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_demoView, "cg_demoView", "-----", CVAR_ARCHIVE | CVAR_NEW },
 };
 
 // temp cvars
@@ -1654,6 +1674,11 @@ void QDECL CG_Error(const char* msg, ...)
 #ifdef __GNUC__
 	while (1) {}
 #endif
+}
+
+void CG_UnfreezeServerRefuse(void)
+{
+	CG_Error("OSP2-BE no longer supports this server.");
 }
 
 #ifndef CGAME_HARD_LINKED
@@ -2107,7 +2132,12 @@ static void CG_RegisterGraphics(void)
 	cgs.media.botSkillShaders[5] = trap_R_RegisterShader("menu/art/skill6.tga");
 
 
-	cgs.media.viewBloodShader = trap_R_RegisterShader("blood_screen");
+	cgs.media.viewBloodShaderOld = trap_R_RegisterShader("viewBloodBlend");
+	cgs.media.viewBloodShader = trap_R_RegisterShader("beBloodScreen");
+	if (!cgs.media.viewBloodShader)
+	{
+		cgs.media.viewBloodShader = cgs.media.viewBloodShaderOld;
+	}
 	cgs.media.damageIndicatorCenter = trap_R_RegisterShaderNoMip("damageIndicator2");
 	cgs.media.vignetteShader = trap_R_RegisterShader("gfx/vignette");
 
@@ -2186,8 +2216,13 @@ static void CG_RegisterGraphics(void)
 	{
 		cgs.media.spawnMarkPlasmaShader = cgs.media.plasmaBallColorShader;
 	}
-	cgs.media.bloodTrailShader = trap_R_RegisterShader("bloodTrail");
-	cgs.media.bloodTrailShader2 = trap_R_RegisterShader("bloodTrail2");
+	cgs.media.bloodTrailShaderOld = trap_R_RegisterShader("bloodTrail");
+	cgs.media.bloodTrailShader = trap_R_RegisterShader("beBloodTrail");
+	if (!cgs.media.bloodTrailShader)
+	{
+		cgs.media.bloodTrailShader = cgs.media.bloodTrailShaderOld;
+	}
+	cgs.media.bloodTrailShader2 = trap_R_RegisterShader("beBloodTrail2");
 	if (!cgs.media.bloodTrailShader2)
 	{
 		cgs.media.bloodTrailShader2 = cgs.media.bloodTrailShader;
@@ -2235,6 +2270,7 @@ static void CG_RegisterGraphics(void)
 	cgs.media.teamTasksDead = trap_R_RegisterShader("teamTasks_skull");
 	cgs.media.teamTasksYes = trap_R_RegisterShader("teamTasks_yes");
 	cgs.media.teamTasksNo = trap_R_RegisterShader("teamTasks_no");
+	cgs.media.teamTasksThanks = trap_R_RegisterShader("teamTasks_thanks");
 	cgs.media.teamTasksLocation = trap_R_RegisterShader("teamTasks_location");
 	cgs.media.teamTasksTarget = trap_R_RegisterShader("teamTasks_target");
 	cgs.media.teamTasksRedarmor = trap_R_RegisterShader("teamTasks_redarmor");
@@ -2258,6 +2294,7 @@ static void CG_RegisterGraphics(void)
 	/* team tasks overhead sprites (world only) */
 	cgs.media.teamTasksYesSprite = trap_R_RegisterShader("sprites/teamTasks/yes");
 	cgs.media.teamTasksNoSprite = trap_R_RegisterShader("sprites/teamTasks/no");
+	cgs.media.teamTasksThanksSprite = trap_R_RegisterShader("sprites/teamTasks/thanks");
 	cgs.media.teamTasksLocationSprite = trap_R_RegisterShader("sprites/teamTasks/location");
 	cgs.media.teamTasksMedicSprite = trap_R_RegisterShader("sprites/teamTasks/medic");
 	cgs.media.teamTasksWarningSprite = trap_R_RegisterShader("sprites/teamTasks/warning");
@@ -2274,6 +2311,7 @@ static void CG_RegisterGraphics(void)
 	cgs.media.teamTasksDead_marker = trap_R_RegisterShader("teamTasks_skull_m");
 	cgs.media.teamTasksYes_marker = trap_R_RegisterShader("teamTasks_yes_m");
 	cgs.media.teamTasksNo_marker = trap_R_RegisterShader("teamTasks_no_m");
+	cgs.media.teamTasksThanks_marker = trap_R_RegisterShader("teamTasks_thanks_m");
 	cgs.media.teamTasksLocation_marker = trap_R_RegisterShader("teamTasks_location_m");
 	cgs.media.teamTasksTarget_marker = trap_R_RegisterShader("teamTasks_target_m");
 	cgs.media.teamTasksRedarmor_marker = trap_R_RegisterShader("teamTasks_redarmor_m");
@@ -2455,9 +2493,14 @@ static void CG_RegisterGraphics(void)
 		}
 	}
 
-	cgs.media.bloodExplosionShader = trap_R_RegisterShader("bloodExplosion");
+	cgs.media.bloodExplosionShaderOld = trap_R_RegisterShader("bloodExplosion");
+	cgs.media.bloodExplosionShader = trap_R_RegisterShader("beBloodExplosion");
+	if (!cgs.media.bloodExplosionShader)
+	{
+		cgs.media.bloodExplosionShader = cgs.media.bloodExplosionShaderOld;
+	}
 
-	cgs.media.bloodExplosionNoPicMipShader = trap_R_RegisterShader("bloodExplosionNoPicMip");
+	cgs.media.bloodExplosionNoPicMipShader = trap_R_RegisterShader("beBloodExplosionNoPicMip");
 	if (!cgs.media.bloodExplosionNoPicMipShader)
 	{
 		cgs.media.bloodExplosionNoPicMipShader = cgs.media.bloodExplosionShader;
@@ -2584,7 +2627,12 @@ static void CG_RegisterGraphics(void)
 	CG_RegisterAltShaderSeries(cgs.media.shadowMarkShaderNew, "markShadowNew");
 
 	cgs.media.wakeMarkShader = trap_R_RegisterShader("wake");
-	cgs.media.bloodMarkShader = trap_R_RegisterShader("bloodMark");
+	cgs.media.bloodMarkShaderOld = trap_R_RegisterShader("bloodMark");
+	cgs.media.bloodMarkShader = trap_R_RegisterShader("beBloodMark");
+	if (!cgs.media.bloodMarkShader)
+	{
+		cgs.media.bloodMarkShader = cgs.media.bloodMarkShaderOld;
+	}
 	// get the shader handles
 	cgs.osp.hboxShader = trap_R_RegisterShader("gfx/misc/hbox");
 	cgs.osp.hboxShader_nocull = trap_R_RegisterShader("gfx/misc/hbox_nocull");
@@ -3223,7 +3271,6 @@ int CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum)
 
 	/* SERVERINFO known immediately — detect before be_features / fonts / ParseServerinfo */
 	trap_GetGameState(&cgs.gameState);
-	CG_QLMovementUpdate();
 	s = CG_ConfigString(CS_GAME_VERSION);
 	if (strcmp(s, GAME_VERSION))
 	{
@@ -3237,8 +3284,16 @@ int CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum)
 		gamename = Info_ValueForKey(serverStr, "gamename");
 		if (!Q_stricmp(gamename, "unfreeze"))
 		{
-			CG_Error("OSP2-BE no longer supports this server.");
+			cgs.gamename_unfreeze = qtrue;
+			/* Demos play, the server itself is refused. demoPlayback is not known here yet:
+			 * a demo leaves our sv_cheats at 1, a server without cheats has set it to 0.
+			 * A server with cheats is refused by CG_DrawActiveFrame. */
+			if (!cgs.cheatsEnabled)
+			{
+				CG_UnfreezeServerRefuse();
+			}
 		}
+		CG_QLMovementUpdate();
 		adminPrefix = strstr(serverStr, ".Admin\\");
 		if (strstr(serverStr, ".Admin\\X") || (adminPrefix && CG_AdminNameEqualsRateX7(adminPrefix + 7)))
 		{
@@ -3344,19 +3399,13 @@ int CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum)
 		char* tmp_ptr;
 		const char* conf;
 
-#if 0
 		/* BE CS 887–910: on gamename=unfreeze only CS 888 team WH / hitbox block is read */
 		if (cgs.gamename_unfreeze)
 		{
 			cgs.beSupportedServer = qfalse;
 			CG_OSPConfigDisableBEFeatures(atoi(CG_ConfigString(CS_OSP2BE_DISABLED_FEATURES)));
 			cgs.beTourneyMode = 0;
-			cgs.missilePredictEnabled = qfalse;
-			cgs.missilePrestep = 0;
-			cgs.missilePredictRlSpeed = 0;
-			cgs.missilePredictPgSpeed = 0;
-			cgs.missilePredictBfgSpeed = 0;
-			cgs.hitscanPredictEnabled = qfalse;
+			CG_PredictInfoUpdate();
 			cgs.hbEnabled = qfalse;
 			cgs.hbMode = 0;
 			cgs.hbWide = 0;
@@ -3371,7 +3420,6 @@ int CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum)
 			pmode_osdf = 0;
 		}
 		else
-#endif
 		{
 			/* Before custom client / SHUD load (may send beinfo via CG_BEUpdateUserInfo) */
 			CG_OSPSupportedBEServer(atoi(CG_ConfigString(CS_OSP2BE_SUPPORTED)) ? qtrue : qfalse);
@@ -3424,8 +3472,6 @@ int CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum)
 		CG_OSPConfigMinTimenudgeSet(atoi(CG_ConfigString(CS_OSP_TIMENUDGE_MIN)));
 		CG_OSPConfigMaxTimenudgeSet(atoi(CG_ConfigString(CS_OSP_TIMENUDGE_MAX)));
 		CG_OSPConfigClanBaseTDMSet(atoi(CG_ConfigString(CS_OSP_CLAN_BASE_TEAM_DM)));
-		CG_OSPConfigFreezeModeSet(atoi(CG_ConfigString(CS_OSP_FREEZE_GAME_TYPE)));
-#if 0
 		if (!cgs.gamename_unfreeze)
 		{
 			CG_OSPConfigFreezeModeSet(atoi(CG_ConfigString(CS_OSP_FREEZE_GAME_TYPE)));
@@ -3434,7 +3480,6 @@ int CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum)
 		{
 			cgs.osp.gameTypeFreeze = 1;
 		}
-#endif
 
 		{
 			const char* st;
@@ -3693,6 +3738,9 @@ void CG_Shutdown(void)
 {
 	// some mods may need to do cleanup work here,
 	// like closing files or archiving session data
+	CG_DemoPlayer_Shutdown();
+	/* new main menu: ping the favourite cards again when it opens (be_ui/beui_favcards.c) */
+	trap_Cvar_Set("ui_beFavPinged", "0");
 }
 
 
@@ -3707,6 +3755,12 @@ CG_EventHandling
 */
 void CG_EventHandling(int type)
 {
+	/* Esc while the demo panel has the keys: leave the demo, as without it */
+	if (type == CGAME_EVENT_NONE && CG_DemoPlayer_WantsInput())
+	{
+		CG_DemoPlayer_EscapeEvent();
+		return;
+	}
 	/* The engine took the key catcher back: Esc during a replay */
 	if (type == CGAME_EVENT_NONE && cg_killcamState == CG_KILLCAM_REPLAY && !CG_BEChat_IsOpen())
 	{
@@ -3719,6 +3773,11 @@ void CG_EventHandling(int type)
 
 void CG_KeyEvent(int key, qboolean down)
 {
+	if (CG_DemoPlayer_WantsInput())
+	{
+		CG_DemoPlayer_KeyEvent(key, down);
+		return;
+	}
 	if (cg_killcamState == CG_KILLCAM_REPLAY && !CG_BEChat_IsOpen())
 	{
 		CG_KillcamKeyEvent(key, down);
@@ -3733,6 +3792,11 @@ void CG_KeyEvent(int key, qboolean down)
 
 void CG_MouseEvent(int x, int y)
 {
+	if (CG_DemoPlayer_WantsInput())
+	{
+		CG_DemoPlayer_MouseEvent(x, y);
+		return;
+	}
 	if (cg_killcamState == CG_KILLCAM_REPLAY && !CG_BEChat_IsOpen())
 	{
 		CG_KillcamMouseEvent(x, y);

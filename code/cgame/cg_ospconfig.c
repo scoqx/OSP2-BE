@@ -136,13 +136,11 @@ void CG_OSPSetMode(int value)
 {
 #define OSP_SET_MODE_VARIANT(VAL, VAL_VQ3, VAL_CQ3, VAL_PROMODE) (VAL&OSP_SERVER_MODE_PROMODE ? VAL_PROMODE : (VAL&OSP_SERVER_MODE_CQ3 ? VAL_CQ3 : VAL_VQ3))
 
-#if 0
 	/* gamename=unfreeze: stock VQ3 movement + uf_* phys only (ignore OSP CS 806) */
 	if (cgs.gamename_unfreeze)
 	{
 		value = OSP_SERVER_MODE_VQ3;
 	}
-#endif
 
 	modeCpmaPmove                      = 0;
 	modeJumpVelocity                   = 270;
@@ -165,19 +163,6 @@ void CG_OSPSetMode(int value)
 		pm_wateraccelerate                 = 5.0f;
 		modeGrenadeTime = 800;
 		modeFinishWeaponChangeTime = 0;
-#if 0
-		if (!cgs.gamename_unfreeze)
-		{
-			modeGrenadeTime = 800;
-			modeFinishWeaponChangeTime = 0;
-		}
-		else
-		{
-			/* Overwritten by CG_ApplyUnfreezePhysFromServerinfo Path A/B. */
-			modeFinishWeaponChangeTime = 200;
-			modeGrenadeTime = 600;
-		}
-#endif
 		modeBeginWeaponChangeTime          = 0;
 		modePMNoAmmoTime                   = 100;
 		modeShotgunKoeff                   = 1000;
@@ -213,18 +198,6 @@ void CG_OSPSetMode(int value)
 		modeMaxAmmoRail                    = OSP_SET_MODE_VARIANT(value, 200, 100, 100);//-V583
 		modeGrenadeTime = OSP_SET_MODE_VARIANT(value, 800, 800, 700);//-V583
 		modeFinishWeaponChangeTime         = OSP_SET_MODE_VARIANT(value, 250, 250, 0);//-V583
-#if 0
-		if (!cgs.gamename_unfreeze)
-		{
-			modeGrenadeTime = OSP_SET_MODE_VARIANT(value, 800, 800, 700);//-V583
-			modeFinishWeaponChangeTime         = OSP_SET_MODE_VARIANT(value, 250, 250, 0);//-V583
-		}
-		else
-		{
-			modeFinishWeaponChangeTime = 200;
-			modeGrenadeTime = 600;
-		}
-#endif
 		modeBeginWeaponChangeTime          = OSP_SET_MODE_VARIANT(value, 200, 200, 0);//-V583
 		modePMNoAmmoTime                   = OSP_SET_MODE_VARIANT(value, 500, 500, 100);//-V583
 		modeShotgunPromode                 = OSP_SET_MODE_VARIANT(value, 0, 2, 1);
@@ -235,17 +208,14 @@ void CG_OSPSetMode(int value)
 	modeUnknown2                       = value & OSP_SERVER_MODE_PROMODE_OPT1 ? 1 : 0;
 	modeUnknown3                       = value & OSP_SERVER_MODE_PROMODE_OPT2 ? 200 : 0;
 	modeUnknown4                       = value & OSP_SERVER_MODE_PROMODE_OPT2 ? 100 : 0;
-#if 0
 	modeGamenameUnfreeze                    = cgs.gamename_unfreeze ? 1 : 0;
 	if (cgs.gamename_unfreeze)
 	{
 		/* Path A/B sets finish + grenade times from SERVERINFO (uf_baseq3). */
 		CG_ApplyUnfreezePhysFromServerinfo();
 	}
-#endif
 }
 
-#if 0
 /*
 =================
 CG_ApplyUnfreezePhysFromServerinfo
@@ -311,7 +281,6 @@ void CG_ApplyUnfreezePhysFromServerinfo(void)
 	cgs.uf_osp = uf_osp ? qtrue : qfalse;
 	cgs.uf_rampjump = uf_rampjump ? qtrue : qfalse;
 }
-#endif
 
 
 void CG_OSPUpdateUserInfo(qboolean arg)

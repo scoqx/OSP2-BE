@@ -1953,9 +1953,17 @@ void CG_SelwheelParseTeamTaskWheel(void)
 				*firstParse = '\0';
 			}
 
+			/* "-": empty center */
+			if (!strcmp(firstToken, "-"))
+			{
+				shaders[count] = 0;
+				actions[count] = NULL;
+				commands[count] = "";
+				count++;
+				centerElementSet = qtrue;
+			}
 			/* Find matching element using global array */
-			cmd = CG_GetTeamTaskCommandByName(firstToken);
-			if (cmd && cmd->action != NULL)
+			else if ((cmd = CG_GetTeamTaskCommandByName(firstToken)) != NULL && cmd->action != NULL)
 			{
 				/* Special handling for pickup command - use dynamic shader */
 				if (!Q_stricmp(cmd->command, "tPickup"))
@@ -2141,6 +2149,16 @@ void CG_SelwheelParseTeamTaskWheel(void)
 				qboolean elementAdded;
 
 				elementAdded = qfalse;
+
+				/* "-": empty slot (wheel editor in the menu), nothing drawn or sent */
+				if (!strcmp(token, "-"))
+				{
+					shaders[count] = 0;
+					actions[count] = NULL;
+					commands[count] = "";
+					count++;
+					continue;
+				}
 
 				/* Check if token is "tSmart" or "smart" */
 				if (!Q_stricmp(token, "tSmart") || !Q_stricmp(token, "smart"))

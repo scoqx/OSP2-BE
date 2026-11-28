@@ -788,6 +788,8 @@ vec3_t          rforward, rright, rup;
 
 float           oldtime;
 
+static void CG_SnowInvalidate(void);
+
 /*
 ===============
 CL_ClearParticles
@@ -810,6 +812,8 @@ void CG_ClearParticles(void)
 	particles[cl_numparticles - 1].next = NULL;
 
 	oldtime = cg.time;
+
+	CG_SnowInvalidate();
 
 	// Ridah, init the shaderAnims
 	for (i = 0; shaderAnimNames[i]; i++)
@@ -1091,7 +1095,7 @@ void CG_AddParticleToScene(cparticle_t* p, vec3_t org, float alpha)
 
 		if (p->color == BLOODRED)
 		{
-			if (cg_blackBlood.integer)
+			if (cg_blackBlood.integer && !cg_oldBlood.integer)
 				VectorSet(color, 0.0f, 0.0f, 0.0f);
 			else
 				VectorSet(color, 0.22f, 0.0f, 0.0f);
@@ -1303,7 +1307,7 @@ void CG_AddParticleToScene(cparticle_t* p, vec3_t org, float alpha)
 
 		if (p->color == BLOODRED)
 		{
-			if (cg_blackBlood.integer)
+			if (cg_blackBlood.integer && !cg_oldBlood.integer)
 				VectorSet(color, 0.0f, 0.0f, 0.0f);
 			else
 				VectorSet(color, 1.0f, 0.0f, 0.0f);
@@ -1527,144 +1531,281 @@ void CG_AddParticleToScene(cparticle_t* p, vec3_t org, float alpha)
 
 // Ridah, made this static so it doesn't interfere with other files
 static float roll = 0.0;
+
 /*
 ======================
-CG_ParticleSnowBubble
+World snow (cg_snow)
 
-Creates a bubble particle that falls down like snow
+Snow has its own flake array and does not take particles from the game pool.
+Each flake falls in a column that was traced once on spawn: up to the sky
+(no sky above - indoors - no flake) and down to the floor. Flakes are world
+bound; a flake that drifts out of the box around the view respawns in a new
+column. All flakes go to the renderer in one batched syscall.
 ======================
 */
-void CG_ParticleSnowBubble(qhandle_t pshader, vec3_t origin, vec3_t origin2, int turb, float range, int snum)
+#define SNOW_MAX_FLAKES     8192
+#define SNOW_PER_LEVEL      2048    // flakes per cg_snow step
+#define SNOW_RADIUS         1400.0f  // horizontal half-size of the snow box
+#define SNOW_HEIGHT         800.0f  // vertical half-size of the snow box
+#define SNOW_SKY_TRACE      8192.0f
+#define SNOW_SPAWNS_FRAME   40      // column searches per frame, three syscalls each
+#define SNOW_SIZES          4       // flake sizes, billboard axes are built per size once a frame
+#define SNOW_RETRY_MS       250     // an indoor column waits before next try
+
+typedef struct
 {
-	cparticle_t* p;
-	float       randsize;
+	vec3_t  org;
+	float   bottom;
+	float   top;
+	float   topX, topY; // where the drift line starts: a landed flake goes back here
+	float   vel[3];
+	int     size;       // 0..SNOW_SIZES-1
+	int     nextTry;    // > 0 - dead, waiting for a column
+} snowFlake_t;
 
-	if (!pshader)
-		CG_Printf("CG_ParticleSnowBubble pshader == ZERO!\n");
+static snowFlake_t snowFlakes[SNOW_MAX_FLAKES];
+static polyVert_t  snowVerts[SNOW_MAX_FLAKES * 4];
+static int         snowCount = -1;
 
-	if (!free_particles)
-		return;
-	p = free_particles;
-	free_particles = p->next;
-	p->next = active_particles;
-	active_particles = p;
-	p->time = cg.time;
-	p->color = 0;
-	p->alpha = 0.40f;
-	p->alphavel = 0;
-	p->start = origin[2];
-	p->end = origin2[2];
-	p->pshader = pshader;
-
-	randsize = 0.3 + (crandom() * 0.85);
-
-	p->height = randsize;
-	p->width = randsize;
-
-	// Make bubbles fall down like snow (negative velocity)
-	p->vel[2] = -50 - (crandom() * 10);
-
-	// Use WEATHER type instead of BUBBLE so it resets correctly when falling down
-	if (turb)
-	{
-		p->type = P_WEATHER_TURBULENT;
-		p->vel[2] = -50 * 1.3;
-	}
-	else
-	{
-		p->type = P_WEATHER;
-	}
-
-	VectorCopy(origin, p->org);
-
-	p->org[0] = p->org[0] + (crandom() * range);
-	p->org[1] = p->org[1] + (crandom() * range);
-	p->org[2] = p->org[2] + (crandom() * (p->start - p->end));
-
-	p->vel[0] = p->vel[1] = 0;
-
-	p->accel[0] = p->accel[1] = p->accel[2] = 0;
-
-	if (turb)
-	{
-		p->vel[0] = crandom() * 16;
-		p->vel[1] = crandom() * 16;
-	}
-
-	// Rafael snow pvs check
-	p->snum = snum;
-	p->link = qtrue;
+/* map change or reconnect: columns of the old world are no longer valid */
+static void CG_SnowInvalidate(void)
+{
+	snowCount = -1;
 }
 
-/*
-======================
-CG_CreateWorldSnow
-
-Creates snow particles automatically across the world
-Called periodically to maintain continuous snowfall
-======================
-*/
-#ifdef __GNUC__
-__attribute__((unused))
-#endif
-static int lastSnowSpawnTime = 0;
-#define SNOW_SPAWN_INTERVAL 10  // milliseconds between snow spawns (reduced for more snow)
-#define SNOW_AREA_SIZE 1024     // size of snow area around player
-#define SNOW_HEIGHT_RANGE 512   // height range for snow
-
-#ifdef __GNUC__
-__attribute__((unused))
-#endif
-static void CG_CreateWorldSnow(void)
+static void CG_SnowReset(void)
 {
-	vec3_t origin;
-	vec3_t origin2;
 	int i;
-	int numParticles;
+	int n = cg_snow.integer;
 
-	// Only spawn snow every SNOW_SPAWN_INTERVAL milliseconds
-	if (cg.time - lastSnowSpawnTime < SNOW_SPAWN_INTERVAL)
+	if (n < 0)
 	{
-		return;
+		n = 0;
 	}
-	lastSnowSpawnTime = cg.time;
-
-	// Don't create snow if we don't have a valid player position
-	if (!cg.snap)
+	n *= SNOW_PER_LEVEL;
+	if (n > SNOW_MAX_FLAKES)
 	{
-		return;
+		n = SNOW_MAX_FLAKES;
 	}
-
-	// Create snow in area around player, but world-bound
-	// Use player's position as center, but snow particles will be world-bound
-	VectorCopy(cg.snap->ps.origin, origin);
-	VectorCopy(cg.snap->ps.origin, origin2);
-
-	// Set height range - snow falls from above to below
-	origin[2] += SNOW_HEIGHT_RANGE;  // top of snow area
-	origin2[2] -= SNOW_HEIGHT_RANGE;  // bottom of snow area
-
-	// Create many snow particles per spawn for dense snowfall
-	numParticles = 20 + (rand() % 10);  // 50-80 particles per spawn
-
-	for (i = 0; i < numParticles; i++)
+	snowCount = n;
+	for (i = 0; i < n; i++)
 	{
-		vec3_t snowOrigin;
-		vec3_t snowOrigin2;
-
-		// Random position in area around player
-		snowOrigin[0] = origin[0] + (crandom() * SNOW_AREA_SIZE);
-		snowOrigin[1] = origin[1] + (crandom() * SNOW_AREA_SIZE);
-		snowOrigin[2] = origin[2];
-
-		snowOrigin2[0] = origin2[0];
-		snowOrigin2[1] = origin2[1];
-		snowOrigin2[2] = origin2[2];
-
-		// Create bubble particle that falls down like snow
-		CG_ParticleSnowBubble(cgs.media.snowflakeShader, snowOrigin, snowOrigin2, 1, SNOW_AREA_SIZE, 0);
+		snowFlakes[i].nextTry = 1;
+	}
+	/* st and white color never change: set them once */
+	for (i = 0; i < n * 4; i += 4)
+	{
+		snowVerts[i + 0].st[0] = 0;
+		snowVerts[i + 0].st[1] = 0;
+		snowVerts[i + 1].st[0] = 0;
+		snowVerts[i + 1].st[1] = 1;
+		snowVerts[i + 2].st[0] = 1;
+		snowVerts[i + 2].st[1] = 1;
+		snowVerts[i + 3].st[0] = 1;
+		snowVerts[i + 3].st[1] = 0;
+	}
+	for (i = 0; i < n * 4; i++)
+	{
+		snowVerts[i].modulate[0] = 255;
+		snowVerts[i].modulate[1] = 255;
+		snowVerts[i].modulate[2] = 255;
 	}
 }
+
+/* Finds an outdoor column for the flake. fromTop - start at the top of it */
+static qboolean CG_SnowSpawn(snowFlake_t* f, const vec3_t view, qboolean fromTop)
+{
+	trace_t tr;
+	vec3_t  start, end;
+	float   top, bottom;
+
+	start[0] = view[0] + crandom() * SNOW_RADIUS;
+	start[1] = view[1] + crandom() * SNOW_RADIUS;
+	start[2] = view[2];
+
+	VectorCopy(start, end);
+	end[2] += SNOW_SKY_TRACE;
+	trap_CM_BoxTrace(&tr, start, end, NULL, NULL, 0, MASK_SOLID);
+	if (tr.startsolid || tr.allsolid || tr.fraction == 1.0f || !(tr.surfaceFlags & SURF_SKY))
+	{
+		return qfalse; // in a wall or under a roof
+	}
+	top = tr.endpos[2] - 4.0f;
+	if (top > view[2] + SNOW_HEIGHT)
+	{
+		top = view[2] + SNOW_HEIGHT;
+	}
+
+	f->vel[0] = crandom() * 16.0f;
+	f->vel[1] = crandom() * 16.0f;
+	f->vel[2] = -(55.0f + random() * 30.0f);
+
+	/* the flake falls along a straight line: trace that line from the top,
+	   so it stops on water (and walls) it drifts into. Starting at the top,
+	   not at the view, keeps an underwater view from seeding flakes in water */
+	start[2] = top;
+	if (trap_CM_PointContents(start, 0) & (CONTENTS_WATER | CONTENTS_SLIME | CONTENTS_LAVA))
+	{
+		return qfalse;
+	}
+	bottom = view[2] - SNOW_HEIGHT;
+	end[0] = start[0] + f->vel[0] * (top - bottom) / -f->vel[2];
+	end[1] = start[1] + f->vel[1] * (top - bottom) / -f->vel[2];
+	end[2] = bottom;
+	trap_CM_BoxTrace(&tr, start, end, NULL, NULL, 0, MASK_SOLID | CONTENTS_WATER | CONTENTS_SLIME | CONTENTS_LAVA);
+	if (tr.startsolid)
+	{
+		return qfalse;
+	}
+	bottom = tr.endpos[2];
+
+	if (top - bottom < 8.0f)
+	{
+		return qfalse;
+	}
+
+	f->top = top;
+	f->bottom = bottom;
+	f->org[2] = fromTop ? top : bottom + random() * (top - bottom);
+	f->org[0] = start[0] + f->vel[0] * (top - f->org[2]) / -f->vel[2];
+	f->org[1] = start[1] + f->vel[1] * (top - f->org[2]) / -f->vel[2];
+	f->topX = start[0];
+	f->topY = start[1];
+	f->size = rand() & (SNOW_SIZES - 1);
+	f->nextTry = 0;
+	return qtrue;
+}
+
+static void CG_AddSnow(void)
+{
+	snowFlake_t* f;
+	polyVert_t*  v;
+	vec3_t       view, d, fwd;
+	vec3_t       rights[SNOW_SIZES], ups[SNOW_SIZES];
+	float*       right;
+	float*       up;
+	float        dt, dist2, alpha, fadeStart2, invFade, hMax, hMin;
+	float        r2 = SNOW_RADIUS * SNOW_RADIUS;
+	int          i, numPolys, spawns, a, now;
+	qhandle_t    shader = cgs.media.snowflakeShader;
+
+	if (snowCount < 0)
+	{
+		CG_SnowReset();
+	}
+	if (!snowCount || !shader || !cg.snap)
+	{
+		return;
+	}
+
+	dt = cg.frametime * 0.001f;
+	if (dt > 0.1f)
+	{
+		dt = 0.1f;
+	}
+	else if (dt < 0)
+	{
+		dt = 0;
+	}
+
+	VectorCopy(cg.refdef.vieworg, view);
+	fadeStart2 = r2 * 0.5f;
+	invFade = 1.0f / (r2 - fadeStart2);
+	VectorCopy(cg.refdef.viewaxis[0], fwd);
+	hMax = view[2] + SNOW_HEIGHT * 1.5f;
+	hMin = view[2] - SNOW_HEIGHT * 1.5f;
+	now = cg.time;
+	for (i = 0; i < SNOW_SIZES; i++)
+	{
+		float s = 0.6f + 0.8f * i / (SNOW_SIZES - 1);
+		VectorScale(pvright, s, rights[i]);
+		VectorScale(pvup, s, ups[i]);
+	}
+
+	spawns = SNOW_SPAWNS_FRAME;
+	numPolys = 0;
+	v = snowVerts;
+
+	for (i = 0, f = snowFlakes; i < snowCount; i++, f++)
+	{
+		if (f->nextTry)
+		{
+			if (spawns <= 0 || now < f->nextTry)
+			{
+				continue;
+			}
+			--spawns;
+			if (!CG_SnowSpawn(f, view, qfalse))
+			{
+				f->nextTry = now + SNOW_RETRY_MS + (rand() & 127);
+				continue;
+			}
+		}
+
+		f->org[0] += f->vel[0] * dt;
+		f->org[1] += f->vel[1] * dt;
+		f->org[2] += f->vel[2] * dt;
+
+		if (f->org[2] < f->bottom)
+		{
+			/* landed: back to the top of the same column, no traces */
+			f->org[0] = f->topX;
+			f->org[1] = f->topY;
+			f->org[2] = f->top;
+		}
+
+		d[0] = f->org[0] - view[0];
+		d[1] = f->org[1] - view[1];
+		dist2 = d[0] * d[0] + d[1] * d[1];
+		if (dist2 > r2 || f->org[2] > hMax || f->org[2] < hMin)
+		{
+			f->nextTry = 1; // left the box around the view
+			continue;
+		}
+
+		/* behind the camera */
+		d[2] = f->org[2] - view[2];
+		if (d[0] * fwd[0] + d[1] * fwd[1] + d[2] * fwd[2] < 0)
+		{
+			continue;
+		}
+
+		alpha = 255.0f;
+		if (dist2 > fadeStart2)
+		{
+			alpha = 255.0f * (r2 - dist2) * invFade;
+		}
+		a = (int)alpha;
+
+		right = rights[f->size];
+		up = ups[f->size];
+
+		v[0].xyz[0] = f->org[0] - up[0] - right[0];
+		v[0].xyz[1] = f->org[1] - up[1] - right[1];
+		v[0].xyz[2] = f->org[2] - up[2] - right[2];
+		v[1].xyz[0] = f->org[0] - up[0] + right[0];
+		v[1].xyz[1] = f->org[1] - up[1] + right[1];
+		v[1].xyz[2] = f->org[2] - up[2] + right[2];
+		v[2].xyz[0] = f->org[0] + up[0] + right[0];
+		v[2].xyz[1] = f->org[1] + up[1] + right[1];
+		v[2].xyz[2] = f->org[2] + up[2] + right[2];
+		v[3].xyz[0] = f->org[0] + up[0] - right[0];
+		v[3].xyz[1] = f->org[1] + up[1] - right[1];
+		v[3].xyz[2] = f->org[2] + up[2] - right[2];
+		v[0].modulate[3] = a;
+		v[1].modulate[3] = a;
+		v[2].modulate[3] = a;
+		v[3].modulate[3] = a;
+		v += 4;
+		++numPolys;
+	}
+
+	if (numPolys)
+	{
+		trap_R_AddPolysToScene(shader, 4, snowVerts, numPolys);
+	}
+}
+
 
 /*
 ===============
@@ -1683,16 +1824,15 @@ void CG_AddParticles(void)
 	if (!initparticles)
 		CG_ClearParticles();
 
-	// Not enough MAX_PARTICLES
-	// // Create world-bound snow
-	// if (cg_snow.integer)
-	// {
-	//  CG_CreateWorldSnow();
-	// }
-
 	VectorCopy(cg.refdef.viewaxis[0], pvforward);
 	VectorCopy(cg.refdef.viewaxis[1], pvright);
 	VectorCopy(cg.refdef.viewaxis[2], pvup);
+
+	/* own flake array, does not use the particle pool */
+	if (cg_snow.integer)
+	{
+		CG_AddSnow();
+	}
 
 	vectoangles(cg.refdef.viewaxis[0], rotate_ang);
 	roll += ((cg.time - oldtime) * 0.1) ;

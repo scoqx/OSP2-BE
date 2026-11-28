@@ -808,7 +808,6 @@ void CG_DamageSound(playerState_t* ps, playerState_t* ops)
 	}
 }
 
-#if 0
 /* UnFreeZe: PERS_ATTACKEE_ARMOR = (health << 8) | armor; pitch by remaining durability */
 static sfxHandle_t CG_PickUnfreezeHitSound(int health, int armor)
 {
@@ -842,7 +841,6 @@ static sfxHandle_t CG_PickUnfreezeHitSound(int health, int armor)
 	}
 	return cgs.media.hitSound;
 }
-#endif
 
 static int stackedDmg = 0;  /* cg_stackHitSounds: shared with the predicted hits */
 
@@ -858,7 +856,6 @@ void CG_HitSound(playerState_t* ps, playerState_t* ops)
 		lgcd = (int)( lgcd / 1.3f );
 	}
 
-#if 0
 	/* gamename=unfreeze: hithi/hitlo/hit by remaining HP/armor; no stack/LG defer */
 	if (cgs.gamename_unfreeze)
 	{
@@ -884,7 +881,6 @@ void CG_HitSound(playerState_t* ps, playerState_t* ops)
 		CG_PlayHitSound(CG_PickUnfreezeHitSound(health, armor), ps, ops);
 		return;
 	}
-#endif
 
 	if (!hits && !delayedDmg)
 	{
@@ -903,7 +899,7 @@ void CG_HitSound(playerState_t* ps, playerState_t* ops)
 	//hits > 0 here
 #ifdef CG_PREDICT_HITSCAN
 	/* the hit prediction has already played this one */
-	if (hits > 0 && CG_HITSCAN_PREDICT_ON() && CG_PredictHitscanConfirm())
+	if (hits > 0 && CG_HITSCAN_PREDICT_ON() && CG_PredictHitscanConfirm(hits, ps->persistant[PERS_ATTACKEE_ARMOR] == 0))
 	{
 		return;
 	}
@@ -1191,7 +1187,7 @@ void CG_TransitionPlayerState(playerState_t* ps, playerState_t* ops)
 	}
 
 	// damage events (player is getting wounded)
-	if (ps->damageEvent != ops->damageEvent && ps->damageCount && !CG_KILLCAM_FIRST_PERSON())
+	if (ps->damageEvent != ops->damageEvent && ps->damageCount && !CG_KILLCAM_FIRST_PERSON() && !CG_KILLCAM_EYES_ACTIVE())
 	{
 		CG_DamageFeedback(ps->damageYaw, ps->damagePitch, ps->damageCount);
 	}
@@ -1200,13 +1196,23 @@ void CG_TransitionPlayerState(playerState_t* ps, playerState_t* ops)
 	if (ps->persistant[PERS_SPAWN_COUNT] != ops->persistant[PERS_SPAWN_COUNT])
 	{
 		CG_Respawn();
+#ifdef CG_PREDICT_HITSCAN
+		CG_PredictHitscanDrop();
+#endif
 		*ops = *ps;
 	}
 
 	if (cg.mapRestart)
 	{
 		CG_Respawn();
+		CG_ClearLightningKnockback();
 		cg.mapRestart = qfalse;
+#ifdef CG_PREDICT_HITSCAN
+		CG_PredictHitscanDrop();
+#endif
+		/* map_restart zeros award counters and PLAYEREVENT bits; that is not a new
+		 * medal (denied/gauntlet/holyshit fire on any change, not only on increase). */
+		*ops = *ps;
 	}
 
 	if (cg.snap->ps.pm_type != PM_INTERMISSION
@@ -1214,6 +1220,12 @@ void CG_TransitionPlayerState(playerState_t* ps, playerState_t* ops)
 	{
 		CG_CheckLocalSounds(ps, ops);
 	}
+#ifdef CG_PREDICT_HITSCAN
+	else
+	{
+		CG_PredictHitscanDrop();
+	}
+#endif
 
 	/* Zoom auto-reset: on death (bit 1) or weapon change (bit 4). Single cvar read. */
 	{

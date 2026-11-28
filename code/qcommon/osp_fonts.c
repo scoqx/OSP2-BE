@@ -35,3 +35,20 @@ const ospBuiltinFont_t ospBuiltinFonts[OSP_BUILTIN_FONT_COUNT] =
 	{ "odyssey",               "gfx/2d/odyssey.cfg" },
 	{ "verdana",               "gfx/2d/verdana.cfg" },
 };
+
+/*
+Pre-baked a51font atlases. Fixed indices OSP_A51_FONT_BASE + position:
+append new entries at the end only, never reorder or remove.
+*/
+const ospBuiltinFont_t ospA51Fonts[OSP_A51_FONT_COUNT] =
+{
+	{ "batman",    "gfx/2d/batman.cfg" },    /* 48 */
+	{ "bookerly",  "gfx/2d/bookerly.cfg" },  /* 49 */
+	{ "courier",   "gfx/2d/courier.cfg" },   /* 50 */
+	{ "creepster", "gfx/2d/creepster.cfg" }, /* 51 */
+	{ "geist",     "gfx/2d/geist.cfg" },     /* 52 */
+	{ "inter",     "gfx/2d/inter.cfg" },     /* 53 */
+	{ "morris",    "gfx/2d/morris.cfg" },    /* 54 */
+	{ "quakelive", "gfx/2d/quakelive.cfg" }, /* 55 */
+	{ "slackey",   "gfx/2d/slackey.cfg" },   /* 56 */
+};

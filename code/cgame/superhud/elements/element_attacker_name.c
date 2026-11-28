@@ -15,6 +15,7 @@ void* CG_SHUDElementAttackerNameCreate(const superhudConfig_t* config)
 	SHUD_ELEMENT_INIT(element, config);
 
 	CG_SHUDTextMakeContext(&element->config, &element->ctx);
+	CG_SHUDTextApplyClip(&element->config, &element->ctx);
 	CG_SHUDFillAndFrameForText(&element->config, &element->ctx);
 
 	if (!element->config.time.isSet)

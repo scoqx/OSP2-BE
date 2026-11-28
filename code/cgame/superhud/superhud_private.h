@@ -186,6 +186,11 @@ typedef struct
 	} margins;
 	struct
 	{
+		int value;
+		qboolean isSet;
+	} maxchars;
+	struct
+	{
 		char value[MAX_QPATH];
 		qboolean isSet;
 	} model;
@@ -452,6 +457,7 @@ typedef struct superhudElement_s
 	superhudConfig_t config;
 	superhudElementVis_t vis;
 	qboolean visibleCached;     // CG_SHUDElementVisible for the context in shud_visContext
+	int srcIndex;               // number in the config, for the editor
 	struct superhudElement_s* next;
 }
 superhudElement_t;
@@ -943,6 +949,7 @@ typedef struct
 	int fontIndex;
 	const char* text;
 	int recSlot;    /* for CG_OSPDrawStringCached */
+	int maxChars;   /* > 0: visible characters limit, see CG_SHUDTextApplyClip */
 } superhudTextContext_t;
 
 typedef struct
@@ -1010,6 +1017,7 @@ void CG_SHUDDrawMakeContext(const superhudConfig_t* cfg, superhudDrawContext_t* 
 
 void CG_SHUDTextPrint(const superhudConfig_t* cfg, superhudTextContext_t* pos);
 void CG_SHUDTextPrintNew(const superhudConfig_t* cfg, superhudTextContext_t* pos, qboolean colorOverride);
+void CG_SHUDTextApplyClip(const superhudConfig_t* cfg, superhudTextContext_t* ctx);
 void CG_SHUDDrawStretchPicCtx(const superhudConfig_t* cfg, superhudDrawContext_t* out);
 void CG_SHUDBarPrint(const superhudConfig_t* cfg, superhudBarContext_t* ctx, float value);
 qboolean CG_SHUDFill(const superhudConfig_t* cfg);
@@ -1237,6 +1245,10 @@ qboolean CG_SHUDVarGetString(const char* name, char* value, int maxlen);
 qboolean CG_SHUDVarGetFloat4(const char* name, float value[4]);
 
 extern superhudGlobalContext_t superhudGlobalContext;
+/* superhud.c, for the editor */
+qboolean CG_SHUDLoadConfigPath(const char* superhudFilename, qboolean silent);
+void CG_SHUDSetElementRect(int srcIndex, const vec4_t rect);
+void CG_SHUDInvalidateVisibility(void);
 void CG_SHUDAvailableElementsInit(void);
 const superHUDConfigElement_t* CG_SHUDAvailableElementsGet(void);
 

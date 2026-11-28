@@ -1007,6 +1007,7 @@
     /tLocation
     /tYes
     /tNo
+    /tThanks
     /tMedic
     /tSmart
     /tHere

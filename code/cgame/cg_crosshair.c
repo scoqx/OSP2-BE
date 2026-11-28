@@ -25,7 +25,7 @@ static qhandle_t CG_CrosshairGetShader(void)
 	qhandle_t shader;
 	int crosshair;
 
-	switch (CG_KILLCAM_EYES_ACTIVE() ? cg_entities[cg_killcamEyesClient].currentState.weapon : cg.predictedPlayerState.weapon)
+	switch (CG_KILLCAM_EYES_ACTIVE() ? cg_entities[CG_EYES_CLIENT()].currentState.weapon : cg.predictedPlayerState.weapon)
 	{
 		case WP_GAUNTLET:
 			crosshair = cg_drawCrosshairGauntlet.integer;
