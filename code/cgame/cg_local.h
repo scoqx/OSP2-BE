@@ -3562,7 +3562,8 @@ extern qboolean cg_autoFollowActive;
 #ifdef CG_PREDICT_HITSCAN
 /* testing: cg_predictHitscan 0 turns it off also when the server turns it on (CS 910 pr & 2);
    without the server it forces it (LG/RG only without the server's seed) */
-#define CG_HITSCAN_PREDICT_ON() ((cg_predictHitscan.integer & 3) != 0)
+/* off on a local OSP v1.03be server: no lag there, the server's hits come at once */
+#define CG_HITSCAN_PREDICT_ON() ((cg_predictHitscan.integer & 3) != 0 && !(cgs.localServer && cgs.osp.isOSPbe))
 /* cg_predictHitscan bit 4: no console lines about predicted hits the server did not confirm */
 #define CG_HITSCAN_PREDICT_HIDE_MISS 4
 qboolean CG_PredictHitscanConfirm(int hits, qboolean isDamage);
