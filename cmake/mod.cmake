@@ -26,7 +26,7 @@ find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
   execute_process(
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/parse_changelog.py ${MOD_CHANGELOG}
-            ${CMAKE_BINARY_DIR}/version_from_changelog.txt
+            ${ASSETS_LOCATION}/version.txt
             ${ASSETS_LOCATION}/version_changelog.txt
             ${ASSETS_LOCATION}/docs/changelog_be_r.txt
     RESULT_VARIABLE MOD_CHANGELOG_RESULT)

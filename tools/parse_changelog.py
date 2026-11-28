@@ -41,8 +41,9 @@ def write_latest_version(filename: str, changelog: list[str]):
     version_line = changelog[-1].split("\n", 1)[0]
     version_name = version_line.split(" ")[2]
 
-    # Only the number, without the leading "v"
-    file.write(version_name.strip().removeprefix("v"))
+    # "be-1.10c": the number without the leading "v", as OSP_VERSION (cmake/mod.cmake);
+    # the Linux updater turns it back into "be v1.10c" to find the changelog entry
+    file.write("be-" + version_name.strip().removeprefix("v"))
 
 
 def write_latest_change(filename: str, changelog: list[str]):
