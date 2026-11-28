@@ -90,6 +90,20 @@ usePrimaryPicture:
 */
 void UI_DrawMenuBackground(qboolean usePrimaryPicture)
 {
+	/* the new menu has its own picture */
+	if (BEUI_Active())
+	{
+		static qhandle_t beBack = -1;
+		if (beBack < 0)
+		{
+			beBack = trap_R_RegisterShaderNoMip("gfx/be_ui/menuback");
+		}
+		if (beBack)
+		{
+			trap_R_DrawStretchPic(0, 0, uis.glconfig.vidWidth, uis.glconfig.vidHeight, 0, 0, 1, 1, beBack);
+			return;
+		}
+	}
 	if (usePrimaryPicture)
 	{
 		/* no-logo underlay + logo overlay */
