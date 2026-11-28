@@ -310,7 +310,7 @@ int OSP_ClientCommand( gentity_t *ent, char *cmd, qboolean fRefCommand ) {
 		return 1;
 	}
 	if ( !Q_stricmp( cmd, "rhea" ) || !Q_stricmp( cmd, "osp" ) || !Q_stricmp( cmd, "dess" ) || !Q_stricmp( cmd, "shod" ) ) {
-		trap_SendServerCommand( ent - g_entities, va( "print \"OSP Tourney DM %s for Quake3!\n\"", "v(1.03a)" ) );
+		trap_SendServerCommand( ent - g_entities, va( "print \"OSP Tourney DM %s for Quake3!\n\"", OSP_SERVER_VERSION ) );
 		trap_SendServerCommand( ent - g_entities, "print \"^5http://www.OrangeSmoothie.org/^7\n\n\"" );
 		return 1;
 	}
@@ -375,7 +375,7 @@ void OSP_Cmd_Help_f( gentity_t *ent ) {
 	}
 
 	trap_SendServerCommand( ent - g_entities, "print \"\nType: ^3\\command_name ?^7 for more information\n\"" );
-	trap_SendServerCommand( ent - g_entities, va( "print \"\n^6OSP Tourney DM for Quake3 %s\n\"", "v(1.03a)" ) );
+	trap_SendServerCommand( ent - g_entities, va( "print \"\n^6OSP Tourney DM for Quake3 %s\n\"", OSP_SERVER_VERSION ) );
 	trap_SendServerCommand( ent - g_entities, "print \"^5http://www.OrangeSmoothie.org/^7\n\n\"" );
 
 	if ( level.physicsMode & 1 ) {

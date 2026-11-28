@@ -462,7 +462,9 @@ typedef enum {
 	EV_TAUNT_FOLLOWME,
 	EV_TAUNT_GETFLAG,
 	EV_TAUNT_GUARDBASE,
-	EV_TAUNT_PATROL
+	EV_TAUNT_PATROL,
+
+	EV_DAMAGEPLUM			// OSP2-BE: damage plum (ruthless); 83, as in code/game/bg_public.h
 
 } entity_event_t;
 

@@ -56,6 +56,7 @@ vmCvar_t	g_blood;
 vmCvar_t	g_capturelimit;
 vmCvar_t	g_debugAlloc;
 vmCvar_t	g_debugDamage;
+vmCvar_t	g_damagePlums;
 vmCvar_t	g_debugMove;
 vmCvar_t	g_dmflags;
 vmCvar_t	g_doWarmup;
@@ -105,7 +106,7 @@ cvarTable_t		gameCvarTable[] = {	// OSP: not static (OSP_Cmd_Settings_f)
 	{ &g_gametype, "g_gametype", "0", CVAR_SERVERINFO | CVAR_LATCH, 0, qfalse, qfalse, qfalse },
 	{ &g_maxclients, "sv_maxclients", "8", CVAR_ARCHIVE | CVAR_SERVERINFO | CVAR_LATCH, 0, qfalse, qfalse, qfalse },
 	{ &g_maxGameClients, "g_maxGameClients", "0", CVAR_ARCHIVE | CVAR_LATCH, 0, qfalse, qfalse, qfalse },
-	{ NULL, "gameversion", "OSP v1.03a", CVAR_SERVERINFO | CVAR_INIT | CVAR_ROM, 0, qfalse, qfalse, qfalse },
+	{ NULL, "gameversion", OSP_SERVER_GAMEVERSION, CVAR_SERVERINFO | CVAR_INIT | CVAR_ROM, 0, qfalse, qfalse, qfalse },
 	{ &mapsessionauto, "mapsessionauto", "-1", 0, 0, qfalse, qfalse, qfalse },
 	{ &mapsessioncount, "mapsessioncount", "none", 0, 0, qfalse, qfalse, qfalse },
 	{ NULL, "ca_session", "0 0 0", 0, 0, qfalse, qtrue, qfalse },
@@ -125,6 +126,7 @@ cvarTable_t		gameCvarTable[] = {	// OSP: not static (OSP_Cmd_Settings_f)
 	{ &g_capturelimit, "capturelimit", "8", CVAR_ARCHIVE | CVAR_SERVERINFO | CVAR_NORESTART, 0, qfalse, qtrue, qfalse },
 	{ &g_debugAlloc, "g_debugAlloc", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &g_debugDamage, "g_debugDamage", "0", 0, 0, qfalse, qfalse, qfalse },
+	{ &g_damagePlums, "g_damagePlums", "1", CVAR_ARCHIVE, 0, qfalse, qfalse, qfalse },	// OSP2-BE: damage plums (ruthless)
 	{ &g_debugMove, "g_debugMove", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &g_dedicated, "dedicated", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &g_dmflags, "dmflags", "0", CVAR_ARCHIVE | CVAR_SERVERINFO, 0, qfalse, qtrue, qfalse },
@@ -244,7 +246,7 @@ cvarTable_t		gameCvarTable[] = {	// OSP: not static (OSP_Cmd_Settings_f)
 	{ &server_maxpacketsmin, "server_maxpacketsmin", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &server_maxpacketsmax, "server_maxpacketsmax", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &server_motdfile, "server_motdfile", "none", 0, 0, qfalse, qfalse, qfalse },
-	{ &server_motd1, "server_motd1", " ^B^3*** Welcome to OSP Tourney DM/CA/CTF v(1.03a) *** ", 0, 0, qfalse, qfalse, qfalse },
+	{ &server_motd1, "server_motd1", " ^B^3*** Welcome to OSP Tourney DM/CA/CTF " OSP_SERVER_VERSION " *** ", 0, 0, qfalse, qfalse, qfalse },
 	{ &server_motd2, "server_motd2", "  ", 0, 0, qfalse, qfalse, qfalse },
 	{ &server_motd3, "server_motd3", "           http://www.OrangeSmoothie.org", 0, 0, qfalse, qfalse, qfalse },
 	{ &server_motd4, "server_motd4", "", 0, 0, qfalse, qfalse, qfalse },
@@ -662,7 +664,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	G_InitMemory();
 
 	// OSP: version and client settings for the OSP cgame
-	trap_SetConfigstring( CS_OSP_VERSION, "OSP Tourney DM/CA/CTF v(1.03a)" );
+	trap_SetConfigstring( CS_OSP_VERSION, "OSP Tourney DM/CA/CTF " OSP_SERVER_VERSION );
 	trap_SetConfigstring( CS_OSP_PMOVEFIXED, va( "%d", pmove_fixed.integer ) );
 	trap_SetConfigstring( CS_OSP_CUSTOMCLIENT, va( "%d", server_customclient.integer ) );
 	trap_SetConfigstring( CS_OSP_AUTH, va( "%d", server_ospauth.integer ) );

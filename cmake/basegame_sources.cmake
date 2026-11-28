@@ -347,3 +347,63 @@ set(GAME_MODULE_SHARED_SOURCES
 
 set(CGAME_SOURCES_BASEGAME ${CGAME_SOURCES} ${GAME_MODULE_SHARED_SOURCES})
 set(UI_SOURCES_BASEGAME ${UI_SOURCES} ${GAME_MODULE_SHARED_SOURCES})
+# qagame: the OSP server module, restored OSP 1.03a sources (xq3osp) in code/qagame.
+# It has its own bg_* files and does not share code/game. The order is OSP's link order
+# (xq3osp build/srcs.mk QA_SRC): q3asm lays out the segments in this order.
+set(QAGAME_SOURCES
+    ${SOURCE_DIR}/qagame/g_main.c
+    ${SOURCE_DIR}/qagame/g_syscalls.asm
+    ${SOURCE_DIR}/qagame/bg_auth.c
+    ${SOURCE_DIR}/qagame/bg_misc.c
+    ${SOURCE_DIR}/qagame/bg_lib.c
+    ${SOURCE_DIR}/qagame/bg_pmove.c
+    ${SOURCE_DIR}/qagame/bg_promode.c
+    ${SOURCE_DIR}/qagame/bg_slidemove.c
+    ${SOURCE_DIR}/qagame/q_math.c
+    ${SOURCE_DIR}/qagame/q_shared.c
+    ${SOURCE_DIR}/qagame/ai_dmnet.c
+    ${SOURCE_DIR}/qagame/ai_dmq3.c
+    ${SOURCE_DIR}/qagame/ai_team.c
+    ${SOURCE_DIR}/qagame/ai_main.c
+    ${SOURCE_DIR}/qagame/ai_chat.c
+    ${SOURCE_DIR}/qagame/ai_cmd.c
+    ${SOURCE_DIR}/qagame/ai_vcmd.c
+    ${SOURCE_DIR}/qagame/g_active.c
+    ${SOURCE_DIR}/qagame/g_arenas.c
+    ${SOURCE_DIR}/qagame/g_bot.c
+    ${SOURCE_DIR}/qagame/g_client.c
+    ${SOURCE_DIR}/qagame/g_cmds.c
+    ${SOURCE_DIR}/qagame/g_combat.c
+    ${SOURCE_DIR}/qagame/g_osp_freeze.c
+    ${SOURCE_DIR}/qagame/g_items.c
+    ${SOURCE_DIR}/qagame/g_mem.c
+    ${SOURCE_DIR}/qagame/g_misc.c
+    ${SOURCE_DIR}/qagame/g_missile.c
+    ${SOURCE_DIR}/qagame/g_mover.c
+    ${SOURCE_DIR}/qagame/g_session.c
+    ${SOURCE_DIR}/qagame/g_spawn.c
+    ${SOURCE_DIR}/qagame/g_svcmds.c
+    ${SOURCE_DIR}/qagame/g_target.c
+    ${SOURCE_DIR}/qagame/g_team.c
+    ${SOURCE_DIR}/qagame/g_trigger.c
+    ${SOURCE_DIR}/qagame/g_utils.c
+    ${SOURCE_DIR}/qagame/g_weapon.c
+    ${SOURCE_DIR}/qagame/g_osp_admin.c
+    ${SOURCE_DIR}/qagame/g_osp_bot.c
+    ${SOURCE_DIR}/qagame/g_osp_cmds.c
+    ${SOURCE_DIR}/qagame/g_osp_config.c
+    ${SOURCE_DIR}/qagame/g_osp_customgfx.c
+    ${SOURCE_DIR}/qagame/g_osp_decals.c
+    ${SOURCE_DIR}/qagame/g_osp_main.c
+    ${SOURCE_DIR}/qagame/g_osp_maps.c
+    ${SOURCE_DIR}/qagame/g_osp_motd.c
+    ${SOURCE_DIR}/qagame/g_osp_multiview.c
+    ${SOURCE_DIR}/qagame/g_osp_referee.c
+    ${SOURCE_DIR}/qagame/g_osp_restrict.c
+    ${SOURCE_DIR}/qagame/g_osp_svcmds.c
+    ${SOURCE_DIR}/qagame/g_osp_team.c
+    ${SOURCE_DIR}/qagame/g_osp_viewcam.c
+    ${SOURCE_DIR}/qagame/g_osp_vote.c
+)
+
+file(GLOB QAGAME_HEADERS ${SOURCE_DIR}/qagame/*.h)

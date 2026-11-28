@@ -66,12 +66,24 @@ if(BUILD_MOD_QVMS)
     set(VM_DIR ${CMAKE_BINARY_DIR}/$<CONFIG>/${BASEGAME})
 endif()
 
+if(BUILD_MOD_QVMS AND BUILD_QAGAME)
+    # the OSP server module (code/qagame) goes into the same pak, vm/qagame.qvm
+    set(QAGAME_MODULE_QVM_BASEGAME qagameqvm_${BASEGAME})
+
+    add_qvm(${QAGAME_MODULE_QVM_BASEGAME}
+        DEFINITIONS QAGAME
+        OUTPUT_NAME qagame
+        OUTPUT_DIRECTORY ${BASEGAME}/vm
+        SOURCES ${QAGAME_SOURCES} ${QAGAME_HEADERS})
+endif()
+
 if(BUILD_MOD_PK3)
     add_pk3(
         ASSETS_DIR ${ASSETS_LOCATION}
         VM_DIR ${VM_DIR}
-        VM_TARGETS ${CGAME_MODULE_QVM_BASEGAME}
+        VM_TARGETS ${CGAME_MODULE_QVM_BASEGAME} ${QAGAME_MODULE_QVM_BASEGAME}
         OUTPUT_DIRECTORY ${BASEGAME}
         PAK_NAME ${OSP_PAKNAME}
     )
 endif()
+

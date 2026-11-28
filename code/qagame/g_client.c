@@ -756,6 +756,21 @@ void ClientUserinfoChanged( int clientNum ) {
 	if ( *s )
 		client->sess.ospClient = atoi( s );
 
+	// OSP2-BE (ruthless): damage plums only for OSP2-BE clients
+	if ( !strstr( s, "1008_OSP2_be" ) ) {
+		client->pers.damagePlums = 0;
+	} else {
+		client->pers.damagePlums = atoi( Info_ValueForKey( userinfo, "cg_damagePlums" ) );
+	}
+
+	// OSP2-BE: weapon filter for damage plums, the client's cg_damagePlumsWeapons
+	s = Info_ValueForKey( userinfo, "cg_damagePlumsWeapons" );
+	if ( !s[0] ) {
+		client->pers.damagePlumsWeapons = 511;
+	} else {
+		client->pers.damagePlumsWeapons = atoi( s );
+	}
+
 	// check the item prediction
 	s = Info_ValueForKey( userinfo, "cg_predictItems" );
 	if ( !atoi( s ) ) {
@@ -1227,6 +1242,7 @@ void ClientSpawn(gentity_t *ent) {
 	int		votedFlag;
 	int		inactivityTime;
 	int		clientsReady;
+	unsigned int	spawnPointSearchCounter = 0;	// OSP2 (snems e7c4bb0): q3dm0 bot spawn loop
 
 	spawnPoint = NULL;
 	index = ent - g_entities;
@@ -1291,7 +1307,8 @@ void ClientSpawn(gentity_t *ent) {
 
 			// Tim needs to prevent bots from spawning at the initial point
 			// on q3dm0...
-			if ( ( spawnPoint->flags & FL_NO_BOTS ) && ( ent->r.svFlags & SVF_BOT ) ) {
+			// OSP2: give up after 64 tries, a map with only FL_NO_BOTS points would loop forever
+			if ( spawnPointSearchCounter++ < 64 && ( spawnPoint->flags & FL_NO_BOTS ) && ( ent->r.svFlags & SVF_BOT ) ) {
 				continue;	// try again
 			}
 			// just to be symetric, we have a nohumans option...

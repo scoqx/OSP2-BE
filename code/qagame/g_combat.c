@@ -44,6 +44,77 @@ void ScorePlum( gentity_t *ent, vec3_t origin, int score ) {
 
 /*
 ============
+DamagePlumWeaponBit
+
+OSP2-BE (ruthless): the cg_damagePlumsWeapons bit of a means of death:
+1 gauntlet, 2 MG, 4 SG, 8 GL, 16 RL, 32 LG, 64 rail, 128 plasma, 256 BFG.
+0 for the rest (world, telefrag, grapple...): those get no plum.
+============
+*/
+static int DamagePlumWeaponBit( int mod ) {
+	switch ( mod ) {
+	case MOD_GAUNTLET:
+		return 1;
+	case MOD_MACHINEGUN:
+		return 2;
+	case MOD_SHOTGUN:
+		return 4;
+	case MOD_GRENADE:
+	case MOD_GRENADE_SPLASH:
+		return 8;
+	case MOD_ROCKET:
+	case MOD_ROCKET_SPLASH:
+		return 16;
+	case MOD_LIGHTNING:
+		return 32;
+	case MOD_RAILGUN:
+		return 64;
+	case MOD_PLASMA:
+	case MOD_PLASMA_SPLASH:
+		return 128;
+	case MOD_BFG:
+	case MOD_BFG_SPLASH:
+		return 256;
+	default:
+		return 0;
+	}
+}
+
+/*
+============
+DamagePlum
+
+OSP2-BE (ruthless): floating damage number for the attacker only (EV_DAMAGEPLUM,
+damage in s.time), filtered by his cg_damagePlumsWeapons.
+============
+*/
+void DamagePlum( gentity_t *ent, gentity_t *target, int mod, int damage ) {
+	gentity_t *plum;
+	vec3_t origin;
+	int weaponBit;
+
+	if ( !ent || !ent->client || ent->s.eType != ET_PLAYER || !ent->client->pers.damagePlums ) {
+		return;
+	}
+
+	weaponBit = DamagePlumWeaponBit( mod );
+	if ( !weaponBit || !( ent->client->pers.damagePlumsWeapons & weaponBit ) ) {
+		return;
+	}
+
+	VectorCopy( target->r.currentOrigin, origin );
+	origin[2] += 2 * target->r.maxs[2];
+
+	plum = G_TempEntity( origin, EV_DAMAGEPLUM );
+	// only send this temp entity to a single client
+	plum->r.svFlags |= SVF_SINGLECLIENT;
+	plum->r.singleClient = ent->s.number;
+	plum->s.otherEntityNum = ent->s.number;
+	plum->s.time = damage;
+}
+
+/*
+============
 AddScore
 
 Adds score to both the client and his team
@@ -1204,6 +1275,18 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 		// set the last client who damaged the target
 		targ->client->lasthurt_client = attacker->s.number;
 		targ->client->lasthurt_mod = mod;
+	}
+
+	// OSP2-BE (ruthless): damage plum for the attacker; shotgun pellets are summed
+	// per target and sent once per shot (ShotgunPattern)
+	if ( g_damagePlums.integer && damage > 0 && attacker && attacker->client
+			&& attacker->s.eType == ET_PLAYER
+			&& targ->client && targ != attacker && targ->health > 0 ) {
+		if ( mod == MOD_SHOTGUN ) {
+			targ->client->shotgunDamagePlumDmg += damage;
+		} else {
+			DamagePlum( attacker, targ, mod, damage );
+		}
 	}
 
 	// do the damage

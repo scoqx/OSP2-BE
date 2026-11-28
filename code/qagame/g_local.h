@@ -31,6 +31,10 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // the "gameversion" client command will print this plus compile date
 #define	GAMEVERSION	"baseq3"
 
+// OSP server version: OSP 1.03a restored (xq3osp), built in OSP2-BE with the letter "be"
+#define	OSP_SERVER_VERSION	"v(1.03be)"
+#define	OSP_SERVER_GAMEVERSION	"OSP v1.03be"
+
 #define BODY_QUEUE_SIZE		8
 
 #define INFINITE			1000000
@@ -349,6 +353,9 @@ typedef struct {
 	int			votesCalled;	// votes called on this map, limited by vote_limit (Cmd_CallVote_f)
 	int			resultShown;		// OSP: last round-based match result printed (ClientBegin)
 	int			osp_unk_3ac;		// unknown, OSP field
+	// OSP2-BE additions (ruthless)
+	int			damagePlums;		// cg_damagePlums of an OSP2-BE client, 0 for the others
+	int			damagePlumsWeapons;	// cg_damagePlumsWeapons bitmask; default 511
 } clientPersistant_t;
 
 
@@ -425,6 +432,8 @@ struct gclient_s {
 	// OSP 1.03a additions
 	int			connectReason;		// OSP: why ClientConnect would have refused the client (filter result + 1, 1 GTV wait, 4 banned address, 5 password); ClientEndFrame drops him with the reason
 	int			weaponCount[WP_NUM_WEAPONS];	// copies of each weapon held: 1 for spawn weapons (OSP_SetSpawnWeapons), +1 per pickup (Pickup_Weapon); "drop" decrements it and removes the weapon at 0 (OSP_Cmd_Drop_f)
+
+	int			shotgunDamagePlumDmg;	// OSP2-BE: shotgun damage of one shot, one plum per target
 };
 
 
@@ -640,6 +649,7 @@ const char *BuildShaderStateConfig();
 //
 qboolean CanDamage (gentity_t *targ, vec3_t origin);
 void G_Damage (gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_t dir, vec3_t point, int damage, int dflags, int mod);
+void DamagePlum( gentity_t *ent, gentity_t *target, int mod, int damage );
 qboolean G_RadiusDamage (vec3_t origin, gentity_t *inflictor, float damage, float radius, gentity_t *ignore, int mod);	// OSP passes the missile, attacker = inflictor->parent
 int G_InvulnerabilityEffect( gentity_t *targ, vec3_t dir, vec3_t point, vec3_t impactpoint, vec3_t bouncedir );
 void body_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int meansOfDeath );
@@ -875,6 +885,7 @@ extern	vmCvar_t	g_blood;
 extern	vmCvar_t	g_capturelimit;
 extern	vmCvar_t	g_debugAlloc;
 extern	vmCvar_t	g_debugDamage;
+extern	vmCvar_t	g_damagePlums;
 extern	vmCvar_t	g_debugMove;
 extern	vmCvar_t	g_dmflags;
 extern	vmCvar_t	g_doWarmup;
@@ -1394,7 +1405,7 @@ void	trap_SnapVector( float *v );
 #define	CS_OSP_MAXPACKETSMAX	811	// server_maxpacketsmax, at most 125
 #define	CS_OSP_TIMENUDGEMIN		812	// server_timenudgemin, at least -200
 #define	CS_OSP_TIMENUDGEMAX		813	// server_timenudgemax, at most 200
-#define	CS_OSP_VERSION			814	// "OSP Tourney DM/CA/CTF v(1.03a)"
+#define	CS_OSP_VERSION			814	// "OSP Tourney DM/CA/CTF v(1.03be)"
 #define	CS_OSP_CUSTOMMODE		815	// 1 when z_m_current is 2
 #define	CS_OSP_AUTH				872	// server_ospauth
 #define	CS_OSP_FREEZETAG		873	// server_freezetag: 0, 1 or 2

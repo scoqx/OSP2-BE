@@ -281,7 +281,51 @@ SHOTGUN
 // client predicts same spreads
 #define	DEFAULT_SHOTGUN_DAMAGE	10
 
-qboolean ShotgunPellet( vec3_t start, vec3_t end, gentity_t *ent ) {
+// OSP2-BE (ruthless): targets hit by one shot, for one damage plum per target
+#define	MAX_SHOTGUN_TARGETS	32
+
+typedef struct {
+	gentity_t	*targets[MAX_SHOTGUN_TARGETS];
+} shotgunTargets_t;
+
+// adds the target before its first G_Damage of this shot, zeroing its plum sum
+static void UpdateShotgunHits( shotgunTargets_t *list, gentity_t *hittarg ) {
+	int i;
+
+	if ( !g_damagePlums.integer || !hittarg->client ) {
+		return;
+	}
+	for ( i = 0; i < MAX_SHOTGUN_TARGETS; i++ ) {
+		if ( !list->targets[i] ) {
+			list->targets[i] = hittarg;
+			hittarg->client->shotgunDamagePlumDmg = 0;
+			return;
+		}
+		if ( list->targets[i] == hittarg ) {
+			return;
+		}
+	}
+}
+
+static void ShotgunDamagePlums( shotgunTargets_t *list, gentity_t *attacker ) {
+	int i;
+	gentity_t *targ;
+
+	if ( !g_damagePlums.integer || !attacker->client || attacker->s.eType != ET_PLAYER ) {
+		return;
+	}
+	for ( i = 0; i < MAX_SHOTGUN_TARGETS && list->targets[i]; i++ ) {
+		targ = list->targets[i];
+		if ( targ != attacker && targ->client && targ->client->shotgunDamagePlumDmg > 0 ) {
+			DamagePlum( attacker, targ, MOD_SHOTGUN, targ->client->shotgunDamagePlumDmg );
+		}
+		if ( targ->client ) {
+			targ->client->shotgunDamagePlumDmg = 0;
+		}
+	}
+}
+
+qboolean ShotgunPellet( vec3_t start, vec3_t end, gentity_t *ent, shotgunTargets_t *hitTargets ) {
 	trace_t		tr;
 	int			damage, passent;
 	gentity_t	*traceEnt;
@@ -301,6 +345,7 @@ qboolean ShotgunPellet( vec3_t start, vec3_t end, gentity_t *ent ) {
 
 	if ( traceEnt->takedamage) {
 		damage = modeShotgunDamage * s_quadFactor;
+		UpdateShotgunHits( hitTargets, traceEnt );
 		G_Damage( traceEnt, ent, ent, forward, tr.endpos,	damage, 0, MOD_SHOTGUN);
 		if( LogAccuracyHit( traceEnt, ent ) ) {
 			return qtrue;
@@ -319,6 +364,7 @@ void ShotgunPattern( vec3_t origin, vec3_t origin2, int seed, gentity_t *ent ) {
 	qboolean	hitClient = qfalse;
 	int			count;
 	float		spread;
+	shotgunTargets_t	hitTargets;
 	// OSP: fixed pattern (with a small random part) in PROMODE / CQ3
 	float		pattern[32] = {
 		0.25f, 0.1f, 0.1f, 0.25f, 0.7f, 0.3f, 0.3f, 0.7f,
@@ -334,6 +380,7 @@ void ShotgunPattern( vec3_t origin, vec3_t origin2, int seed, gentity_t *ent ) {
 	CrossProduct( forward, right, up );
 
 	oldScore = ent->client->ps.persistant[PERS_SCORE];
+	memset( &hitTargets, 0, sizeof( hitTargets ) );
 
 	// OSP: pellet count and spread from the CPM settings, two values per pellet in the
 	// fixed pattern
@@ -352,11 +399,13 @@ void ShotgunPattern( vec3_t origin, vec3_t origin2, int seed, gentity_t *ent ) {
 		VectorMA( origin, 8192 * 16, forward, end);
 		VectorMA (end, r, right, end);
 		VectorMA (end, u, up, end);
-		if( ShotgunPellet( origin, end, ent ) && !hitClient ) {
+		if( ShotgunPellet( origin, end, ent, &hitTargets ) && !hitClient ) {
 			hitClient = qtrue;
 			ent->client->accuracy_hits++;
 		}
 	}
+
+	ShotgunDamagePlums( &hitTargets, ent );
 }
 
 
