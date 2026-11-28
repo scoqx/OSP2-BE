@@ -445,7 +445,11 @@ CG_UpdateDamageInfoAllowed
 */
 void CG_UpdateDamageInfoAllowed(void)
 {
-	if (CG_OSPIsGameTypeCA(cgs.gametype))
+	/* OSP 1.0x servers (1.03a, OSP2-BE's 1.03be) count damage, not hits, in PERS_HITS in
+	   every gametype: the hitsound tone and the crosshair color by damage are honest there */
+	const char* version = Info_ValueForKey(CG_ConfigString(CS_SERVERINFO), "gameversion");
+
+	if (CG_OSPIsGameTypeCA(cgs.gametype) || !Q_stricmpn(version, "OSP v1", 6))
 	{
 		cgs.damageInfoAllowed = qtrue;
 	}
