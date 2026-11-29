@@ -1434,7 +1434,7 @@ static void ospstr_draw_plain_mono(const char* string, float ax, float ay, float
 						break;
 					}
 				}
-				if (!widthIsChars && maxWidth > 0.0f && (usedW + aw) > maxWidth && *s != '.')
+				if (!widthIsChars && maxWidth > 0.0f && (usedW + aw) > maxWidth)
 				{
 					break;
 				}
@@ -1563,7 +1563,7 @@ static void ospstr_draw_plain_prop(const char* string, float ax, float ay, float
 					float                   gx;
 
 					advance = ospstr_eng->glyphs[*s].xSkip * ospstr_engDrawUnit;
-					if (!widthIsChars && maxWidth > 0.0f && (usedW + advance) > maxWidth && *s != '.')
+					if (!widthIsChars && maxWidth > 0.0f && (usedW + advance) > maxWidth)
 					{
 						break;
 					}
@@ -1597,7 +1597,7 @@ static void ospstr_draw_plain_prop(const char* string, float ax, float ay, float
 				{
 					fm = &metrics[*s];
 					advance = (fm->space1 + fm->space2) * aw;
-					if (!widthIsChars && maxWidth > 0.0f && (usedW + advance) > maxWidth && *s != '.')
+					if (!widthIsChars && maxWidth > 0.0f && (usedW + advance) > maxWidth)
 					{
 						break;
 					}
@@ -1759,7 +1759,10 @@ void CG_OSPDrawStringNew(float x, float y, const char* string, const vec4_t setC
 
 	needWidth = hasBorder || background || (flags & (DS_HCENTER | DS_HRIGHT));
 
-	if (ospstr_is_plain(string, flags))
+	/* A plain string that gets cut goes the command way: only it puts the '.' at the cut */
+	if (ospstr_is_plain(string, flags)
+	        && !(widthIsChars ? (maxWidth > 0 && (int)strlen(string) > maxWidth)
+	                          : (mw > 0.0f && ospstr_plain_measure(string, metrics, aw, proportional, mw, 0, 0) > mw)))
 	{
 		if (needWidth)
 		{
