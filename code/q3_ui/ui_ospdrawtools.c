@@ -1676,7 +1676,8 @@ static float DrawCompiledStringLength(const text_command_t* cmd, float aw, int p
 	unsigned char ch;
 
 	ax = 0;
-	screenWidth = uis.screenXmax - uis.screenXmin;
+	/* ax is in screen pixels, so is the limit */
+	screenWidth = uis.glconfig.vidWidth;
 
 	if (!cmd)
 		return 0.0f;

@@ -12,7 +12,7 @@ OSP2-BE CREDITS
 
 #include "ui_local.h"
 
-#define CGX_CREDITS_END 2000
+#define CGX_CREDITS_END 2179 /* +6 lines of 1.65 * 18: WofWca, xq3osp */
 #define DEFAULT_YSTEP 0.406f
 
 #define PITCH1 21
@@ -943,6 +943,12 @@ static void UI_CreditMenu2_Draw(void)
 		DRAW_WSTEP1("")
 		DRAW_WSTEP1("Trinity")
 		DRAW_WSTEP1("https://github.com/ernie/trinity")
+		DRAW_WSTEP1("")
+		DRAW_WSTEP1("WofWca")
+		DRAW_WSTEP1("https://github.com/WofWca")
+		DRAW_WSTEP1("")
+		DRAW_WSTEP1("xq3osp (server-side)")
+		DRAW_WSTEP1("https://github.com/JKornev/xq3osp")
 		DRAW_WSTEP1("")
 		DRAW_WSTEP1("")
 		DRAW_WSTEP1("")
