@@ -1186,3 +1186,4 @@ SuperHUD:
   + Colorable missiles
   + q3dm0 fix
   + Team task support
+  + Smooth global team wallhack
