@@ -1828,6 +1828,67 @@ static int CG_SteadyServerTime(int raw)
 
 /*
 =================
+CG_AutoTeamMenuFrame
+
+Once per map: if we are still a spectator a moment (0.3 s) after entering the
+game (the server did not put us into a team), open the team selection menu.
+A cvar keeps the map we already did it on, so vid_restart does not repeat it.
+=================
+*/
+static void CG_AutoTeamMenuFrame(void)
+{
+	static int firstTime;
+	static qboolean done;
+	char key[MAX_QPATH + 16];
+	char last[MAX_QPATH + 16];
+
+	if (done)
+	{
+		return;
+	}
+	if (cg.demoPlayback || cg.intermissionStarted)
+	{
+		done = qtrue;
+		return;
+	}
+	if (!firstTime)
+	{
+		firstTime = cg.time ? cg.time : 1;
+		return;
+	}
+	if (cg.time - firstTime < 300)
+	{
+		return;
+	}
+	if (trap_Key_GetCatcher() & (KEYCATCH_UI | KEYCATCH_CONSOLE))
+	{
+		return; /* wait until the user closes the console or a menu */
+	}
+	done = qtrue;
+
+	trap_Cvar_VariableStringBuffer("ui_autoTeamMenu", last, sizeof(last));
+	if (!atoi(last))
+	{
+		return;
+	}
+
+	if (cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR)
+	{
+		return;
+	}
+
+	Com_sprintf(key, sizeof(key), "%s %d", cgs.mapname, cgs.levelStartTime);
+	trap_Cvar_VariableStringBuffer("cg_autoTeamMenuMap", last, sizeof(last));
+	if (!Q_stricmp(key, last))
+	{
+		return;
+	}
+	trap_Cvar_Set("cg_autoTeamMenuMap", key);
+	trap_SendConsoleCommand("ui_teammenu\n");
+}
+
+/*
+=================
 CG_DrawActiveFrame
 
 Generates and draws a game scene and status information at the given time.
@@ -1904,6 +1965,8 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 	{
 		CG_BE_AuthFrame();
 	}
+
+	CG_AutoTeamMenuFrame();
 
 	cg.numItemEntityIndices = 0;
 

@@ -472,6 +472,9 @@ void     UIK_Scrollbar(uikId_t id, const uikRect_t* view, float contentH,
 #define UIK_LABEL_FRAC    0.48f
 
 qboolean UIK_Button(const char* label, const uikRect_t* r, uikTextSize_t size);
+/* split button: 1 - main part clicked, 2 - a value of cvar was picked from the arrow's list */
+int      UIK_SplitButton(const char* label, const char* cvar, const char* const* values, const char* const* names, int count,
+                         const uikRect_t* r, uikTextSize_t size);
 qboolean UIK_TextButton(const char* label, float x, float y, uikTextSize_t size, int flags, qboolean selected);
 
 /* text field; returns qtrue when the text changed */

@@ -3797,7 +3797,10 @@ float CG_FloatSpriteRadiusAtDist(vec3_t worldOrigin, float minSize, int maxDist,
 void CG_AddFloatSpriteAtOriginParams(vec3_t worldOrigin, int subjectClientNum, qhandle_t shader, vec4_t color,
                                      float minSize, int maxDist, float alphaScale, float zLift);
 void CG_FriendHudMarkerAtOriginExt(vec3_t origin, const clientInfo_t* ci, int clientNum, qboolean isFrozen, qboolean useTeamFrozen, qboolean useTeamFoeWh, int baseAngle, float alphaScale, qboolean proxyForceAlive);
+/* Alpha of global pos and team proxy markers: dimmer than a visible ally, so a far one is told apart. */
+#define GLOBAL_POS_DRAW_ALPHA 0.66f
 void CG_TeamProxyDrawFriendMarkers(centity_t* cent);
+qboolean CG_ClientMarkerFromProxy(int clientNum);
 const char* CG_CustomLocationsGetName(const float* pos);
 void CG_CustomLocationsSetLocation(const char* info, vec3_t loc);
 qboolean CG_CustomLocationsTeamChatCode(const char* str, vec3_t cloc, char** cloc_begin, char** cloc_end);

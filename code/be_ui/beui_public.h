@@ -27,6 +27,7 @@ qboolean BEUI_Dispatch(int command, int arg0, int arg1, int* result);
 /* Top-level screens; replace UI_MainMenu / UI_InGameMenu when active. */
 void     BEUI_OpenMainMenu(void);
 void     BEUI_OpenInGameMenu(void);
+void     BEUI_OpenTeamAuto(void);   /* "ui_teammenu": team selection on join */
 
 /* "levelselect" after a single player match: main menu with SOLO (Campaign) over it */
 void     BEUI_OpenSoloLevelSelect(void);

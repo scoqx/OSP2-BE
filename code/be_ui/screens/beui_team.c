@@ -51,6 +51,7 @@ typedef struct
 	int         team;           /* ours */
 	int         nextRefresh;
 	qboolean    focusFirst;     /* the first button drawn takes the keyboard focus */
+	qboolean    autoOpened;     /* opened on join (ui_teammenu): SPECTATING stays clickable */
 	uikPanel_t  panels[TEAM_NUM_TEAMS];
 } beuiTeam_t;
 
@@ -253,8 +254,13 @@ static qboolean BTM_DrawSpectators(float x, float y, float w)
 	r.x = x + w - r.w - 6.0f;
 	r.y = y + 6.0f;
 	if (BTM_Button(btm.team == TEAM_SPECTATOR ? "SPECTATING" : "SPECTATE", &r, UIK_TEXT_LARGE,
-	               btm.team != TEAM_SPECTATOR ? qtrue : qfalse))
+	               (btm.team != TEAM_SPECTATOR || btm.autoOpened) ? qtrue : qfalse))
 	{
+		if (btm.team == TEAM_SPECTATOR)
+		{
+			UI_ForceMenuOff();   /* stay a spectator, just close the menu */
+			return qtrue;
+		}
 		BTM_Join("spectator");
 		return qtrue;
 	}
@@ -369,4 +375,11 @@ static const uikScreen_t beui_teamScreen =
 void BEUI_OpenTeam(void)
 {
 	UIK_PushScreen(&beui_teamScreen, qfalse);
+}
+
+/* opened on join while still a spectator: the menu can be closed with SPECTATING */
+void BEUI_OpenTeamAuto(void)
+{
+	UIK_PushScreen(&beui_teamScreen, qfalse);
+	btm.autoOpened = qtrue;
 }

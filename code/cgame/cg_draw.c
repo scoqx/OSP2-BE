@@ -3703,7 +3703,7 @@ static void CG_DrawTeamIndicatorForClient(int clientNum, centity_t* cent, client
 	/* The string drawer multiplies this by the text alpha, which already carries the fade. */
 	bgColor[3] = cg_teamIndicatorBgOpaque.value;
 	nameColor[3] = cg_teamIndicatorOpaque.value * fade;
-	if (ci->globalPos)
+	if (ci->globalPos || CG_ClientMarkerFromProxy(clientNum))
 	{
 		bgColor[3] *= 0.5f;
 		nameColor[3] *= 0.5f;

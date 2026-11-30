@@ -164,5 +164,6 @@ UI_CVAR(ui_mappage_page2, "ui_mappage_page2", "", CVAR_ROM)
 UI_CVAR(ui_mappage_page3, "ui_mappage_page3", "", CVAR_ROM)
 UI_CVAR(ui_mappage_page4, "ui_mappage_page4", "", CVAR_ROM)
 UI_CVAR(ui_mappage_page5, "ui_mappage_page5", "", CVAR_ROM)
+UI_CVAR(ui_autoTeamMenu, "ui_autoTeamMenu", "1", CVAR_ARCHIVE)
 
 #undef UI_CVAR

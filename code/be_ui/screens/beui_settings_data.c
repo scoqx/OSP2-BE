@@ -1029,6 +1029,7 @@ const beuiSetting_t beui_settings[] =
 	BES_CHK("Fullscreen frames", "ui_framesFullscreen", BES_F_ADV),
 	BES_CHK("Force gamma 1 in menus", "ui_forceGamma", BES_F_ADV),
 	BES_CHK("Plain server names", "ui_serverNameThemeColor", UIK_CVF_LATCH | BES_F_ADV),
+	BES_CHK("Team menu on join", "ui_autoTeamMenu", 0),
 	BES_GRP("Main menu panels"),
 	BES_CLR("Status border color", "ui_beStatusBorderColor", BES_F_ADV),
 	BES_FNT("Status font", "ui_beStatusFont", BES_F_ADV),

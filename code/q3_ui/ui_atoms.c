@@ -2380,6 +2380,23 @@ qboolean UI_ConsoleCommand(int realTime)
 		return qtrue;
 	}
 
+	/* team selection on demand: cgame opens it when we enter the game as a spectator */
+	if (Q_stricmp(cmd, "ui_teammenu") == 0)
+	{
+		uis.menusp = 0;
+		if (BEUI_Active())
+		{
+			uis.cursorx = 319.0f;
+			uis.cursory = 80.0f;
+			BEUI_OpenTeamAuto();
+		}
+		else
+		{
+			UI_TeamMainMenu();
+		}
+		return qtrue;
+	}
+
 	if (Q_stricmp(cmd, "levelselect") == 0)
 	{
 		UI_SPLevelMenu_f();

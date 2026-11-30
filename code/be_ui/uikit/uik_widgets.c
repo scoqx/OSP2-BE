@@ -2637,6 +2637,72 @@ void UIK_InlineCvarFilter(const char* cvar, const uikFlagSet_t* set, float x, fl
 	UIK_PopClip();
 }
 
+/*
+Split button: the main part does the default action (returns 1), the arrow on the
+right opens a list of values of cvar (picked one is written to it, returns 2 the
+next frame). The list is as wide as the whole button.
+*/
+#define USB_ARROW_W 20.0f
+
+int UIK_SplitButton(const char* label, const char* cvar, const char* const* values, const char* const* names, int count,
+                    const uikRect_t* r, uikTextSize_t size)
+{
+	uikRect_t main;
+	uikRect_t arrow;
+	uikId_t   id;
+	uikId_t   arrowId;
+	qboolean  hot;
+	qboolean  arrowHot;
+	qboolean  open;
+	int       result = 0;
+
+	main = *r;
+	main.w = r->w - USB_ARROW_W;
+	arrow = *r;
+	arrow.x = r->x + main.w;
+	arrow.w = USB_ARROW_W;
+
+	UIK_PushId(cvar);
+	id = UIK_Id(label);
+	arrowId = UIK_Id("arrow");
+	udd_Track(cvar, r);
+	if (udd_Picked(cvar))
+	{
+		result = 2;
+	}
+	if (UIK_Click(id, &main))
+	{
+		result = 1;
+	}
+	hot = UIK_NavItem(id, &main) || UIK_IsHot(id) || UIK_IsActive(id);
+	if (UIK_NavActivate(id))
+	{
+		result = 1;
+	}
+	if ((UIK_Click(arrowId, &arrow) || UIK_NavActivate(arrowId)) && count > 0)
+	{
+		udd_Open(cvar, qfalse, values, names, count, r);
+	}
+	arrowHot = UIK_NavItem(arrowId, &arrow) || UIK_IsHot(arrowId) || UIK_IsActive(arrowId);
+	UIK_PopId();
+	open = (udd.open && !Q_stricmp(udd.cvar, cvar)) ? qtrue : qfalse;
+
+	UIK_RoundRect(UIK_RR_BUTTON, r->x, r->y, r->w, r->h,
+	              UIK_FADE(hot || arrowHot || open, uik_theme.buttonBg, uik_theme.buttonHotBg),
+	              UIK_HOT(hot || arrowHot || open, uik_theme.accent));
+	UIK_FillRect(arrow.x, r->y + 4.0f, 1.0f, r->h - 8.0f, UIK_HOT(arrowHot || open, uik_theme.textDim));
+	UIK_Text(main.x + main.w * 0.5f, r->y + r->h * 0.5f, label, size,
+	         UIK_HOT(hot, uik_theme.text), UIK_ALIGN_CENTER | UIK_VCENTER);
+	UIK_Icon(open ? UIK_ICON_CHEVRON_UP : UIK_ICON_CHEVRON_DOWN, arrow.x + arrow.w * 0.5f - 4.0f, r->y + r->h * 0.5f - 4.0f,
+	         8.0f, 8.0f, UIK_HOT(arrowHot || open, uik_theme.text));
+
+	if (result == 1)
+	{
+		uik_Sound(menu_in_sound);
+	}
+	return result;
+}
+
 qboolean UIK_CvarDropdown(const char* cvar, const char* const* values, const char* const* names, int count,
                           const uikRect_t* r)
 {

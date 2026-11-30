@@ -5,7 +5,7 @@ rem   build.cmd debug  with cg_debugServer (CG_DEBUG_SERVER):
 rem                    build-mingw-debug\Release\osp\zz-osp-pak8be.pk3
 setlocal
 cd /d "%~dp0"
-set "PATH=C:\msys64\mingw64\bin;C:\msys64\usr\bin;%PATH%"
+set "PATH=D:\msys64\mingw64\bin;D:\msys64\usr\bin;%PATH%"
 
 set "BUILD_DIR=build-mingw"
 set "DEBUG_OPT=OFF"

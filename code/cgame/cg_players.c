@@ -4106,10 +4106,10 @@ void CG_TeamProxyDrawFriendMarkers(centity_t* cent)
 	{
 		CG_AddFloatSpriteAtOriginParams(cent->lerpOrigin, clientNum, friendShader, friendColor,
 		                                cg_floatSpriteMinSize.value, cg_floatSpriteMaxDist.integer,
-		                                1.0f, 0.0f);
+		                                GLOBAL_POS_DRAW_ALPHA, 0.0f);
 	}
 
-	CG_FriendHudMarkerAtOriginExt(cent->lerpOrigin, ci, clientNum, isFrozen, useTeamFrozen, useTeamFoeWh, 270, 1.0f, qtrue);
+	CG_FriendHudMarkerAtOriginExt(cent->lerpOrigin, ci, clientNum, isFrozen, useTeamFrozen, useTeamFoeWh, 270, GLOBAL_POS_DRAW_ALPHA, qtrue);
 }
 
 void CG_AddRefEntityFrozenPlayer(refEntity_t* ent, entityState_t* state, int team)

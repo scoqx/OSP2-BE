@@ -10,8 +10,6 @@ Copyright (c) 2026 diwoc
 
 #include "cg_local.h"
 
-#define GLOBAL_POS_DRAW_ALPHA 0.66f
-
 /*
 =================
 CG_GlobalPosFriendMarkersAllowed
@@ -175,6 +173,54 @@ void CG_UpdateTeamGlobalPosFrame(void)
 			ci->globalPos = qtrue;
 		}
 	}
+}
+
+/*
+=================
+CG_ClientMarkerFromProxy
+
+True when the marker origin of this client comes from his team proxy (out of
+PVS): no own player entity in the snapshot, a valid proxy. Drawn dimmed like
+global pos, so a far ally is told apart.
+=================
+*/
+qboolean CG_ClientMarkerFromProxy(int clientNum)
+{
+	clientInfo_t* ci;
+	centity_t* cent;
+
+	if (clientNum < 0 || clientNum >= MAX_CLIENTS)
+	{
+		return qfalse;
+	}
+	ci = &cgs.clientinfo[clientNum];
+	if (ci->teamProxyEntity < 0 || ci->teamProxyEntity >= MAX_GENTITIES)
+	{
+		return qfalse;
+	}
+	cent = &cg_entities[ci->teamProxyEntity];
+	if (!cent->currentValid || !CG_IS_TEAM_PROXY(cent) || cent->currentState.otherEntityNum != clientNum)
+	{
+		return qfalse;
+	}
+	if (ci->isFrozenEnt && ci->frozenEntity >= 0 && ci->frozenEntity < MAX_GENTITIES)
+	{
+		cent = &cg_entities[ci->frozenEntity];
+		if (cent->currentValid && cent->currentState.eType == ET_PLAYER &&
+		        cent->currentState.otherEntityNum == clientNum && !CG_IS_TEAM_PROXY(cent))
+		{
+			return qfalse;
+		}
+	}
+	else if (!ci->isFrozenEnt)
+	{
+		cent = &cg_entities[clientNum];
+		if (cent->currentValid && cent->currentState.eType == ET_PLAYER)
+		{
+			return qfalse;
+		}
+	}
+	return qtrue;
 }
 
 qboolean CG_ClientTeamMarkerOrigin(int clientNum, vec3_t out)

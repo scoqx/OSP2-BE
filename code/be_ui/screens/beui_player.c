@@ -689,6 +689,50 @@ static void BEP_TeamOwnModelsOff(void)
 	BEUI_ModelPickerOutline("cg_teamOutlineColor", "cg_teamOutlineSize", 2);
 }
 
+/*
+OWN MODELS of teammates / enemies: players keep their models with their own
+skins, PM skins (/pm) or fullbright skins (/fb), as cgame takes the model cvar.
+*/
+#define BEP_OWN_SKIN "ui_bepOwnSkin"   /* the list of the OWN MODELS arrow */
+
+static const char* const bep_ownSkinValues[] = { "0", "1", "2" };
+static const char* const bep_ownSkinNames[]  = { "Own skins", "Promode (PM) skins", "Fullbright" };
+static const char* const bep_ownSkinSuffix[] = { "", "/pm", "/fb" };
+
+/* skin of own models of the side (index of bep_ownSkinValues), -1 a model is set */
+static int BEP_OwnSkin(int side)
+{
+	char model[MAX_QPATH];
+
+	if (side == BEP_SIDE_YOU || (side == BEP_SIDE_TEAM && !BEP_OwnTeamModels()))
+	{
+		return -1;
+	}
+	trap_Cvar_VariableStringBuffer(bep_sides[side].modelCvar, model, sizeof(model));
+	if (!Q_stricmp(model, "/pm"))
+	{
+		return 1;
+	}
+	if (!Q_stricmp(model, "/fb"))
+	{
+		return 2;
+	}
+	return (side == BEP_SIDE_TEAM || !model[0]) ? 0 : -1;
+}
+
+static void BEP_SetOwnSkin(int side, int skin)
+{
+	if (skin < 0 || skin >= (int)ARRAY_LEN(bep_ownSkinSuffix))
+	{
+		skin = 0;
+	}
+	if (side == BEP_SIDE_TEAM)
+	{
+		BEP_TeamOwnModels();
+	}
+	UIK_CvarSet(bep_sides[side].modelCvar, bep_ownSkinSuffix[skin]);
+}
+
 /* --------------------------------------------------------------------- */
 /* list rows                                                             */
 /* --------------------------------------------------------------------- */
@@ -945,15 +989,15 @@ static void BEP_DrawRow(const bepRow_t* row, int tab, int index)
 /* model of the side                                                     */
 /* --------------------------------------------------------------------- */
 
-/* cg_teamModelFilter: your model with the /pm or /fb skin of cg_teamModel, as cgame */
-static void BEP_OwnModelSpec(char* out, int outSize)
+/* own models: your model with the /pm or /fb skin of the side's model cvar, as cgame */
+static void BEP_OwnModelSpec(const char* sideCvar, char* out, int outSize)
 {
 	char  team[MAX_QPATH];
 	char* slash;
 	char* ownSlash;
 
 	trap_Cvar_VariableStringBuffer("model", out, outSize);
-	trap_Cvar_VariableStringBuffer("cg_teamModel", team, sizeof(team));
+	trap_Cvar_VariableStringBuffer(sideCvar, team, sizeof(team));
 	slash = strchr(team, '/');
 	if (!slash || (Q_stricmp(slash, "/pm") && Q_stricmp(slash, "/fb")))
 	{
@@ -987,9 +1031,9 @@ static void BEP_DrawModel(int side)
 	/* own models of teammates: yours stands for them */
 	teamFilter = (side == BEP_SIDE_TEAM) ? (int)trap_Cvar_VariableValue("cg_teamModelFilter") : 0;
 	own = (side == BEP_SIDE_TEAM && BEP_OwnTeamModels()) ? qtrue : qfalse;
-	if (own)
+	if (own || (side == BEP_SIDE_ENEMY && BEP_OwnSkin(side) > 0))
 	{
-		BEP_OwnModelSpec(ownModel, sizeof(ownModel));
+		BEP_OwnModelSpec(s->modelCvar, ownModel, sizeof(ownModel));
 		spec.modelName = ownModel;
 	}
 	spec.colorsCvar = s->colorsCvar;
@@ -1144,9 +1188,14 @@ static void BEP_DrawModel(int side)
 
 	/* model name; empty team/enemy model = players keep their own */
 	trap_Cvar_VariableStringBuffer(s->modelCvar, model, sizeof(model));
-	UIK_Text(BEP_MODEL_X + 6.0f, BEP_MODEL_Y + 6.0f,
-	         own ? (teamFilter > 1 ? "own models, filtered" : "own models") :
-	         model[0] ? model : "own models", UIK_TEXT_SMALL, uik_theme.text, UIK_VCENTER);
+	{
+		static const char* const skins[] = { "", ", PM skins", ", fullbright" };
+		int skin = BEP_OwnSkin(side);
+
+		UIK_Text(BEP_MODEL_X + 6.0f, BEP_MODEL_Y + 6.0f,
+		         skin >= 0 ? va("own models%s%s", teamFilter > 1 ? ", filtered" : "", skins[skin]) : model,
+		         UIK_TEXT_SMALL, uik_theme.text, UIK_VCENTER);
+	}
 	/* state shown by the preview */
 	{
 		static const char* const weapons[] = { "", "Lightning gun", "Railgun", "Plasma gun", "Grenades" };
@@ -1187,15 +1236,27 @@ static void BEP_DrawModel(int side)
 	}
 	r.x += r.w + 6.0f;
 	r.w = BEP_MODEL_X + BEP_MODEL_W - r.x;
-	if (UIK_Button("OWN MODELS", &r, UIK_TEXT_NORMAL))
 	{
-		if (side == BEP_SIDE_TEAM)
+		int skin;
+
+		trap_Cvar_Register(NULL, BEP_OWN_SKIN, "", 0);
+		switch (UIK_SplitButton("OWN MODELS", BEP_OWN_SKIN, bep_ownSkinValues, bep_ownSkinNames,
+		                        ARRAY_LEN(bep_ownSkinValues), &r, UIK_TEXT_NORMAL))
 		{
-			BEP_TeamOwnModels();
-		}
-		else
-		{
-			UIK_CvarSet(s->modelCvar, "");
+		case 1:
+			BEP_SetOwnSkin(side, 0);
+			break;
+		case 2:
+			BEP_SetOwnSkin(side, (int)trap_Cvar_VariableValue(BEP_OWN_SKIN));
+			break;
+		default:
+			/* the list shows what is on now */
+			if (!UIK_DropdownActive())
+			{
+				skin = BEP_OwnSkin(side);
+				trap_Cvar_Set(BEP_OWN_SKIN, skin >= 0 ? bep_ownSkinValues[skin] : "");
+			}
+			break;
 		}
 	}
 }

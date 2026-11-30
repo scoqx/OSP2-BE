@@ -94,6 +94,7 @@ typedef struct
 } beuiSolo_t;
 
 static beuiSolo_t bso;
+#define BSO_TAB_CVAR "ui_soloTab"   /* archived: tab opened last */
 static int        bso_lastTab;   /* kept between openings */
 
 /* --------------------------------------------------------------------- */
@@ -786,6 +787,7 @@ static void BSO_SetTab(int tab)
 {
 	bso.tab = tab;
 	bso_lastTab = tab;
+	UIK_CvarSet(BSO_TAB_CVAR, va("%i", tab));   /* also kept in beconfigs/menu.cfg */
 	if (tab == BSO_TAB_SKIRMISH && !bso.skirmishReady)
 	{
 		BEUI_CreateServerSoloInit();
@@ -832,6 +834,9 @@ static void BSO_Init(void)
 		trap_Cvar_Set("g_spSkill", "2");
 	}
 	BSO_LoadCampaign();
+	/* the tab opened last, kept in the config between game starts */
+	trap_Cvar_Register(NULL, BSO_TAB_CVAR, "0", CVAR_ARCHIVE);
+	bso_lastTab = (int)trap_Cvar_VariableValue(BSO_TAB_CVAR) == BSO_TAB_SKIRMISH ? BSO_TAB_SKIRMISH : BSO_TAB_CAMPAIGN;
 	BSO_SetTab(bso_lastTab);
 }
 
@@ -875,7 +880,8 @@ void BEUI_OpenSolo(void)
 /* "levelselect" after a single player match (post game screen, MENU) */
 void BEUI_OpenSoloLevelSelect(void)
 {
-	bso_lastTab = BSO_TAB_CAMPAIGN;
+	trap_Cvar_Register(NULL, BSO_TAB_CVAR, "0", CVAR_ARCHIVE);
+	UIK_CvarSet(BSO_TAB_CVAR, va("%i", BSO_TAB_CAMPAIGN));
 	BEUI_OpenMainMenu();
 	BEUI_OpenSolo();
 }
