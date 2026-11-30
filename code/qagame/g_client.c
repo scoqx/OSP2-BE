@@ -904,15 +904,16 @@ void ClientUserinfoChanged( int clientNum ) {
 	// send over a subset of the userinfo keys so other clients can
 	// print scoreboards, display models, and play custom sounds
 	if ( ent->r.svFlags & SVF_BOT ) {
-		s = va("n\\%s\\t\\%i\\model\\%s\\hmodel\\%s\\c1\\%s\\c2\\%s\\hc\\%i\\w\\%i\\l\\%i\\skill\\%s\\rt\\%i",
+		s = va("n\\%s\\t\\%i\\model\\%s\\hmodel\\%s\\c1\\%s\\c2\\%s\\hc\\%i\\w\\%i\\l\\%i\\skill\\%s\\rt\\%i\\tt\\%i",
 			client->pers.netname, client->sess.sessionTeam, model, headModel, c1, c2,
 			client->pers.maxHealth, client->sess.wins & 0xffff, client->sess.losses & 0xffff,
 			Info_ValueForKey( userinfo, "skill" ),
 			( client->sess.sessionTeam == TEAM_SPECTATOR ) ?
 				( OSP_IsRoundBased( g_gametype.integer ) ? client->sess.roundTeam : TEAM_SPECTATOR ) :
-				client->sess.sessionTeam );
+				client->sess.sessionTeam,
+			atoi( Info_ValueForKey( userinfo, "teamtask" ) ) );
 	} else {
-		s = va("n\\%s\\t\\%i\\model\\%s\\hmodel\\%s\\c1\\%s\\c2\\%s\\hc\\%i\\w\\%i\\l\\%i\\rt\\%i\\st\\%i",
+		s = va("n\\%s\\t\\%i\\model\\%s\\hmodel\\%s\\c1\\%s\\c2\\%s\\hc\\%i\\w\\%i\\l\\%i\\rt\\%i\\st\\%i\\tt\\%i",
 			client->pers.netname, client->sess.sessionTeam, model, headModel, c1, c2,
 			client->pers.maxHealth, client->sess.wins & 0xffff, client->sess.losses & 0xffff,
 			( client->sess.sessionTeam == TEAM_SPECTATOR ) ?
@@ -920,7 +921,8 @@ void ClientUserinfoChanged( int clientNum ) {
 					( OSP_IsRoundBased( g_gametype.integer ) ? client->sess.roundTeam : TEAM_SPECTATOR ) ) :
 				client->sess.sessionTeam,
 			client->sess.coachTeam ? client->sess.coachTeam + 8 :
-				( ( client->sess.sessionTeam == TEAM_SPECTATOR ) ? client->pers.followTeam : 0 ) );
+				( ( client->sess.sessionTeam == TEAM_SPECTATOR ) ? client->pers.followTeam : 0 ),
+			atoi( Info_ValueForKey( userinfo, "teamtask" ) ) );
 	}
 
 	trap_SetConfigstring( CS_PLAYERS+clientNum, s );

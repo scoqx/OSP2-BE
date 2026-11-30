@@ -1574,6 +1574,10 @@ void ClientCommand( int clientNum ) {
 		}
 		return;
 	}
+	if (Q_stricmp (cmd, "teamtask") == 0) {
+		Cmd_TeamTask_f( ent );
+		return;
+	}
 	if (Q_stricmp (cmd, "uinfo") == 0) {
 		OSP_Cmd_UInfo_f( ent );
 		return;

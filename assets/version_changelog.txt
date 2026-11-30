@@ -1,4 +1,4 @@
-27.11.2026 be v1.10c4
+27.11.2026 be v1.10c5
 + New Game Menu (be_newMenu 1)
   + All mod settings in one place, with descriptions
   + Player setup: model, skin and colors with live preview
@@ -18,3 +18,4 @@
   + Damage Plums support
   + Colorable missiles
   + q3dm0 fix
+  + Team task support
