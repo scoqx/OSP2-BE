@@ -2255,6 +2255,19 @@ void PmoveSingle(pmove_t* pmove)
 	// set groundentity
 	PM_GroundTrace();
 
+	// BE: g_overbounce 0 (ruthless/Devotion): drop the velocity into the ground before
+	// the move, so a landing never bounces up. Same as OSP2-BE cgame (RAT_NOOVERBOUNCE).
+	if (pml.groundPlane && pm->pmove_noOverbounce)
+	{
+		float backoff = DotProduct(pm->ps->velocity, pml.groundTrace.plane.normal);
+
+		if (backoff < 0)
+		{
+			backoff *= OVERCLIP;
+			VectorMA(pm->ps->velocity, -backoff, pml.groundTrace.plane.normal, pm->ps->velocity);
+		}
+	}
+
 	if (pm->ps->pm_type == PM_DEAD)
 	{
 		PM_DeadMove();
@@ -2321,7 +2334,28 @@ void PmoveSingle(pmove_t* pmove)
 	PM_WaterEvents();
 
 	// snap some parts of playerstate to save network bandwidth
-	trap_SnapVector(pm->ps->velocity);
+	// BE: pmove_accurate keeps float velocity and evens out the frame rate
+	// like ruthless/Devotion; must match OSP2-BE cgame PM_FinalizeVelocity
+	if ( pm->pmove_accurate && pm->ps->stats[STAT_HEALTH] > 0 ) {
+		if ( VectorLengthSquared( pm->ps->velocity ) < 0.25f ) {
+			VectorClear( pm->ps->velocity );
+		} else {
+			int i;
+			float fps = ( pm->pmove_accurate == 2 ) ? 125.0f : 75.0f;
+			float fac = (float)pml.msec / ( 1000.0f / fps );
+			for ( i = 0; i < 3; ++i ) {
+				if ( fabs( pm->ps->velocity[i] - pml.previous_velocity[i] ) > 0.5f / fac ) {
+					if ( pm->ps->velocity[i] < 0 ) {
+						pm->ps->velocity[i] -= 0.5f * fac;
+					} else {
+						pm->ps->velocity[i] += 0.5f * fac;
+					}
+				}
+			}
+		}
+	} else {
+		trap_SnapVector(pm->ps->velocity);
+	}
 }
 
 

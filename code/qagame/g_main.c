@@ -83,6 +83,9 @@ vmCvar_t	g_weaponTeamRespawn;
 vmCvar_t	g_smoothClients;
 vmCvar_t	pmove_fixed;
 vmCvar_t	pmove_msec;
+vmCvar_t	pmove_accurate;
+vmCvar_t	g_overbounce;
+vmCvar_t	g_altFlags;
 vmCvar_t	g_rankings;
 
 vmCvar_t	g_log;
@@ -160,6 +163,12 @@ cvarTable_t		gameCvarTable[] = {	// OSP: not static (OSP_Cmd_Settings_f)
 	{ &g_smoothClients, "g_smoothClients", "0", 0, 0, qfalse, qtrue, qfalse },
 	{ &pmove_fixed, "pmove_fixed", "0", CVAR_SYSTEMINFO, 0, qfalse, qtrue, qfalse },
 	{ &pmove_msec, "pmove_msec", "8", CVAR_SYSTEMINFO, 0, qfalse, qtrue, qfalse },
+	// BE: ruthless/Devotion pmove_accurate (0 off, 1 ~75 FPS, 2 ~125 FPS physics at any FPS)
+	{ &pmove_accurate, "pmove_accurate", "0", CVAR_SYSTEMINFO | CVAR_ARCHIVE, 0, qfalse, qtrue, qfalse },
+	// BE: ruthless/Devotion g_overbounce; 0 is published as RAT_NOOVERBOUNCE in g_altFlags,
+	// which OSP2-BE cgame predicts
+	{ &g_overbounce, "g_overbounce", "1", CVAR_ARCHIVE, 0, qfalse, qtrue, qfalse },
+	{ &g_altFlags, "g_altFlags", "", CVAR_SERVERINFO, 0, qfalse, qfalse, qfalse },
 	{ &osp_restart, "osp_restart", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &roundlimit, "roundlimit", "5", 0, 0, qfalse, qtrue, qfalse },
 	{ &sv_dcount, "sv_dcount", "0", 0, 0, qfalse, qtrue, qfalse },
@@ -617,6 +626,8 @@ void G_UpdateCvars( void ) {
 					trap_SetConfigstring( CS_OSP_TIMENUDGEMAX, va( "%d", ( server_timenudgemax.integer < 200 ) ? server_timenudgemax.integer : 200 ) );
 				} else if ( cv->vmCvar == &server_customclient ) {
 					trap_SetConfigstring( CS_OSP_CUSTOMCLIENT, va( "%d", server_customclient.integer ) );
+				} else if ( cv->vmCvar == &g_overbounce ) {
+					G_UpdateAltFlags();
 				} else if ( cv->vmCvar == &pmove_fixed ) {
 					trap_SetConfigstring( CS_OSP_PMOVEFIXED, va( "%d", pmove_fixed.integer ) );
 				} else if ( cv->vmCvar == &server_ospauth ) {
@@ -646,6 +657,19 @@ void G_UpdateCvars( void ) {
 
 /*
 ============
+G_UpdateAltFlags
+
+BE: ruthless/Devotion g_altFlags in serverinfo, for the OSP2-BE predict.
+Only the overbounce bit; an empty value keeps the key out of serverinfo.
+============
+*/
+#define RAT_NOOVERBOUNCE	( 1 << 24 )
+void G_UpdateAltFlags( void ) {
+	trap_Cvar_Set( "g_altFlags", g_overbounce.integer ? "" : va( "%d", RAT_NOOVERBOUNCE ) );
+}
+
+/*
+============
 G_InitGame
 
 ============
@@ -666,6 +690,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	// OSP: version and client settings for the OSP cgame
 	trap_SetConfigstring( CS_OSP_VERSION, "OSP Tourney DM/CA/CTF " OSP_SERVER_VERSION );
 	trap_SetConfigstring( CS_OSP_PMOVEFIXED, va( "%d", pmove_fixed.integer ) );
+	G_UpdateAltFlags();
 	trap_SetConfigstring( CS_OSP_CUSTOMCLIENT, va( "%d", server_customclient.integer ) );
 	trap_SetConfigstring( CS_OSP_AUTH, va( "%d", server_ospauth.integer ) );
 	trap_SetConfigstring( CS_OSP_MAXPACKETSMIN, va( "%d", ( server_maxpacketsmin.integer > 15 ) ? server_maxpacketsmin.integer : 15 ) );

@@ -1162,6 +1162,8 @@ void ClientThink_real( gentity_t *ent ) {
 
 	pm.pmove_fixed = pmove_fixed.integer;
 	pm.pmove_msec = pmoveMsec;
+	pm.pmove_noOverbounce = !g_overbounce.integer;
+	pm.pmove_accurate = pmove_accurate.integer < 0 ? 0 : ( pmove_accurate.integer > 2 ? 2 : pmove_accurate.integer );
 
 	VectorCopy( client->ps.origin, client->oldOrigin );
 

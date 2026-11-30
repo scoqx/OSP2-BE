@@ -186,6 +186,8 @@ typedef struct {
 	// for fixed msec Pmove
 	int			pmove_fixed;
 	int			pmove_msec;
+	int			pmove_noOverbounce;	// BE: g_overbounce 0, ruthless/Devotion RAT_NOOVERBOUNCE
+	int			pmove_accurate;	// BE: 0 off, 1 ~75 FPS, 2 ~125 FPS
 
 	// callbacks to test the world
 	// these will be different functions during game and cgame

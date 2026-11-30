@@ -912,6 +912,9 @@ extern	vmCvar_t	g_weaponTeamRespawn;
 extern	vmCvar_t	g_smoothClients;
 extern	vmCvar_t	pmove_fixed;
 extern	vmCvar_t	pmove_msec;
+extern	vmCvar_t	pmove_accurate;
+extern	vmCvar_t	g_overbounce;
+void G_UpdateAltFlags( void );
 extern	vmCvar_t	g_rankings;
 // g_osp_admin.c
 extern	vmCvar_t	admin_log;

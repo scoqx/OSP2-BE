@@ -1004,6 +1004,7 @@ typedef struct
 	menuradiobutton_s   friendlyfire;
 	menufield_s         hostname;
 	menuradiobutton_s   pure;
+	menuradiobutton_s   accurate;
 	menulist_s          botSkill;
 
 	menutext_s          player0;
@@ -1190,6 +1191,7 @@ static void ServerOptions_Start(void)
 	trap_Cvar_SetValue("capturelimit", Com_Clamp(0, flaglimit, flaglimit));
 	trap_Cvar_SetValue("g_friendlyfire", friendlyfire);
 	trap_Cvar_SetValue("sv_pure", pure);
+	trap_Cvar_SetValue("pmove_accurate", s_serveroptions.accurate.curvalue ? 2 : 0);
 	trap_Cvar_Set("sv_hostname", s_serveroptions.hostname.field.buffer);
 
 	// the wait commands will allow the dedicated to take effect
@@ -1608,6 +1610,12 @@ static void ServerOptions_SetMenuItems(void)
 
 	Q_strncpyz(s_serveroptions.hostname.field.buffer, UI_Cvar_VariableString("sv_hostname"), sizeof(s_serveroptions.hostname.field.buffer));
 	s_serveroptions.pure.curvalue = Com_Clamp(0, 1, trap_Cvar_VariableValue("sv_pure"));
+	/* pmove_accurate is registered by the game; before the first server it is unset, default on (2) */
+	{
+		char acc[8];
+		trap_Cvar_VariableStringBuffer("pmove_accurate", acc, sizeof(acc));
+		s_serveroptions.accurate.curvalue = acc[0] ? (atoi(acc) != 0) : 1;
+	}
 
 	// set the map pic
 	info = UI_GetArenaInfoByNumber(s_startserver.maplist[ s_startserver.currentmap ]);
@@ -1774,6 +1782,13 @@ static void ServerOptions_MenuInit(qboolean multiplayer)
 	s_serveroptions.pure.generic.y              = y;
 	s_serveroptions.pure.generic.name           = "Pure Server:";
 
+	y += BIGCHAR_HEIGHT + 2;
+	s_serveroptions.accurate.generic.type       = MTYPE_RADIOBUTTON;
+	s_serveroptions.accurate.generic.flags      = QMF_PULSEIFFOCUS | QMF_SMALLFONT;
+	s_serveroptions.accurate.generic.x          = OPTIONS_X;
+	s_serveroptions.accurate.generic.y          = y;
+	s_serveroptions.accurate.generic.name       = "Accurate Physics:";
+
 	if (s_serveroptions.multiplayer)
 	{
 		y += BIGCHAR_HEIGHT + 2;
@@ -1918,6 +1933,7 @@ static void ServerOptions_MenuInit(qboolean multiplayer)
 		Menu_AddItem(&s_serveroptions.menu, &s_serveroptions.friendlyfire);
 	}
 	Menu_AddItem(&s_serveroptions.menu, &s_serveroptions.pure);
+	Menu_AddItem(&s_serveroptions.menu, &s_serveroptions.accurate);
 	if (s_serveroptions.multiplayer)
 	{
 		Menu_AddItem(&s_serveroptions.menu, &s_serveroptions.dedicated);

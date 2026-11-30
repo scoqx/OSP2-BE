@@ -288,6 +288,8 @@ static const bcsRow_t bcs_rows[] =
 	BC_GRP("Gameplay", M_ALL),
 	BC_CHK("Instagib", "ig", "match_instagib", "0", M_ITEMS, 0, "Railgun only, one hit kills, no items on the map."),
 	BC_CHK("Promode (CPM)", "pm", "server_promode", "0", M_ALL, 0, "CPM movement and weapons. Respawn times are the ones of CPM."),
+	BC_CHKV("Accurate physics", "pa", "pmove_accurate", "2", "2", "0", M_ALL, 0, "Movement feels like 125 FPS at any frame rate (pmove_accurate 2). Off - vanilla, depends on FPS."),
+	BC_CHK("Overbounce", "ob", "g_overbounce", "1", M_ALL, 0, "Landing on a slope or an edge can bounce you up (vanilla). Off - no overbounces (g_overbounce 0)."),
 	BC_SLD("Weapon respawn", "wr", "g_weaponrespawn", "5", M_ITEMS, BCS_VQ3, 1, 60, 1, "Seconds until a taken weapon is back."),
 	BC_SLD("Force respawn", "fr", "g_forcerespawn", "20", M_ITEMS, BCS_VQ3, 0, 60, 1, "Seconds until a dead player respawns by himself. 0 - never."),
 	BC_SLD("Start health", "sh", "start_health", "125", M_ALL, 0, 5, 300, 5, "Health of a spawning player."),
