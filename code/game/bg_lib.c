@@ -1071,6 +1071,24 @@ void AddFloat(char** buf_p, char* end, float fval, int width, int prec)
 		fval = -fval;
 	}
 
+	if (prec < 0)
+		prec = 6;
+	// the fraction digits go through text[]
+	if (prec > sizeof(text))
+		prec = sizeof(text);
+
+	// round to the last shown digit as the C library does: 0.02f is
+	// 0.0199999996 and "%.3f" printed it as 0.019
+	{
+		float half = 0.5f;
+
+		for (digits = 0; digits < prec; digits++)
+		{
+			half *= 0.1f;
+		}
+		fval += half;
+	}
+
 	// write the float number
 	digits = 0;
 	val = (int)fval;
@@ -1101,11 +1119,6 @@ void AddFloat(char** buf_p, char* end, float fval, int width, int prec)
 
 	*buf_p = buf;
 
-	if (prec < 0)
-		prec = 6;
-	// the fraction digits go through text[]
-	if (prec > sizeof(text))
-		prec = sizeof(text);
 	// write the fraction
 	digits = 0;
 	while (digits < prec)
