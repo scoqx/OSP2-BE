@@ -19,6 +19,7 @@
   + Colorable missiles
   + q3dm0 fix
   + Team task support
+  + Smooth global team wallhack
 15.11.2026 be v1.10c-beta7
 + Various fixes
 
