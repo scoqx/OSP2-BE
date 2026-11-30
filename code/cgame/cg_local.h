@@ -3576,7 +3576,9 @@ qboolean CG_PredictLightningImpactTake(const vec3_t origin);
 void CG_PredictHitscanSavePoses(void);
 void CG_ShotgunPatternDamage(float* origin, float* origin2, int seed, int skipNum, float quad, int* damage);
 #endif
-void CG_PlayPredictedHitSound(int damage);
+void CG_PlayPredictedHitSound(int weapon, int damage);
+void CG_PlayKillcamHitSound(int weapon, qboolean haste, int damage);
+void CG_HitSoundResetDelayed(void);
 void CG_Obituary(entityState_t* ent);
 void CG_CalcEntityLerpPositions(centity_t* cent);
 

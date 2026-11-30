@@ -1,6 +1,8 @@
-30.11.2026 be v1.10d
+30.11.2026 be v1.10d1
 + cg_exec_weapons fix (after respawn)
 + Favourite servers: player list
 + Team select window fixes
 + Empty player name fix
 + Mouse acceleration in menu settings
++ Killcam fix
++ Predict hitscan hitsound fix

@@ -885,18 +885,47 @@ static sfxHandle_t CG_PickUnfreezeHitSound(int health, int armor)
 }
 
 static int stackedDmg = 0;  /* cg_stackHitSounds: shared with the predicted hits */
+static int delayedDmg = 0;  /* cg_lightningHitsoundRateFix: shared with the predicted hits */
+static int predictedLgHitTime = 0;  /* cg.time of the last predicted LG hit, 0 - none */
+
+/* the LG refire time: two LG hit sounds closer than this are one sound */
+static int CG_LightningHitCooldown(qboolean haste)
+{
+	int lgcd = modeCpmaPmove ? 66 : 50;
+
+	if (haste)
+	{
+		lgcd = (int)(lgcd / 1.3f);
+	}
+	return lgcd;
+}
+
+/*
+An LG hit of the server's that the hit prediction did not have: a shot it took
+for a miss, or one it stopped waiting for (a lag spike). It comes a ping after
+the shot, at any point between the predicted sounds, so while those go on (the
+LG still fires and the last one is less than two refires old) it is not a sound
+of its own: it goes into the next predicted one. When the predicted hits stop,
+the server's play again with the usual rate fix.
+*/
+static qboolean CG_PredictedLightningStream(int lgcd)
+{
+#ifdef CG_PREDICT_HITSCAN
+	const playerState_t* ps = &cg.predictedPlayerState;
+
+	return (predictedLgHitTime && CG_HITSCAN_PREDICT_ON() && ps->weapon == WP_LIGHTNING &&
+	        (ps->eFlags & EF_FIRING) && cg.time - predictedLgHitTime >= 0 &&
+	        cg.time - predictedLgHitTime < 2 * lgcd) ? qtrue : qfalse;
+#else
+	return qfalse;
+#endif
+}
 
 void CG_HitSound(playerState_t* ps, playerState_t* ops)
 {
-	static int delayedDmg = 0;
-
 	int deltaTime  = cg.time - cgs.osp.lastHitTime;
 	int hits    = ps->persistant[PERS_HITS] - ops->persistant[PERS_HITS];
-	int lgcd    = modeCpmaPmove ? 66 : 50;
-
-	if (ops->powerups[PW_HASTE]) {
-		lgcd = (int)( lgcd / 1.3f );
-	}
+	int lgcd    = CG_LightningHitCooldown(ops->powerups[PW_HASTE] ? qtrue : qfalse);
 
 	/* gamename=unfreeze: hithi/hitlo/hit by remaining HP/armor; no stack/LG defer */
 	if (cgs.gamename_unfreeze)
@@ -960,7 +989,8 @@ void CG_HitSound(playerState_t* ps, playerState_t* ops)
 
 		}
 
-		if (cg_lightningHitsoundRateFix.integer && ops->weapon == WP_LIGHTNING && deltaTime < lgcd) //no need lg collisions < cooldown ms
+		if (cg_lightningHitsoundRateFix.integer && ops->weapon == WP_LIGHTNING &&
+		        (deltaTime < lgcd || CG_PredictedLightningStream(lgcd))) //no need lg collisions < cooldown ms
 		{
 			delayedDmg += hits ? damage : 0; // if hit then transfer him to the future
 			return;
@@ -1009,22 +1039,67 @@ static void CG_PlayHitSoundForDamage(int damage, playerState_t* ps, playerState_
 	}
 }
 
-/* A hit of ours we know before the server's PERS_HITS (hit prediction, a killcam replay):
-   the sound and the crosshair hit, stacked as the server's hits in CG_HitSound */
-void CG_PlayPredictedHitSound(int damage)
+/* A hit we know before the server's PERS_HITS: the sound and the crosshair hit,
+   stacked as the server's hits in CG_HitSound. An LG hit closer than lgcd to the
+   last one is merged into the next sound (cg_lightningHitsoundRateFix). */
+static void CG_PlayKnownHitSound(int weapon, int lgcd, int damage)
 {
-	if (cg_stackHitSounds.integer && cg.time - cgs.osp.lastHitTime < cg_stackHitSoundsTimeout.integer)
+	const int deltaTime = cg.time - cgs.osp.lastHitTime;
+
+	if (cg_lightningHitsoundRateFix.integer && weapon == WP_LIGHTNING && deltaTime < lgcd)
+	{
+		delayedDmg += damage;
+		return;
+	}
+
+	if (cg_stackHitSounds.integer && deltaTime < cg_stackHitSoundsTimeout.integer)
 	{
 		stackedDmg += damage;
-		damage = stackedDmg;
+		damage = stackedDmg + delayedDmg;
 	}
 	else
 	{
 		stackedDmg = 0;
+		damage += delayedDmg;
 	}
+	delayedDmg = 0;
 	cgs.osp.lastHitTime = cg.time;
 	cgs.osp.lastHitDamage = damage;
 	CG_PlayHitSoundForDamage(damage, &cg.predictedPlayerState, &cg.predictedPlayerState);
+}
+
+/*
+Hit prediction. The predicted LG hits come by the fire events, a refire apart
+give or take a client frame (48 / 56 ms at 125 fps), so only the ones bunched
+closer than half of it are merged: two fires in one frame, a server hit we did
+not predict right before ours.
+*/
+void CG_PlayPredictedHitSound(int weapon, int damage)
+{
+	const qboolean haste = cg.predictedPlayerState.powerups[PW_HASTE] ? qtrue : qfalse;
+
+	if (weapon == WP_LIGHTNING)
+	{
+		predictedLgHitTime = cg.time;
+	}
+	CG_PlayKnownHitSound(weapon, CG_LightningHitCooldown(haste) / 2, damage);
+}
+
+/*
+A killcam replay: the killer's hits on us, by the replayed snapshots. These come
+as unevenly as the live ones in CG_HitSound, so the whole refire time is kept.
+*/
+void CG_PlayKillcamHitSound(int weapon, qboolean haste, int damage)
+{
+	CG_PlayKnownHitSound(weapon, CG_LightningHitCooldown(haste), damage);
+}
+
+/* A deferred LG hit does not outlive a killcam replay, in or out */
+void CG_HitSoundResetDelayed(void)
+{
+	delayedDmg = 0;
+	stackedDmg = 0;
+	predictedLgHitTime = 0;
 }
 /*
 ==================

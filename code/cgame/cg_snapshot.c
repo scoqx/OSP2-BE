@@ -549,7 +549,8 @@ void CG_ProcessSnapshots(void)
 	if ((cg.demoPlayback && cg_killcamState != CG_KILLCAM_REPLAY && cg.clientNum != cg.snap->ps.clientNum) ||
 	        (cg_spectOrigModel.integer && last_spect_player != cg.snap->ps.clientNum))
 	{
-		if (cg.demoPlayback)
+		/* not in a killcam replay: it sets demoPlayback too, and its snapshots can follow a teammate */
+		if (cg.demoPlayback && cg_killcamState != CG_KILLCAM_REPLAY)
 			cg.clientNum = cg.snap->ps.clientNum;
 		if (cg_spectOrigModel.integer)
 			last_spect_player = cg.snap->ps.clientNum;

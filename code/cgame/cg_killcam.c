@@ -471,6 +471,7 @@ static void CG_KillcamBegin(int serverTime)
 	/* the replay's clock goes back over our own last hit and pickup: the crosshair would show them again */
 	cgs.osp.lastHitTime = 0;
 	cgs.osp.lastHitDamage = 0;
+	CG_HitSoundResetDelayed();
 	cg.itemPickupBlendTime = 0;
 	kc_camValid = qfalse;
 	kc_deadKillerView = qfalse;
@@ -501,6 +502,7 @@ static void CG_KillcamEnd(int serverTime)
 
 	CG_KillcamTeamsLeave();
 	cg_killcamState = CG_KILLCAM_OFF;
+	CG_HitSoundResetDelayed();
 	cg_killcamEyesClient = -1;
 	kc_fadeInStart = serverTime;
 	cg.rewardTime = 0;
@@ -902,7 +904,11 @@ void CG_KillcamHitsOnUs(const playerState_t* ps, const playerState_t* ops)
 		return;
 	}
 
-	CG_PlayPredictedHitSound(damage);
+	{
+		const entityState_t* killer = &cg_entities[kc_killer].currentState;
+
+		CG_PlayKillcamHitSound(killer->weapon, (killer->powerups & (1 << PW_HASTE)) ? qtrue : qfalse, damage);
+	}
 
 	if (cg_damagePlums.integer & CG_DAMAGEPLUMS_ACTIVE)
 	{

@@ -994,7 +994,7 @@ static void CG_PredictHitscanAdd(int victim, int weapon, int damage)
 	cg_phsPredicted++;
 #endif
 
-	CG_PlayPredictedHitSound(damage);
+	CG_PlayPredictedHitSound(weapon, damage);
 	/* the plum: when the server turns it on, by cg_damagePlums alone; else only on cg_predictHitscan bit 2 */
 	if ((cgs.hitscanPredictEnabled || (cg_predictHitscan.integer & 2)) && (cg_damagePlums.integer & CG_DAMAGEPLUMS_ACTIVE) &&
 	        (cg_damagePlumsWeapons.integer & (1 << (weapon - 1))))
