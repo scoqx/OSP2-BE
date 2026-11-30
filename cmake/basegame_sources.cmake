@@ -239,6 +239,7 @@ set(UI_SOURCES
     ${SOURCE_DIR}/be_ui/screens/beui_colors.c
     ${SOURCE_DIR}/be_ui/screens/beui_serverlist.c
     ${SOURCE_DIR}/be_ui/screens/beui_favdns.c
+    ${SOURCE_DIR}/be_ui/screens/beui_srvstatus.c
     ${SOURCE_DIR}/be_ui/screens/beui_favcards.c
     ${SOURCE_DIR}/be_ui/screens/beui_servers.c
     ${SOURCE_DIR}/be_ui/screens/beui_demos.c

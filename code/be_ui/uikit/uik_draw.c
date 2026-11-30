@@ -176,6 +176,26 @@ float UIK_TextWidth(const char* text, uikTextSize_t size)
 	return w;
 }
 
+static int uik_NameEffectsMask(void)
+{
+	char buf[16];
+
+	trap_Cvar_VariableStringBuffer("cg_disableTextEffects", buf, sizeof(buf));
+	return atoi(buf);
+}
+
+float UIK_NameWidth(const char* name, uikTextSize_t size)
+{
+	float w;
+
+	ui_textEffectsMask = uik_NameEffectsMask();
+	ui_textMeasureStable = qtrue;
+	w = UIK_TextWidthDrawn(name, size);
+	ui_textMeasureStable = qfalse;
+	ui_textEffectsMask = 0;
+	return w;
+}
+
 float UIK_TextWidthDrawn(const char* text, uikTextSize_t size)
 {
 	if (!text || !*text)
@@ -325,9 +345,14 @@ void UIK_Text(float x, float y, const char* text, uikTextSize_t size, const vec4
 	}
 
 	Vector4Copy(color, c);
+	if (flags & UIK_NAME)
+	{
+		ui_textEffectsMask = uik_NameEffectsMask();
+	}
 	UI_OSPDrawStringNew(x, y, text, c, colorBlack,
 	                    UIK_CW(size), UIK_CH(size),
 	                    SCREEN_WIDTH * 2, dsFlags, NULL, NULL, NULL);
+	ui_textEffectsMask = 0;
 }
 
 float UIK_TextWidthRaw(const char* text, uikTextSize_t size)

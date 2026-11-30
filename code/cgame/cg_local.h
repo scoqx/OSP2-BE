@@ -3663,6 +3663,7 @@ qboolean CG_ClientSupportsTeamTask(int clientNum);
 //
 void CG_Respawn(void);
 void CG_TransitionPlayerState(playerState_t* ps, playerState_t* ops);
+void CG_ExecWeaponFrame(void);
 #ifdef CG_DEBUG_SERVER
 void CG_DebugServerOnFireWeapon(int weapon);
 void CG_DebugServerOnMissileAppear(const entityState_t* es);

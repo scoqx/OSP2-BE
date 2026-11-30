@@ -31,20 +31,6 @@ Data: beui_serverlist.c (engine-cached lists).
 #define BSV_NAME_SPEED   40.0f    /* units per second */
 #define BSV_NAME_END     1000
 #define BSV_NAME_BACK    300
-#define BSV_MAX_PLAYERS  32
-
-typedef struct
-{
-	char name[40];
-	int  score;
-	int  ping;
-	int  team;     /* BSV_TEAM_* (team modes) */
-} beuiStatusPlayer_t;
-
-#define BSV_TEAM_NONE  0   /* spectator / free */
-#define BSV_TEAM_RED   1
-#define BSV_TEAM_BLUE  2
-
 typedef struct
 {
 	uikTableState_t table;
@@ -69,13 +55,7 @@ typedef struct
 	qboolean        statusDone;
 	qboolean        statusFailed;
 	qboolean        statusEmpty;   /* asked while the server had nobody (or had not answered yet) */
-	beuiStatusPlayer_t players[BSV_MAX_PLAYERS];
-	int             numPlayers;
-	qboolean        teamMode;          /* players grouped RED / BLUE */
-	int             teamScore[3];      /* by BSV_TEAM_*; -1 unknown */
-	int             timelimit;         /* of the status answer */
-	int             fraglimit;
-	int             capturelimit;
+	beuiSrvStatus_t status;            /* players of the status answer */
 } beuiServersScreen_t;
 
 static beuiServersScreen_t bsv;
@@ -207,8 +187,8 @@ static void BSV_StatusRequest(const beuiServer_t* s)
 {
 	Q_strncpyz(bsv.statusAddr, s->addr, sizeof(bsv.statusAddr));
 	bsv.keyAt = 0;
-	bsv.numPlayers = 0;
-	bsv.teamMode = qfalse;
+	bsv.status.numPlayers = 0;
+	bsv.status.teamMode = qfalse;
 	bsv.statusFailed = qfalse;
 
 	if (s->clients <= 0)
@@ -223,173 +203,6 @@ static void BSV_StatusRequest(const beuiServer_t* s)
 	bsv.statusAt = uis.realtime;
 	bsv.statusDeadline = uis.realtime + BSV_STATUS_TIME;
 	trap_Cmd_ExecuteText(EXEC_NOW, va("serverstatus %s\n", s->addr));
-}
-
-/* team lists of the infostring (OSP / CPMA style servers) */
-static char bsv_teamIds[3][128];
-
-/*
-Players_Red / Players_Blue: space separated numbers of the players in the
-order of the player list of this same answer, counted from 1.
-Score_Red / Score_Blue: team scores.
-*/
-static void BSV_ParseTeams(const char* status, int infoLen)
-{
-	static char info[BIG_INFO_STRING];
-	const char* v;
-
-	if (infoLen >= (int)sizeof(info))
-	{
-		infoLen = sizeof(info) - 1;
-	}
-	memcpy(info, status, infoLen);
-	info[infoLen] = 0;
-
-	bsv.teamMode = qfalse;
-	bsv.teamScore[BSV_TEAM_RED] = bsv.teamScore[BSV_TEAM_BLUE] = -1;
-	bsv_teamIds[BSV_TEAM_RED][0] = bsv_teamIds[BSV_TEAM_BLUE][0] = 0;
-	bsv.timelimit = atoi(Info_ValueForKey(info, "timelimit"));
-	bsv.fraglimit = atoi(Info_ValueForKey(info, "fraglimit"));
-	bsv.capturelimit = atoi(Info_ValueForKey(info, "capturelimit"));
-
-	if (atoi(Info_ValueForKey(info, "g_gametype")) < GT_TEAM)
-	{
-		return;
-	}
-	Q_strncpyz(bsv_teamIds[BSV_TEAM_RED], Info_ValueForKey(info, "Players_Red"), sizeof(bsv_teamIds[0]));
-	Q_strncpyz(bsv_teamIds[BSV_TEAM_BLUE], Info_ValueForKey(info, "Players_Blue"), sizeof(bsv_teamIds[0]));
-	v = Info_ValueForKey(info, "Score_Red");
-	if (v[0])
-	{
-		bsv.teamScore[BSV_TEAM_RED] = atoi(v);
-	}
-	v = Info_ValueForKey(info, "Score_Blue");
-	if (v[0])
-	{
-		bsv.teamScore[BSV_TEAM_BLUE] = atoi(v);
-	}
-	bsv.teamMode = (bsv_teamIds[BSV_TEAM_RED][0] || bsv_teamIds[BSV_TEAM_BLUE][0]) ? qtrue : qfalse;
-}
-
-static void BSV_AssignTeams(void)
-{
-	int team;
-	int i;
-
-	for (i = 0; i < bsv.numPlayers; i++)
-	{
-		bsv.players[i].team = BSV_TEAM_NONE;
-	}
-	if (!bsv.teamMode)
-	{
-		return;
-	}
-	for (team = BSV_TEAM_RED; team <= BSV_TEAM_BLUE; team++)
-	{
-		const char* p = bsv_teamIds[team];
-
-		while (*p)
-		{
-			int n;
-
-			while (*p == ' ')
-			{
-				p++;
-			}
-			if (!*p)
-			{
-				break;
-			}
-			n = atoi(p) - 1;
-			if (n >= 0 && n < bsv.numPlayers)
-			{
-				bsv.players[n].team = team;
-			}
-			while (*p && *p != ' ')
-			{
-				p++;
-			}
-		}
-	}
-}
-
-/*
-The engine (CL_ServerStatusResponse) puts everything on one line:
-  \key\value...\key\value  +  "\"  +  "\<score> <ping> "<name>"" per player
-The infostring is walked pair by pair (a value may be empty, so a plain
-search for a double backslash is not enough); the players start where a
-key is empty. Names can not hold a backslash (the engine strips it).
-*/
-static void BSV_ParseStatus(const char* status)
-{
-	const char* p = status;
-
-	bsv.numPlayers = 0;
-
-	/* skip key/value pairs */
-	while (*p == '\\')
-	{
-		if (p[1] == '\\' || !p[1])
-		{
-			break;      /* empty key: end of the infostring */
-		}
-		p = strchr(p + 1, '\\');          /* end of the key */
-		if (!p)
-		{
-			return;
-		}
-		p = strchr(p + 1, '\\');          /* end of the value */
-		if (!p)
-		{
-			return;     /* no players */
-		}
-	}
-	if (p[0] != '\\' || p[1] != '\\')
-	{
-		return;
-	}
-	BSV_ParseTeams(status, (int)(p - status));
-	p += 2;
-	while (*p && bsv.numPlayers < BSV_MAX_PLAYERS)
-	{
-		beuiStatusPlayer_t* pl = &bsv.players[bsv.numPlayers];
-		const char* end = strchr(p, '\\');
-		const char* q;
-		int         i;
-
-		if (!end)
-		{
-			end = p + strlen(p);
-		}
-
-		pl->score = atoi(p);
-		q = p;
-		while (q < end && *q != ' ')
-		{
-			q++;
-		}
-		pl->ping = (q < end) ? atoi(q + 1) : 0;
-
-		pl->name[0] = 0;
-		q = strchr(p, '"');
-		if (q && q < end)
-		{
-			q++;
-			for (i = 0; q + i < end && q[i] != '"' && i < (int)sizeof(pl->name) - 1; i++)
-			{
-				pl->name[i] = q[i];
-			}
-			pl->name[i] = 0;
-			bsv.numPlayers++;
-		}
-
-		if (!*end)
-		{
-			break;
-		}
-		p = end + 1;
-	}
-	BSV_AssignTeams();
 }
 
 static void BSV_StatusFrame(void)
@@ -410,7 +223,7 @@ static void BSV_StatusFrame(void)
 	}
 	if (trap_LAN_ServerStatus(bsv.statusAddr, status, sizeof(status)))
 	{
-		BSV_ParseStatus(status);
+		BEUI_Status_Parse(&bsv.status, status);
 		bsv.statusDone = qtrue;
 	}
 }
@@ -634,11 +447,11 @@ void BEUI_TeamBase(int team, vec3_t out)
 	vec4_t c;
 	char   dummy[64];
 
-	if (BEUI_ColorGet(team == BSV_TEAM_RED ? "cg_redTeamColor" : "cg_blueTeamColor", c, dummy, sizeof(dummy)))
+	if (BEUI_ColorGet(team == BEUI_TEAM_RED ? "cg_redTeamColor" : "cg_blueTeamColor", c, dummy, sizeof(dummy)))
 	{
 		VectorCopy(c, out);
 	}
-	else if (team == BSV_TEAM_RED)
+	else if (team == BEUI_TEAM_RED)
 	{
 		VectorSet(out, 1.0f, 0.0f, 0.0f);
 	}
@@ -652,7 +465,7 @@ void BEUI_TeamColors(int team, vec4_t text, vec4_t bg)
 {
 	vec3_t base;
 
-	if (team == BSV_TEAM_NONE)
+	if (team == BEUI_TEAM_NONE)
 	{
 		Vector4Set(text, 0.75f, 0.75f, 0.75f, 1.0f);
 		Vector4Set(bg, 0.5f, 0.5f, 0.5f, 0.22f);
@@ -669,11 +482,30 @@ void BEUI_TeamHeader(int team, int score, float x, float y, float w)
 
 	BEUI_TeamColors(team, fg, bg);
 	UIK_RoundRect(UIK_RR_ROW, x, y, w, BEUI_TEAM_HEAD_H, bg, NULL);
-	UIK_Text(x + 5.0f, y + BEUI_TEAM_HEAD_H * 0.5f, team == BSV_TEAM_RED ? "RED" : "BLUE", UIK_TEXT_SMALL, fg, UIK_VCENTER);
+	UIK_Text(x + 5.0f, y + BEUI_TEAM_HEAD_H * 0.5f, team == BEUI_TEAM_RED ? "RED" : "BLUE", UIK_TEXT_SMALL, fg, UIK_VCENTER);
 	if (score >= 0)
 	{
 		UIK_Text(x + w - 5.0f, y + BEUI_TEAM_HEAD_H * 0.5f, va("%d", score), UIK_TEXT_NORMAL, fg, UIK_ALIGN_RIGHT | UIK_VCENTER);
 	}
+}
+
+/* alpha of the rows drawn by BEUI_TeamRow (rows appearing one by one), 1 normally */
+static float beui_teamRowAlpha = 1.0f;
+
+void BEUI_TeamRowAlpha(float alpha)
+{
+	beui_teamRowAlpha = alpha;
+}
+
+static const float* BEUI_RowColor(const float* c, vec4_t out)
+{
+	if (beui_teamRowAlpha >= 1.0f)
+	{
+		return c;
+	}
+	Vector4Copy(c, out);
+	out[3] *= beui_teamRowAlpha;
+	return out;
 }
 
 /* icon 0: no place for it; extra (ping) goes after the score, at the right edge; may be NULL */
@@ -684,6 +516,7 @@ void BEUI_TeamRow(float x, float y, float w, qhandle_t icon, const char* name, c
 	const float sw = UIK_TextWidth(score, UIK_TEXT_SMALL);
 	const float nx = icon ? x + 13.0f : x + 4.0f;
 	float       ew = 0.0f;
+	vec4_t      ce, cn, cs;
 
 	if (own)
 	{
@@ -697,13 +530,13 @@ void BEUI_TeamRow(float x, float y, float w, qhandle_t icon, const char* name, c
 	{
 		ew = UIK_TextWidth("999", UIK_TEXT_SMALL) + 6.0f;   /* 3 digits: the score does not move with the ping */
 		UIK_Text(x + w - 2.0f, y + h * 0.5f, extra, UIK_TEXT_SMALL,
-		         extraColor ? extraColor : uik_theme.textDim, UIK_ALIGN_RIGHT | UIK_VCENTER);
+		         BEUI_RowColor(extraColor ? extraColor : uik_theme.textDim, ce), UIK_ALIGN_RIGHT | UIK_VCENTER);
 	}
 	UIK_PushClip(nx, y, x + w - 4.0f - sw - ew - nx, h);
-	UIK_Text(nx, y + h * 0.5f, name, UIK_TEXT_SMALL, uik_theme.text, UIK_VCENTER);
+	UIK_Text(nx, y + h * 0.5f, name, UIK_TEXT_SMALL, BEUI_RowColor(uik_theme.text, cn), UIK_VCENTER);
 	UIK_PopClip();
-	UIK_Text(x + w - 2.0f - ew, y + h * 0.5f, score, UIK_TEXT_SMALL, scored ? uik_theme.value : uik_theme.textDim,
-	         UIK_ALIGN_RIGHT | UIK_VCENTER);
+	UIK_Text(x + w - 2.0f - ew, y + h * 0.5f, score, UIK_TEXT_SMALL,
+	         BEUI_RowColor(scored ? uik_theme.value : uik_theme.textDim, cs), UIK_ALIGN_RIGHT | UIK_VCENTER);
 }
 
 /* --------------------------------------------------------------------- */
@@ -771,62 +604,6 @@ float BEUI_CardTiles(const beuiCardTile_t* tiles, int n, float x, float y, float
 	return y + BEUI_CARD_TILE_H + 6.0f;
 }
 
-/* players of a team (or all: team < 0), by score, while they fit above bottom */
-static int bsv_order[BSV_MAX_PLAYERS];
-
-static int QDECL BSV_ScoreCompare(const void* a, const void* b)
-{
-	const int ia = *(const int*)a;
-	const int ib = *(const int*)b;
-
-	if (bsv.players[ia].score != bsv.players[ib].score)
-	{
-		return bsv.players[ib].score - bsv.players[ia].score;
-	}
-	return ia - ib;
-}
-
-static float BSV_PlayerRows(int team, float x, float y, float w, float bottom, int* hidden)
-{
-	int i, n = 0;
-
-	for (i = 0; i < bsv.numPlayers; i++)
-	{
-		if (team < 0 || bsv.players[i].team == team)
-		{
-			bsv_order[n++] = i;
-		}
-	}
-	qsort(bsv_order, n, sizeof(bsv_order[0]), BSV_ScoreCompare);
-	for (i = 0; i < n; i++)
-	{
-		const beuiStatusPlayer_t* pl = &bsv.players[bsv_order[i]];
-		char   score[16];
-		char   ping[16];
-		vec4_t pc;
-
-		if (y + BEUI_TEAM_ROW_H > bottom)
-		{
-			*hidden += n - i;
-			break;
-		}
-		Com_sprintf(score, sizeof(score), "%d", pl->score);
-		if (pl->ping)
-		{
-			Com_sprintf(ping, sizeof(ping), "%d", pl->ping);
-		}
-		else
-		{
-			Q_strncpyz(ping, "bot", sizeof(ping));
-		}
-		BEUI_PingColor(pl->ping, pc);
-		pc[3] *= 0.75f;
-		BEUI_TeamRow(x, y, w, 0, pl->name, score, qtrue, ping, pc, qfalse);
-		y += BEUI_TEAM_ROW_H;
-	}
-	return y;
-}
-
 /* --------------------------------------------------------------------- */
 /* side panel                                                            */
 /* --------------------------------------------------------------------- */
@@ -886,7 +663,6 @@ static void BSV_DrawSide(float x, float y, float w, float h)
 	const beuiServer_t* s;
 	uikRect_t r;
 	float     cy;
-	int       i;
 
 	UIK_RoundRect(UIK_RR_PANEL, x, y, w, h, uik_theme.panelBg, NULL);
 
@@ -938,21 +714,9 @@ static void BSV_DrawSide(float x, float y, float w, float h)
 		{
 			Q_strncpyz(limit, "-", sizeof(limit));
 		}
-		else if (bsv.timelimit > 0)
-		{
-			Com_sprintf(limit, sizeof(limit), "%d min", bsv.timelimit);
-		}
-		else if (s->gametype >= GT_CTF && bsv.capturelimit > 0)
-		{
-			Com_sprintf(limit, sizeof(limit), "%d caps", bsv.capturelimit);
-		}
-		else if (bsv.fraglimit > 0)
-		{
-			Com_sprintf(limit, sizeof(limit), "%d frags", bsv.fraglimit);
-		}
 		else
 		{
-			Q_strncpyz(limit, "none", sizeof(limit));
+			BEUI_Status_Limit(&bsv.status, s->gametype, limit, sizeof(limit));
 		}
 		tiles[0].label = "players";
 		tiles[0].value = players;
@@ -972,8 +736,6 @@ static void BSV_DrawSide(float x, float y, float w, float h)
 		const float pw = w - 16.0f;
 		const float bottom = y + h - 28.0f - 11.0f;   /* above the buttons, room for "+N more" */
 		const char* msg = NULL;
-		int         hidden = 0;
-		int         spectators = 0;
 
 		if (Q_stricmp(bsv.statusAddr, s->addr))
 		{
@@ -988,7 +750,7 @@ static void BSV_DrawSide(float x, float y, float w, float h)
 		{
 			msg = "no answer";
 		}
-		else if (!bsv.numPlayers)
+		else if (!bsv.status.numPlayers)
 		{
 			msg = "empty";
 		}
@@ -997,49 +759,9 @@ static void BSV_DrawSide(float x, float y, float w, float h)
 		{
 			UIK_Text(px, cy + 5.0f, msg, UIK_TEXT_SMALL, uik_theme.textDim, UIK_VCENTER);
 		}
-		else if (bsv.teamMode)
-		{
-			const float cw = (pw - 6.0f) * 0.5f;
-			float       yr, yb;
-
-			BEUI_TeamHeader(BSV_TEAM_RED, bsv.teamScore[BSV_TEAM_RED], px, cy, cw);
-			BEUI_TeamHeader(BSV_TEAM_BLUE, bsv.teamScore[BSV_TEAM_BLUE], px + cw + 6.0f, cy, cw);
-			yr = BSV_PlayerRows(BSV_TEAM_RED, px, cy + BEUI_TEAM_HEAD_H + 2.0f, cw, bottom, &hidden);
-			yb = BSV_PlayerRows(BSV_TEAM_BLUE, px + cw + 6.0f, cy + BEUI_TEAM_HEAD_H + 2.0f, cw, bottom, &hidden);
-			cy = yr > yb ? yr : yb;
-			for (i = 0; i < bsv.numPlayers; i++)
-			{
-				if (bsv.players[i].team == BSV_TEAM_NONE)
-				{
-					spectators++;
-				}
-			}
-		}
 		else
 		{
-			uikRect_t tr;
-
-			tr.x = px;
-			tr.y = cy;
-			tr.w = pw;
-			tr.h = 12.0f;
-			BEUI_DrawGroupTitle("PLAYERS", &tr);
-			cy = BSV_PlayerRows(-1, px, cy + 14.0f, pw, bottom, &hidden);
-		}
-		if (hidden || spectators)
-		{
-			char more[64];
-
-			more[0] = 0;
-			if (hidden)
-			{
-				Q_strcat(more, sizeof(more), va("+%d more   ", hidden));
-			}
-			if (spectators)
-			{
-				Q_strcat(more, sizeof(more), va("%d spectator%s", spectators, spectators > 1 ? "s" : ""));
-			}
-			UIK_Text(px, cy + 6.0f, more, UIK_TEXT_SMALL, uik_theme.textDim, UIK_VCENTER);
+			BEUI_Status_DrawPlayers(&bsv.status, px, cy, pw, bottom, 0.0f);
 		}
 	}
 

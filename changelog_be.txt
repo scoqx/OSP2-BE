@@ -1187,3 +1187,10 @@ SuperHUD:
   + q3dm0 fix
   + Team task support
   + Smooth global team wallhack
+
+30.11.2026 be v1.10d
++ cg_exec_weapons fix (after respawn)
++ Favourite servers: player list
++ Team select window fixes
++ Empty player name fix
++ Mouse acceleration in menu settings

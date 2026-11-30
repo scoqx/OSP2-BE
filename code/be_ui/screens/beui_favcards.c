@@ -5,7 +5,8 @@ beui_favcards.c - first favourite servers as cards in the main menu
 The first BEUI_FAVCARDS favourites (cvars server1..server32, same list as
 the browser) are pinged through the engine favourite list and drawn as
 cards: rounded outline, levelshot, name + ping / gametype + players / map.
-A click connects.
+A click connects; the arrow under the player count drops the card down with
+the players of the server (by team, asked again while it is open).
 
 The last answers are kept in archived cvars (ui_beFavCache1..3), so the cards
 are on screen right away. They are pinged only once per game launch and again
@@ -280,79 +281,22 @@ qboolean BEUI_FavCards_Pinging(void)
 }
 
 
-/* status line: \key\value...\\<score> <ping> "<name>"\... (see beui_servers.c) */
-static void BFC_ParseStatus(beuiFavCard_t* card, const char* status)
+/* status answers: read the same way as in the browser */
+static beuiSrvStatus_t bfc_status;
+
+/* best player / team scores of the card from a status answer */
+static void BFC_ApplyStatus(beuiFavCard_t* card, const beuiSrvStatus_t* st)
 {
-	static char info[BIG_INFO_STRING];
-	const char* p = status;
-	const char* v;
-	int         len;
+	int top = BEUI_Status_Top(st);
 
 	card->haveStatus = qtrue;
+	card->scoreRed = st->teamScore[BEUI_TEAM_RED];
+	card->scoreBlue = st->teamScore[BEUI_TEAM_BLUE];
 	card->topName[0] = 0;
-	card->scoreRed = card->scoreBlue = -1;
-
-	while (*p == '\\' && p[1] && p[1] != '\\')
+	if (top >= 0)
 	{
-		p = strchr(p + 1, '\\');
-		if (!p || !(p = strchr(p + 1, '\\')))
-		{
-			p = status + strlen(status);
-			break;
-		}
-	}
-
-	len = (int)(p - status);
-	if (len >= (int)sizeof(info))
-	{
-		len = sizeof(info) - 1;
-	}
-	memcpy(info, status, len);
-	info[len] = 0;
-	v = Info_ValueForKey(info, "Score_Red");
-	if (v[0])
-	{
-		card->scoreRed = atoi(v);
-	}
-	v = Info_ValueForKey(info, "Score_Blue");
-	if (v[0])
-	{
-		card->scoreBlue = atoi(v);
-	}
-
-	if (p[0] != '\\' || p[1] != '\\')
-	{
-		return;
-	}
-	p += 2;
-	while (*p)
-	{
-		const char* end = strchr(p, '\\');
-		const char* q;
-		int         score;
-		int         i;
-
-		if (!end)
-		{
-			end = p + strlen(p);
-		}
-		score = atoi(p);
-		q = strchr(p, '"');
-		if (q && q < end && (!card->topName[0] || score > card->topScore))
-		{
-			q++;
-			for (i = 0; q + i < end && q[i] != '"' && i < (int)sizeof(card->topName) - 1; i++)
-			{
-				card->topName[i] = q[i];
-			}
-			card->topName[i] = 0;
-			card->topScore = score;
-		}
-		if (!*end)
-		{
-			break;
-		}
-		p = end + 1;
+		Q_strncpyz(card->topName, st->players[top].name, sizeof(card->topName));
+		card->topScore = st->players[top].score;
 	}
 }
 
@@ -375,7 +319,8 @@ static void BFC_StatusFrame(void)
 		}
 		else if (trap_LAN_ServerStatus(card->addr, status, sizeof(status)))
 		{
-			BFC_ParseStatus(card, status);
+			BEUI_Status_Parse(&bfc_status, status);
+			BFC_ApplyStatus(card, &bfc_status);
 			card->statusWanted = qfalse;
 			BFC_SaveCard(i);
 		}
@@ -470,45 +415,395 @@ static void BFC_Frame(void)
 	}
 }
 
-static void BFC_DrawCard(beuiFavCard_t* card, int index, const uikRect_t* r)
-{
-	const beuiServer_t* s = &card->info;
-	uikRect_t   shot;
-	uikId_t     id;
-	qboolean    hot;
-	float       tx;
-	float       tw;
-	float       lineH;
-	vec4_t      pingColor;
-	const char* status;
 
-	id = UIK_Id(va("favcard%d", index));
-	/* mouse only: the main menu list owns the arrows there */
-	if (UIK_Click(id, r))
+/* --------------------------------------------------------------------- */
+/* players: the arrow under the player count drops the card down         */
+/* --------------------------------------------------------------------- */
+
+/*
+The open card grows down over the cards under it and lists the players by
+team as in the browser (only the players: the rest is on the card). Asked
+when it opens and again every few seconds while it stays open; the answer
+also updates the card (players, map, best player / scores). The arrow
+again, a press outside or Escape folds it.
+
+The open card takes its clicks in the cards pass (before the menu list,
+the model and the footer: the first widget pressed wins) and is drawn by
+BEUI_FavCards_DrawOpen after all of them, on top.
+*/
+
+#define BFP_STATUS_MS   3000     /* wait for the answer */
+#define BFP_REFRESH_MS  5000     /* ask again while the card is open */
+#define BFP_PAD         5.0f
+#define BFP_BOTTOM      474.0f   /* the open part ends above this */
+#define BFP_BG_TINT     0.06f    /* fill under the players: the menu panel color (theme color * this) */
+#define BFP_BG_ALPHA    0.9f
+#define BFP_OPEN_MS     90.0f    /* the open part goes to its height with this time constant */
+#define BFC_ARROW_W     14.0f
+#define BFC_ARROW_ICON  9.0f
+
+/* rows t1..t2 of the card frame picture */
+static void BFC_FramePart(float x, float y, float w, float h, float t1, float t2, const float* color)
+{
+	if (h <= 0.0f)
+	{
+		return;
+	}
+	UI_AdjustFrom640(&x, &y, &w, &h);
+	trap_R_SetColor(color);
+	UI_OSPDrawPic(x, y, w, h, 0.0f, t1, 1.0f, t2, bfc.frame);
+	trap_R_SetColor(NULL);
+}
+
+static struct
+{
+	qboolean        open;
+	char            addr[MAX_ADDRESSLENGTH_BEUI];
+	beuiSrvStatus_t status;
+	qboolean        have;          /* status holds an answer */
+	qboolean        waiting;
+	qboolean        failed;        /* the last request got no answer */
+	int             deadline;
+	int             nextAt;        /* next request */
+
+	/* this frame: set by the cards pass for BEUI_FavCards_DrawOpen */
+	int             drawIndex;     /* -1: nothing to draw */
+	uikRect_t       card;
+	float           extH;          /* height of the players part under the card, as drawn now */
+	float           targetH;       /* its full height (the players are laid out for it) */
+	float           curH;          /* animated height: grows to targetH */
+	int             animTime;      /* uis.realtime of the last step */
+} bfp;
+
+static beuiFavCard_t* BFP_Card(int* index)
+{
+	int i;
+
+	for (i = 0; i < bfc.count; i++)
+	{
+		if (!Q_stricmp(bfc.cards[i].addr, bfp.addr))
+		{
+			*index = i;
+			return &bfc.cards[i];
+		}
+	}
+	return NULL;
+}
+
+/* a free engine slot for this address, then getstatus is sent (no console
+   print as with the serverstatus command; the same as the connect screen) */
+static void BFP_Request(void)
+{
+	static char status[BIG_INFO_STRING];
+
+	trap_LAN_ServerStatus(NULL, NULL, 0);
+	trap_LAN_ServerStatus(bfp.addr, status, sizeof(status));
+	bfp.waiting = qtrue;
+	bfp.deadline = uis.realtime + BFP_STATUS_MS;
+}
+
+static void BFP_Frame(void)
+{
+	static char    status[BIG_INFO_STRING];
+	beuiFavCard_t* card;
+	int            index;
+
+	if (!bfp.open)
+	{
+		return;
+	}
+	/* uis.realtime starts from 0 again when the UI is reloaded */
+	if (bfp.nextAt > uis.realtime + BFP_REFRESH_MS || bfp.deadline > uis.realtime + BFP_STATUS_MS)
+	{
+		bfp.nextAt = uis.realtime;
+		bfp.waiting = qfalse;
+	}
+	if (!bfp.waiting)
+	{
+		if (uis.realtime >= bfp.nextAt)
+		{
+			BFP_Request();
+		}
+		return;
+	}
+	if (uis.realtime > bfp.deadline)
+	{
+		bfp.waiting = qfalse;
+		bfp.failed = qtrue;   /* an older answer stays on screen */
+		bfp.nextAt = uis.realtime + BFP_REFRESH_MS;
+		return;
+	}
+	if (!trap_LAN_ServerStatus(bfp.addr, status, sizeof(status)))
+	{
+		return;
+	}
+	BEUI_Status_Parse(&bfp.status, status);
+	bfp.have = qtrue;
+	bfp.failed = qfalse;
+	bfp.waiting = qfalse;
+	bfp.nextAt = uis.realtime + BFP_REFRESH_MS;
+
+	card = BFP_Card(&index);
+	if (card)
+	{
+		BFC_ApplyStatus(card, &bfp.status);
+		if (card->info.valid)
+		{
+			card->info.clients = bfp.status.numPlayers;
+			if (bfp.status.map[0])
+			{
+				Q_strncpyz(card->info.map, bfp.status.map, sizeof(card->info.map));
+			}
+			if (bfp.status.maxClients > 0)
+			{
+				card->info.maxClients = bfp.status.maxClients;
+			}
+		}
+		BFC_SaveCard(index);
+	}
+}
+
+static qboolean BFP_IsOpen(const beuiFavCard_t* card)
+{
+	return (bfp.open && !Q_stricmp(bfp.addr, card->addr)) ? qtrue : qfalse;
+}
+
+static void BFP_Toggle(const beuiFavCard_t* card)
+{
+	if (BFP_IsOpen(card))
+	{
+		bfp.open = qfalse;
+		trap_S_StartLocalSound(menu_out_sound, CHAN_LOCAL_SOUND);
+		return;
+	}
+	memset(&bfp, 0, sizeof(bfp));
+	bfp.drawIndex = -1;
+	bfp.open = qtrue;
+	bfp.animTime = uis.realtime;
+	Q_strncpyz(bfp.addr, card->addr, sizeof(bfp.addr));
+	BFP_Request();
+	trap_S_StartLocalSound(menu_move_sound, CHAN_LOCAL_SOUND);
+}
+
+/* qtrue if a card was open */
+qboolean BEUI_FavCards_Fold(qboolean sound)
+{
+	if (!bfp.open)
+	{
+		return qfalse;
+	}
+	bfp.open = qfalse;
+	if (sound)
+	{
+		trap_S_StartLocalSound(menu_out_sound, CHAN_LOCAL_SOUND);
+	}
+	return qtrue;
+}
+
+static const char* BFP_Message(void)
+{
+	if (!bfp.have)
+	{
+		return bfp.failed ? "no answer" : "...";
+	}
+	if (!bfp.status.numPlayers)
+	{
+		return "empty";
+	}
+	return NULL;
+}
+
+/* players part under a card whose bottom is at y */
+static float BFP_ExtHeight(float y)
+{
+	float h = BFP_PAD * 2.0f + (BFP_Message() ? 12.0f : BEUI_Status_PlayersHeight(&bfp.status));
+
+	if (y + h > BFP_BOTTOM)
+	{
+		h = BFP_BOTTOM - y;
+	}
+	return h;
+}
+
+/* height of the open part this frame: goes smoothly to target (opening, and
+   when the answer comes with more rows than "...") */
+static float BFP_AnimHeight(float target)
+{
+	float dt = (float)(uis.realtime - bfp.animTime);
+	float k;
+
+	bfp.animTime = uis.realtime;
+	if (dt < 0.0f || dt > 200.0f)
+	{
+		dt = 16.0f;   /* UI reloaded or a long frame: one usual step */
+	}
+	k = dt / (BFP_OPEN_MS + dt);
+	bfp.curH += (target - bfp.curH) * k;
+	if (bfp.curH > target - 0.5f && bfp.curH < target + 0.5f)
+	{
+		bfp.curH = target;
+	}
+	if (bfp.curH < 1.0f)
+	{
+		bfp.curH = 1.0f;   /* > 0: drawn open from the first frame */
+	}
+	return bfp.curH;
+}
+
+/* --------------------------------------------------------------------- */
+/* cards                                                                 */
+/* --------------------------------------------------------------------- */
+
+typedef struct
+{
+	uikRect_t shot;
+	uikRect_t arrow;
+	float     tx;
+	float     tw;
+	float     lineH;
+	uikId_t   id;
+	uikId_t   arrowId;
+} bfcLayout_t;
+
+static void BFC_Layout(int index, const uikRect_t* r, bfcLayout_t* l)
+{
+	/* levelshot, 4:3 */
+	l->shot.h = r->h - 8.0f;
+	l->shot.w = l->shot.h * 4.0f / 3.0f;
+	l->shot.x = r->x + 4.0f;
+	l->shot.y = r->y + 4.0f;
+
+	/* three lines */
+	l->tx = l->shot.x + l->shot.w + 6.0f;
+	l->tw = r->x + r->w - 6.0f - l->tx;
+	l->lineH = l->shot.h / 3.0f;
+
+	/* players arrow: line 3, under the player count */
+	l->arrow.w = BFC_ARROW_W;
+	l->arrow.h = l->lineH - 2.0f;
+	l->arrow.x = l->tx + l->tw - l->arrow.w;
+	l->arrow.y = l->shot.y + l->lineH * 2.5f - l->arrow.h * 0.5f;
+
+	l->id = UIK_Id(va("favcard%d", index));
+	l->arrowId = UIK_Id(va("favarrow%d", index));
+}
+
+/* mouse only (the main menu list owns the keyboard there). The arrow is taken
+   before the card (the first widget pressed wins), else it would connect */
+static void BFC_CardInput(beuiFavCard_t* card, const uikRect_t* r, const bfcLayout_t* l)
+{
+	if (UIK_Click(l->arrowId, &l->arrow))
+	{
+		BFP_Toggle(card);
+	}
+	if (UIK_Click(l->id, r))
 	{
 		trap_S_StartLocalSound(menu_in_sound, CHAN_LOCAL_SOUND);
 		trap_Cmd_ExecuteText(EXEC_APPEND, va("connect %s\n", card->addr));
 	}
-	hot = UIK_IsHot(id) || UIK_IsActive(id);
+}
 
-	UIK_Image(bfc.frame, r->x, r->y, r->w, r->h, UIK_HOT(hot, uik_theme.accent));
+/* corner radius of the card picture (menucard.tga: 16 px of 1024 x 184) */
+#define BFC_FRAME_RAD_S (16.0f / 1024.0f)
+#define BFC_FRAME_RAD_T (16.0f / 184.0f)
 
-	/* levelshot, 4:3 */
-	shot.h = r->h - 8.0f;
-	shot.w = shot.h * 4.0f / 3.0f;
-	shot.x = r->x + 4.0f;
-	shot.y = r->y + 4.0f;
+/*
+Under the players of the open card r: from the card bottom to the frame bottom,
+the bottom corners rounded as the frame. One rect per corner row and one for
+the rest: none overlap, so the alpha is the same everywhere.
+*/
+static void BFC_FillUnder(const uikRect_t* r, float extH)
+{
+	const float radX = r->w * BFC_FRAME_RAD_S;
+	const float radY = r->h * BFC_FRAME_RAD_T;
+	const float top = r->y + r->h;
+	const float bottom = top + extH - 1.0f;                 /* the frame ends at top + extH */
+	const float body = (bottom - radY > top) ? bottom - radY : top;   /* corner rows start here */
+	vec4_t      c;
+	float       y;
+
+	c[0] = uis.themeColor2[0] * BFP_BG_TINT;
+	c[1] = uis.themeColor2[1] * BFP_BG_TINT;
+	c[2] = uis.themeColor2[2] * BFP_BG_TINT;
+	c[3] = BFP_BG_ALPHA;
+
+	UIK_FillRect(r->x + 1.0f, top, r->w - 2.0f, body - top, c);
+	for (y = body; y < bottom; y += 1.0f)
+	{
+		float h = (y + 1.0f > bottom) ? bottom - y : 1.0f;
+		float d = (y + h * 0.5f - body) / radY;               /* 0 at the corner top, 1 at the bottom */
+		float inset;
+
+		if (d > 1.0f)
+		{
+			d = 1.0f;
+		}
+		inset = radX * (1.0f - (float)sqrt(1.0f - d * d));
+		if (inset < 1.0f)
+		{
+			inset = 1.0f;
+		}
+		UIK_FillRect(r->x + inset, y, r->w - inset * 2.0f, h, c);
+	}
+}
+
+/* mouse over the open card or its players (this frame) */
+static qboolean BFP_UnderOpen(void)
+{
+	const float mx = UIK_MouseX();
+	const float my = UIK_MouseY();
+
+	return (mx >= bfp.card.x && mx < bfp.card.x + bfp.card.w &&
+	        my >= bfp.card.y && my < bfp.card.y + bfp.card.h + bfp.extH) ? qtrue : qfalse;
+}
+
+/* extH > 0: the card is open, the players under it */
+static void BFC_CardPaint(beuiFavCard_t* card, const uikRect_t* r, const bfcLayout_t* l, float extH)
+{
+	const beuiServer_t* s = &card->info;
+	const float         tx = l->tx;
+	const float         tw = l->tw;
+	const float         lineH = l->lineH;
+	const uikRect_t*    shot = &l->shot;
+	const uikRect_t*    arrow = &l->arrow;
+	qboolean            hot;
+	qboolean            arrowHot;
+	vec4_t              pingColor;
+	const char*         status;
+
+	/* hovered again after the card (and, for the open one, after what is under it):
+	   the arrow under the mouse, not the card */
+	UIK_Hover(l->id, r);
+	UIK_Hover(l->arrowId, arrow);
+	hot = UIK_IsHot(l->id) || UIK_IsActive(l->id);
+	arrowHot = UIK_IsHot(l->arrowId) || UIK_IsActive(l->arrowId);
+
+	if (extH > 0.0f)
+	{
+		/* the card frame grown down round its players: the top and bottom halves of
+		   the picture as on a closed card (the same corners), its middle row stretched
+		   between them; the same color as closed. Under the players (not under the
+		   card) the menu panel color, over the cards and the footer under it */
+		const float  half = r->h * 0.5f;
+		const float* fc = UIK_HOT(hot, uik_theme.accent);
+
+		BFC_FillUnder(r, extH);
+
+		BFC_FramePart(r->x, r->y, r->w, half, 0.0f, 0.5f, fc);
+		BFC_FramePart(r->x, r->y + half, r->w, extH, 0.5f, 0.5f, fc);
+		BFC_FramePart(r->x, r->y + half + extH, r->w, half, 0.5f, 1.0f, fc);
+	}
+	else
+	{
+		UIK_Image(bfc.frame, r->x, r->y, r->w, r->h, UIK_HOT(hot, uik_theme.accent));
+	}
+
 	if (s->valid && Q_stricmp(card->shotMap, s->map))
 	{
 		Q_strncpyz(card->shotMap, s->map, sizeof(card->shotMap));
 		card->shot = trap_R_RegisterShaderNoMip(va("levelshots/%s", s->map));
 	}
-	UIK_Image(card->shot ? card->shot : bfc.unknownMap, shot.x, shot.y, shot.w, shot.h, NULL);
-
-	/* three lines */
-	tx = shot.x + shot.w + 6.0f;
-	tw = r->x + r->w - 6.0f - tx;
-	lineH = shot.h / 3.0f;
+	UIK_Image(card->shot ? card->shot : bfc.unknownMap, shot->x, shot->y, shot->w, shot->h, NULL);
 
 	UIK_PushClip(tx, r->y, tw, r->h);
 	if (s->valid)
@@ -518,14 +813,14 @@ static void BFC_DrawCard(beuiFavCard_t* card, int index, const uikRect_t* r)
 		float       pw = UIK_TextWidth(pl, UIK_TEXT_SMALL);
 
 		BEUI_PingColor(s->ping, pingColor);
-		UIK_Text(tx + tw, shot.y + lineH * 0.5f, pl, UIK_TEXT_SMALL, pingColor, UIK_ALIGN_RIGHT | UIK_VCENTER);
+		UIK_Text(tx + tw, shot->y + lineH * 0.5f, pl, UIK_TEXT_SMALL, pingColor, UIK_ALIGN_RIGHT | UIK_VCENTER);
 		UIK_PushClip(tx, r->y, tw - pw - 6.0f, r->h);
-		UIK_Text(tx, shot.y + lineH * 0.5f, s->name, UIK_TEXT_LARGE, UIK_HOT(hot, colorWhite), UIK_VCENTER | UIK_SHADOW);
+		UIK_Text(tx, shot->y + lineH * 0.5f, s->name, UIK_TEXT_LARGE, UIK_HOT(hot, colorWhite), UIK_VCENTER | UIK_SHADOW);
 		UIK_PopClip();
 
 		/* line 2: gametype left, best player / team scores centered, players right */
 		{
-			float       y2 = shot.y + lineH * 1.5f;
+			float       y2 = shot->y + lineH * 1.5f;
 			float       cx = tx + tw * 0.5f;
 			const char* t;
 
@@ -557,35 +852,149 @@ static void BFC_DrawCard(beuiFavCard_t* card, int index, const uikRect_t* r)
 			}
 		}
 
-		/* line 3: map */
-		UIK_Text(tx, shot.y + lineH * 2.5f, s->map, UIK_TEXT_SMALL, uik_theme.textDim, UIK_VCENTER);
+		/* line 3: map, the players arrow on the right */
+		UIK_PushClip(tx, r->y, arrow->x - 4.0f - tx, r->h);
+		UIK_Text(tx, shot->y + lineH * 2.5f, s->map, UIK_TEXT_SMALL, uik_theme.textDim, UIK_VCENTER);
+		UIK_PopClip();
 	}
 	else
 	{
-		UIK_Text(tx, shot.y + lineH * 0.5f, card->addr, UIK_TEXT_LARGE, UIK_HOT(hot, colorWhite), UIK_VCENTER | UIK_SHADOW);
+		UIK_Text(tx, shot->y + lineH * 0.5f, card->addr, UIK_TEXT_LARGE, UIK_HOT(hot, colorWhite), UIK_VCENTER | UIK_SHADOW);
 		status = BEUI_FavCards_Pinging() ? "pinging..." : "no answer";
-		UIK_Text(tx, shot.y + lineH * 1.5f, status, UIK_TEXT_SMALL, uik_theme.textDim, UIK_VCENTER);
+		UIK_Text(tx, shot->y + lineH * 1.5f, status, UIK_TEXT_SMALL, uik_theme.textDim, UIK_VCENTER);
 	}
 	UIK_PopClip();
+
+	/* ui_themeColor2, ui_selectionColor under the mouse */
+	if (arrowHot || extH > 0.0f)
+	{
+		UIK_RoundRect(UIK_RR_ROW, arrow->x, arrow->y, arrow->w, arrow->h, uik_theme.fieldBg, NULL);
+	}
+	UIK_Icon(extH > 0.0f ? UIK_ICON_CHEVRON_UP : UIK_ICON_CHEVRON_DOWN,
+	         arrow->x + (arrow->w - BFC_ARROW_ICON) * 0.5f, arrow->y + (arrow->h - BFC_ARROW_ICON) * 0.5f,
+	         BFC_ARROW_ICON, BFC_ARROW_ICON, UIK_HOT(arrowHot, uik_theme.accent));
+	/* not for an arrow hidden under the open card */
+	if (extH > 0.0f || bfp.drawIndex < 0 || !BFP_UnderOpen())
+	{
+		UIK_TooltipArea(arrow, extH > 0.0f ? "Hide the players" : "Players on this server");
+	}
+
+	/* the players, under a line */
+	if (extH > 0.0f)
+	{
+		const float px = r->x + 8.0f;
+		const float pw = r->w - 16.0f;
+		const float py = r->y + r->h;
+		const char* msg = BFP_Message();
+
+		UIK_FillRect(px, py, pw, 1.0f, uik_theme.panelBorder);
+		UIK_PushClip(r->x, py, r->w, extH);
+		if (msg)
+		{
+			UIK_Text(px, py + BFP_PAD + 6.0f, msg, UIK_TEXT_SMALL, uik_theme.textDim, UIK_VCENTER);
+		}
+		else
+		{
+			/* room for the "+N more" line under the rows */
+			/* laid out for the full height; while it grows the names fade in at its edge */
+			BEUI_Status_DrawPlayers(&bfp.status, px, py + BFP_PAD, pw, py + bfp.targetH - BFP_PAD - 11.0f,
+			                        extH < bfp.targetH ? py + extH : 0.0f);
+		}
+		UIK_PopClip();
+	}
 }
 
 void BEUI_FavCards_Draw(float x, float y, float w, float h)
 {
-	uikRect_t r;
-	int       i;
+	uikRect_t   r;
+	bfcLayout_t l;
+	int         open = -1;
+	int         i;
 
+	bfp.drawIndex = -1;
 	BFC_Frame();
+	BFP_Frame();
 	if (!bfc.count)
 	{
+		bfp.open = qfalse;
 		return;
 	}
 
 	r.x = x;
 	r.w = w;
 	r.h = (h - BFC_GAP * (BEUI_FAVCARDS - 1)) / BEUI_FAVCARDS;
+
+	if (bfp.open && BFP_Card(&open))
+	{
+		uikRect_t ext;
+
+		r.y = y + open * (r.h + BFC_GAP);
+		ext.x = r.x;
+		ext.y = r.y + r.h;
+		ext.w = r.w;
+		bfp.targetH = BFP_ExtHeight(ext.y);
+		ext.h = BFP_AnimHeight(bfp.targetH);
+
+		/* a press outside the open card folds it (it still goes where it was made) */
+		if (UIK_MousePressed(0) &&
+		        (UIK_MouseX() < r.x || UIK_MouseX() >= r.x + r.w || UIK_MouseY() < r.y || UIK_MouseY() >= ext.y + ext.h))
+		{
+			bfp.open = qfalse;
+			open = -1;
+		}
+		else
+		{
+			/* the open card first; its players part takes the presses over the cards under it */
+			BFC_Layout(open, &r, &l);
+			BFC_CardInput(&bfc.cards[open], &r, &l);
+			UIK_Click(UIK_Id("favplayers"), &ext);
+			bfp.drawIndex = open;
+			bfp.card = r;
+			bfp.extH = ext.h;
+		}
+	}
+	else
+	{
+		bfp.open = qfalse;
+		open = -1;
+	}
+
 	for (i = 0; i < bfc.count; i++)
 	{
 		r.y = y + i * (r.h + BFC_GAP);
-		BFC_DrawCard(&bfc.cards[i], i, &r);
+		/* the open one is drawn later, over the others */
+		if (i == open)
+		{
+			continue;
+		}
+		BFC_Layout(i, &r, &l);
+		BFC_CardInput(&bfc.cards[i], &r, &l);
+		BFC_CardPaint(&bfc.cards[i], &r, &l, 0.0f);
 	}
+}
+
+/* the open card with its players, over everything of the menu */
+void BEUI_FavCards_DrawOpen(void)
+{
+	bfcLayout_t l;
+
+	if (bfp.drawIndex < 0 || bfp.drawIndex >= bfc.count)
+	{
+		return;
+	}
+	/* folded by its arrow this frame: drawn as the others */
+	BFC_Layout(bfp.drawIndex, &bfp.card, &l);
+	if (bfp.open)
+	{
+		uikRect_t ext;
+
+		/* hovered last: not a card hidden under it */
+		ext.x = bfp.card.x;
+		ext.y = bfp.card.y + bfp.card.h;
+		ext.w = bfp.card.w;
+		ext.h = bfp.extH;
+		UIK_Hover(UIK_Id("favplayers"), &ext);
+	}
+	BFC_CardPaint(&bfc.cards[bfp.drawIndex], &bfp.card, &l, bfp.open ? bfp.extH : 0.0f);
+	bfp.drawIndex = -1;
 }

@@ -151,6 +151,7 @@ static void BEUI_Main_Init(void)
 	beui_mainBgM = trap_R_RegisterShaderNoMip(BEUI_MAIN_BG_M_SHADER);
 	beui_mainReload = trap_R_RegisterShaderNoMip(BEUI_MAIN_RELOAD_SHADER);
 	beui_mainReloadRing = trap_R_RegisterShaderNoMip(BEUI_MAIN_RELOAD_RING);
+	BEUI_FavCards_Fold(qfalse);
 	BEUI_FavCards_Open();
 }
 
@@ -247,6 +248,9 @@ static void BEUI_Main_DrawFooter(void)
 
 static void BEUI_Main_Draw(void)
 {
+	uikRect_t reload;
+	qboolean  cardsShown = qfalse;
+
 	/* items follow the left edge, the model the right one (wide screens) */
 	beui_mainList.x = (int)(BEUI_X0() + 36.0f);
 	BEUI_Main_UpdateItems();
@@ -278,20 +282,25 @@ static void BEUI_Main_Draw(void)
 		{
 			const float cardX = bgX + BEUI_MAIN_CARDS_X;
 			const float cardY = BEUI_MAIN_BG_Y + BEUI_MAIN_CARDS_PAD;
-			uikRect_t   reload;
 
 			BEUI_Main_ReloadRect(cardX, cardY, &reload);
 			BEUI_Main_ReloadClick(&reload);
 			BEUI_FavCards_Draw(cardX, cardY,
 			                   BEUI_MAIN_BG_W - BEUI_MAIN_CARDS_X - BEUI_MAIN_CARDS_PAD - 2.0f,
 			                   bgH - BEUI_MAIN_CARDS_PAD * 2.0f);
-			BEUI_Main_DrawReload(&reload);
+			cardsShown = qtrue;   /* the reload button is drawn last: over an open card */
 		}
 	}
 	/* before the model: on 4:3 its grab area reaches the lines, the first one takes the click */
 	BEUI_Main_DrawFooter();
 	BEUI_DrawPlayerPreview(BEUI_ModelX(), BEUI_MODEL_Y, BEUI_ModelW(), BEUI_MODEL_H);
 	BEUI_ListDraw(&beui_mainList);
+	/* a favourite card opened down with its players: over the items, the model and the footer */
+	BEUI_FavCards_DrawOpen();
+	if (cardsShown)
+	{
+		BEUI_Main_DrawReload(&reload);
+	}
 }
 
 static qboolean BEUI_Main_Key(int key, qboolean down)
@@ -300,6 +309,10 @@ static qboolean BEUI_Main_Key(int key, qboolean down)
 	   reset the model and play the out sound); the servers are refreshed by the reload icon */
 	if (key == K_ESCAPE)
 	{
+		if (down)
+		{
+			BEUI_FavCards_Fold(qtrue);   /* an open favourite card folds */
+		}
 		return qtrue;
 	}
 	return BEUI_ListKey(&beui_mainList, key, down);

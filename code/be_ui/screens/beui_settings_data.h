@@ -36,7 +36,9 @@ typedef enum
 	BES_RECT,        /* HUD window "x y w h" + SET: layout editor (beui_layout.c), cvar = element id */
 	BES_SIZEPART,    /* one number (part 0 - W, 1 - H) of a "W H" size cvar, slider */
 	BES_BIND,        /* key binding: cvar = command, bit = default key */
-	BES_TTWHEEL      /* cg_teamTaskWheelSet: icons of the set + SET, the wheel editor (beui_ttwheel.c) */
+	BES_TTWHEEL,     /* cg_teamTaskWheelSet: icons of the set + SET, the wheel editor (beui_ttwheel.c) */
+	BES_MACCEL,      /* mouse acceleration Off / Classic / Power: cl_mouseAccel + cl_mouseAccelStyle */
+	BES_MACCELAMT    /* cl_mouseAccel slider, its range follows cl_mouseAccelStyle */
 } beuiSettingType_t;
 
 /* flags of a row beside UIK_CVF_*: shown only when the engine draws TTF fonts */
@@ -45,6 +47,7 @@ typedef enum
 #define BES_F_SOUND       0x0800    /* BES_COMBO: play buttons in the list (BEUI_SettingSample) */
 #define BES_F_PALETTE     0x0400    /* BES_COLOR: the cvar keeps one palette code */
 #define BES_F_LIVE        0x1000    /* BES_COLOR: the picker writes the cvar while picking, Cancel restores it */
+#define BES_F_ENGCVAR     0x2000    /* shown only when the engine has the cvar (quake3e / ioq3 ones) */
 
 typedef struct
 {
@@ -91,7 +94,9 @@ typedef struct
 #define BES_MODS(l)                           { BES_MODLIST, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, NULL, 0, 0, 0, 0, NULL }
 #define BES_RCT(l, id, f)                     { BES_RECT, l, id, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
 #define BES_TTW(l, c, f)                      { BES_TTWHEEL, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_XPV(l)                           { BES_XHAIR, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, NULL, 0, 0, 0, 0, NULL }
+#define BES_MAC(l, c, f)                      { BES_MACCEL, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
+#define BES_MAA(l, c, f)                      { BES_MACCELAMT, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
+#define BES_XPV(l)                          { BES_XHAIR, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, NULL, 0, 0, 0, 0, NULL }
 
 extern const beuiSetting_t beui_settings[];
 extern const int           beui_numSettings;

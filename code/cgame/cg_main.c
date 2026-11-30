@@ -3247,6 +3247,9 @@ int CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum)
 	Com_InitZoneMemory();
 
 	cg.clientNum = clientNum;
+	/* our own number for the UI: its client state holds the followed player */
+	trap_Cvar_Register(NULL, "cg_ownClientNum", "-1", CVAR_TEMP);
+	trap_Cvar_Set("cg_ownClientNum", va("%i", clientNum));
 
 	cgs.processedSnapshotNum = serverMessageNum;
 	cgs.serverCommandSequence = serverCommandSequence;

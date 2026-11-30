@@ -1979,6 +1979,9 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 	// update cg.predictedPlayerState
 	CG_PredictPlayerState();
 
+	/* cg_exec_<weapon>: after prediction, from the live state */
+	CG_ExecWeaponFrame();
+
 	// check for stat changes and print to console
 	// CG_CheckStatChanges();
 

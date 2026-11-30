@@ -253,6 +253,7 @@ const float* UIK_ValueColor(const float* normal);
 #define UIK_VCENTER       0x0004   /* y is the vertical center */
 #define UIK_SHADOW        0x0008
 #define UIK_MATCH         0x0010   /* background under the matches of UIK_SetMatch */
+#define UIK_NAME          0x0020   /* player name: obeys cg_disableTextEffects */
 
 /* search text that UIK_MATCH texts highlight (case-insensitive); NULL / "" off.
    Cleared every frame by UIK_BeginFrame: set it right before drawing results. */
@@ -304,6 +305,8 @@ void     UIK_Text(float x, float y, const char* text, uikTextSize_t size, const 
 float    UIK_TextWidth(const char* text, uikTextSize_t size);
 /* exactly as drawn (UIK_TextWidth is at the 640 size and counts ^xRRGGBB digits) */
 float    UIK_TextWidthDrawn(const char* text, uikTextSize_t size);
+/* player name as drawn with UIK_NAME; flashing text counts as shown, so the width does not jump */
+float    UIK_NameWidth(const char* name, uikTextSize_t size);
 /* every character as typed, color codes included (text being edited) */
 float    UIK_TextWidthRaw(const char* text, uikTextSize_t size);
 void     UIK_TextRaw(float x, float y, const char* text, uikTextSize_t size, const vec4_t color, int flags);

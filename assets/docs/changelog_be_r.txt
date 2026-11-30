@@ -1,3 +1,10 @@
+30.11.2026 be v1.10d
++ cg_exec_weapons fix (after respawn)
++ Favourite servers: player list
++ Team select window fixes
++ Empty player name fix
++ Mouse acceleration in menu settings
+
 27.11.2026 be v1.10c6
 + New Game Menu (be_newMenu 1)
   + All mod settings in one place, with descriptions
@@ -20,6 +27,7 @@
   + q3dm0 fix
   + Team task support
   + Smooth global team wallhack
+
 15.11.2026 be v1.10c-beta7
 + Various fixes
 

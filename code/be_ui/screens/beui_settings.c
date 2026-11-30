@@ -122,10 +122,23 @@ static qboolean BES_IsItem(const beuiSetting_t* s)
 	return (s->type != BES_CATEGORY && s->type != BES_GROUP) ? qtrue : qfalse;
 }
 
+/* the engine registered this cvar (an unknown one reads as an empty string) */
+static qboolean BES_EngineHasCvar(const char* cvar)
+{
+	char buf[4];
+
+	trap_Cvar_VariableStringBuffer(cvar, buf, sizeof(buf));
+	return buf[0] ? qtrue : qfalse;
+}
+
 /* rows that make no sense with this engine are not shown in any mode */
 static qboolean BES_Unavailable(const beuiSetting_t* s)
 {
-	return ((s->flags & BES_F_TTF) && !uis.engineFontAtlas) ? qtrue : qfalse;
+	if ((s->flags & BES_F_TTF) && !uis.engineFontAtlas)
+	{
+		return qtrue;
+	}
+	return ((s->flags & BES_F_ENGCVAR) && !BES_EngineHasCvar(s->cvar)) ? qtrue : qfalse;
 }
 
 /* not on the page now */
@@ -775,6 +788,98 @@ static qboolean BES_Sample(const char* cvar, const char* value, qboolean play)
 	return qfalse;
 }
 
+/*
+Mouse acceleration (engine: CL_MouseMove). cl_mouseAccel 0 is off; the style
+picks what a non-zero value means: style 0 (Classic, Q3 1.32) adds
+rate * accel to the sensitivity, style 1 (Power, ioq3 / quake3e only) uses
+it as the exponent of a curve. The combo shows both cvars as one choice
+through a temporary helper cvar (the list writes a cvar); a new style
+gets its default amount, the value of the other style makes no sense in it.
+*/
+#define BES_MACCEL_MODE      "ui_mouseAccelMode"
+#define BES_MACCEL_CLASSIC   "0.05"
+#define BES_MACCEL_POWER     "2"
+
+static int BES_MouseAccelMode(qboolean hasStyle)
+{
+	if (trap_Cvar_VariableValue("cl_mouseAccel") == 0.0f)
+	{
+		return 0;
+	}
+	return (hasStyle && trap_Cvar_VariableValue("cl_mouseAccelStyle") != 0.0f) ? 2 : 1;
+}
+
+static void BES_MouseAccelApply(int mode, qboolean hasStyle)
+{
+	if (mode == 1)
+	{
+		if (hasStyle)
+		{
+			UIK_CvarSet("cl_mouseAccelStyle", "0");
+		}
+		UIK_CvarSet("cl_mouseAccel", BES_MACCEL_CLASSIC);
+	}
+	else if (mode == 2 && hasStyle)
+	{
+		UIK_CvarSet("cl_mouseAccelStyle", "1");
+		UIK_CvarSet("cl_mouseAccel", BES_MACCEL_POWER);
+	}
+	else
+	{
+		UIK_CvarSet("cl_mouseAccel", "0");
+	}
+}
+
+static void BES_DrawMouseAccel(const beuiSetting_t* s, const uikRect_t* r)
+{
+	static const char* const values[] = { "0", "1", "2" };
+	static const char* const names[] = { "Off", "Classic (Q3)", "Power (ioq3)" };
+	static int lastMode = -1;
+	qboolean hasStyle = BES_EngineHasCvar("cl_mouseAccelStyle");
+	int      mode;
+
+	if (lastMode < 0)
+	{
+		vmCvar_t dummy;
+
+		trap_Cvar_Register(&dummy, BES_MACCEL_MODE, "0", CVAR_TEMP);
+	}
+
+	/* a pick from the list (written last frame) or a change from the console */
+	mode = (int)trap_Cvar_VariableValue(BES_MACCEL_MODE);
+	if (lastMode >= 0 && mode != lastMode)
+	{
+		BES_MouseAccelApply(mode, hasStyle);
+	}
+	else if (mode != BES_MouseAccelMode(hasStyle))
+	{
+		mode = BES_MouseAccelMode(hasStyle);
+		trap_Cvar_Set(BES_MACCEL_MODE, values[mode]);
+	}
+
+	UIK_CvarCombo(s->label, BES_MACCEL_MODE, values, names, hasStyle ? 3 : 2, s->flags, r);
+
+	lastMode = (int)trap_Cvar_VariableValue(BES_MACCEL_MODE);
+	if (lastMode != mode)
+	{
+		BES_MouseAccelApply(lastMode, hasStyle);
+	}
+}
+
+/* Classic: a coefficient (good values depend on the mouse DPI), 0 - off;
+   Power: the exponent, 1 is a constant boost and below 1 slow moves blow up */
+static void BES_DrawMouseAccelAmount(const beuiSetting_t* s, const uikRect_t* r)
+{
+	if (BES_EngineHasCvar("cl_mouseAccelStyle") && trap_Cvar_VariableValue("cl_mouseAccelStyle") != 0.0f)
+	{
+		UIK_CvarSlider(s->label, s->cvar, 1.05f, 3.0f, 0.05f, s->flags, r);
+	}
+	else
+	{
+		UIK_CvarSlider(s->label, s->cvar, 0.0f, 0.5f, 0.005f, s->flags, r);
+	}
+}
+
 static void BES_DrawItem(const beuiSetting_t* s, const uikRect_t* r, int index)
 {
 	UIK_PushIdInt(index);
@@ -787,6 +892,14 @@ static void BES_DrawItem(const beuiSetting_t* s, const uikRect_t* r, int index)
 
 		case BES_SLIDER:
 			UIK_CvarSlider(s->label, s->cvar, s->min, s->max, s->step, s->flags, r);
+			break;
+
+		case BES_MACCEL:
+			BES_DrawMouseAccel(s, r);
+			break;
+
+		case BES_MACCELAMT:
+			BES_DrawMouseAccelAmount(s, r);
 			break;
 
 		case BES_COMBO:

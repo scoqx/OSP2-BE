@@ -250,7 +250,8 @@ int OSP_NormalizeName( char *in, int len, char *out, qboolean toLower ) {
 			}
 			break;
 		}
-		if ( *in < 32 ) {
+		// unsigned: bytes >= 128 (cp1251 and other non-ASCII names) are kept
+		if ( *(unsigned char *)in < 32 ) {
 			in++;
 			i++;
 			continue;

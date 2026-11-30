@@ -46,6 +46,48 @@ static const vmCvar_t* const execWeaponCvars[WP_NUM_WEAPONS] =
 
 /*
 ==============
+CG_ExecWeaponFrame
+
+cg_exec_<weapon>: state-driven, once per frame after prediction. Runs when our own live
+weapon differs from the one we last executed for, so respawn, map_restart and killcam
+snapshot resyncs (which overwrite the old playerstate) can not swallow the change.
+==============
+*/
+void CG_ExecWeaponFrame(void)
+{
+	static int           execWeapon = WP_NONE;
+	const playerState_t* ps = &cg.predictedPlayerState;
+	const char*          cmd;
+	int                  weapon;
+
+	if (!cg.snap || cg_killcamState == CG_KILLCAM_REPLAY ||
+	        cg.snap->ps.clientNum != cg.clientNum || (cg.snap->ps.pm_flags & PMF_FOLLOW) ||
+	        ps->persistant[PERS_TEAM] == TEAM_SPECTATOR || ps->pm_type == PM_INTERMISSION ||
+	        ps->stats[STAT_HEALTH] <= 0)
+	{
+		return;
+	}
+
+	weapon = ps->weapon;
+	if (weapon <= WP_NONE || weapon >= WP_NUM_WEAPONS || weapon == execWeapon)
+	{
+		return;
+	}
+	execWeapon = weapon;
+
+	if (!cg_exec_weapons.integer)
+	{
+		return;
+	}
+	cmd = execWeaponCvars[weapon] ? execWeaponCvars[weapon]->string : NULL;
+	if (cmd && cmd[0])
+	{
+		trap_SendConsoleCommand(va("%s\n", cmd));
+	}
+}
+
+/*
+==============
 CG_CheckAmmo
 
 If the ammo has gone low enough to generate the warning, play a sound
@@ -1276,14 +1318,6 @@ void CG_TransitionPlayerState(playerState_t* ps, playerState_t* ops)
 	}
 #endif
 
-	// Exec on weapon
-	if (cg_exec_weapons.integer && (ps->weapon != ops->weapon && ps->weapon != WP_NONE))
-	{
-		const char* cmd;
-		cmd = ps->weapon < WP_NUM_WEAPONS && execWeaponCvars[ps->weapon] ? execWeaponCvars[ps->weapon]->string : NULL;
-		if (cmd && cmd[0])
-			trap_SendConsoleCommand(cmd);
-	}
 	// Lightning gun temporal accuracy (cg_shud)
 	if (ps->weapon == WP_LIGHTNING)
 	{

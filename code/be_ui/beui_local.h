@@ -327,6 +327,7 @@ void     BEUI_TeamBase(int team, vec3_t out);                 /* the player's cg
 #define  BEUI_TEAM_HEAD_H 13.0f
 #define  BEUI_TEAM_ROW_H  11.0f
 void     BEUI_TeamHeader(int team, int score, float x, float y, float w);
+void     BEUI_TeamRowAlpha(float alpha);   /* of the next BEUI_TeamRow calls; 1 again when done */
 void     BEUI_TeamRow(float x, float y, float w, qhandle_t icon, const char* name, const char* score, qboolean scored,
                       const char* extra, const float* extraColor, qboolean own);
 /* cards (demo, server): picture 4:3 with three lines, then three tiles */
@@ -343,11 +344,45 @@ float    BEUI_CardHead(qhandle_t shot, const char* title, const char* line2, con
                        float x, float y, float w);
 void     BEUI_CardTitlePos(float x, float y, float w, float* tx, float* ty, float* tw);
 float    BEUI_CardTiles(const beuiCardTile_t* tiles, int n, float x, float y, float w);
+/* serverstatus answer of one server (beui_srvstatus.c): browser side panel, main menu players window */
+#define  BEUI_STATUS_MAX_PLAYERS 32
+#define  BEUI_TEAM_NONE  0   /* spectator / free */
+#define  BEUI_TEAM_RED   1
+#define  BEUI_TEAM_BLUE  2
+typedef struct
+{
+	char name[40];
+	int  score;
+	int  ping;
+	int  team;     /* BEUI_TEAM_* (team modes) */
+} beuiStatusPlayer_t;
+typedef struct
+{
+	beuiStatusPlayer_t players[BEUI_STATUS_MAX_PLAYERS];
+	int                numPlayers;
+	qboolean           teamMode;        /* players grouped RED / BLUE */
+	int                teamScore[3];    /* by BEUI_TEAM_*; -1 unknown */
+	int                timelimit;
+	int                fraglimit;
+	int                capturelimit;
+	char               hostname[64];    /* sv_hostname, mapname, sv_maxclients of the answer ("" / 0: none) */
+	char               map[32];
+	int                maxClients;
+	char               teamIds[3][128]; /* Players_Red / Players_Blue of the answer */
+} beuiSrvStatus_t;
+void     BEUI_Status_Parse(beuiSrvStatus_t* st, const char* status);
+int      BEUI_Status_Top(const beuiSrvStatus_t* st);
+void     BEUI_Status_Limit(const beuiSrvStatus_t* st, int gametype, char* out, int size);
+float    BEUI_Status_PlayersHeight(const beuiSrvStatus_t* st);
+/* revealY: edge of a growing panel, the rows fade in as it goes over them; 0: all shown */
+float    BEUI_Status_DrawPlayers(const beuiSrvStatus_t* st, float x, float y, float w, float bottom, float revealY);
 void     BEUI_FavCards_Open(void);
 void     BEUI_FavCards_Refresh(qboolean ping);
 qboolean BEUI_FavCards_Pinging(void);
 void     BEUI_FavCards_Draw(float x, float y, float w, float h);
 int      BEUI_FavCards_Count(void);
+void     BEUI_FavCards_DrawOpen(void);            /* the open card over the menu: after everything */
+qboolean BEUI_FavCards_Fold(qboolean sound);      /* qtrue if a card was open */
 int      BEUI_SL_ModOf(const char* game);         /* BEUI_MOD_* */
 int      BEUI_SL_ModFilter(void);                 /* mask, 0 = all */
 void     BEUI_SL_SetModFilter(int mask);

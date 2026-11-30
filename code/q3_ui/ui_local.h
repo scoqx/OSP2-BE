@@ -372,6 +372,14 @@ extern int UI_OSPTextFitLineWidth640(const char* lineStart, const char* lineEnd,
                                      int proportional, float maxWidth640);
 extern float UI_OSPCharWidth640(char sym, float charWidth, float charHeight, int proportional);
 extern float UI_OSPTextWidth640(const char* string, float charWidth, float charHeight);
+/* text effects switched off while drawing (cg_disableTextEffects bits, same as cgame's CG_DTEF_*) */
+#define UI_DTEF_PALETTE 1   /* ^0 - ^9 */
+#define UI_DTEF_HEX     2   /* ^Xrrggbb ^xrrggbb */
+#define UI_DTEF_BLINK   4   /* ^B ^b */
+#define UI_DTEF_FLASH   8   /* ^F ^f */
+#define UI_DTEF_RESET   16  /* ^N ^n */
+extern int      ui_textEffectsMask;     /* 0: all effects, set around drawing of player names */
+extern qboolean ui_textMeasureStable;   /* qtrue: ^F / ^f never hide text (width for layout) */
 extern int UI_OSPTextCountWrappedLines640(const char* text, float charWidth, int proportional,
         float maxWidth640);
 extern void UI_OSPDrawFrame(float x, float y, float w, float h, vec4_t borderSize, vec4_t color, qboolean inner);

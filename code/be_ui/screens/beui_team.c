@@ -71,7 +71,16 @@ static void BTM_Refresh(void)
 
 	btm.nextRefresh = uis.realtime + BTM_REFRESH_MS;
 	trap_GetClientState(&cs);
-	btm.clientNum = cs.clientNum;
+	btm.clientNum = cs.clientNum;   /* the followed player while spectating */
+	{
+		char own[16];
+
+		trap_Cvar_VariableStringBuffer("cg_ownClientNum", own, sizeof(own));
+		if (own[0] && atoi(own) >= 0 && atoi(own) < MAX_CLIENTS)
+		{
+			btm.clientNum = atoi(own);
+		}
+	}
 
 	trap_GetConfigString(CS_SERVERINFO, info, sizeof(info));
 	btm.gametype = atoi(Info_ValueForKey(info, "g_gametype"));
@@ -140,6 +149,16 @@ static const char* BTM_AutoTeam(void)
 
 /* --------------------------------------------------------------------- */
 
+/* rounded outline around our name in the spectator line: x is where the name starts, w its width */
+static void BTM_OwnFrame(float x, float cy, float w)
+{
+	float fx = (float)(int)(x - 3.0f);
+	float fy = (float)(int)(cy - 7.0f);
+	float fw = (float)(int)(w + 7.0f);
+
+	UIK_RoundRect(UIK_RR_BUTTON, fx, fy, fw, 14.0f, NULL, uik_theme.highlight);
+}
+
 /* button; off: the state we are in already */
 static qboolean BTM_Button(const char* label, const uikRect_t* r, uikTextSize_t size, qboolean enabled)
 {
@@ -187,10 +206,11 @@ static void BTM_DrawNames(int team, float x, float y, float w, float h, const fl
 		if (p->clientNum == btm.clientNum)
 		{
 			UIK_SelectRow(r.x, r.y, r.w, r.h);
+			UIK_RoundRect(UIK_RR_ROW, r.x, r.y, r.w, r.h, NULL, uik_theme.highlight);
 		}
 		UIK_Image(p->icon, r.x + 2.0f, r.y + 1.0f, 14.0f, 14.0f, NULL);
 		UIK_PushClip(r.x + 18.0f, r.y, r.w - 18.0f - (p->bot ? 20.0f : 0.0f), r.h);
-		UIK_Text(r.x + 20.0f, cy, p->name, UIK_TEXT_NORMAL, color, UIK_VCENTER);
+		UIK_Text(r.x + 20.0f, cy, p->name, UIK_TEXT_NORMAL, color, UIK_VCENTER | UIK_NAME);
 		UIK_PopClip();
 		if (p->bot)
 		{
@@ -240,12 +260,16 @@ static qboolean BTM_DrawTeam(int team, const char* title, const char* label, con
 	return qfalse;
 }
 
-/* spectators: names in one line, a button; qtrue when the menu was closed */
+/* spectators: names in one line, a button; qtrue when the menu was closed.
+   Each name is drawn on its own: its effects (^F, ^B...) do not reach the next one. */
 static qboolean BTM_DrawSpectators(float x, float y, float w)
 {
 	uikRect_t r;
-	char      names[256];
 	float     textX;
+	float     clipW;
+	float     nx;
+	float     cy;
+	qboolean  any;
 	int       i;
 
 	UIK_RoundRect(UIK_RR_PANEL, x, y, w, 34.0f, btm_inner, btm.team == TEAM_SPECTATOR ? uik_theme.highlight : NULL);
@@ -265,23 +289,42 @@ static qboolean BTM_DrawSpectators(float x, float y, float w)
 		return qtrue;
 	}
 
-	names[0] = 0;
-	for (i = 0; i < btm.numPlayers; i++)
+	textX = x + 10.0f;
+	clipW = r.x - 8.0f - textX;
+	cy = y + 24.0f;
+	/* 4px more on the left: the frame of the first name */
+	UIK_PushClip(textX - 4.0f, y, clipW + 4.0f, 34.0f);
+	UIK_Text(textX, y + 11.0f, va("Spectators  %d", btm.count[TEAM_SPECTATOR]), UIK_TEXT_NORMAL, uik_theme.title, UIK_VCENTER);
+
+	nx = textX;
+	any = qfalse;
+	for (i = 0; i < btm.numPlayers && nx < textX + clipW; i++)
 	{
-		if (btm.players[i].team != TEAM_SPECTATOR)
+		const btmPlayer_t* p = &btm.players[i];
+		float              nw;
+
+		if (p->team != TEAM_SPECTATOR)
 		{
 			continue;
 		}
-		if (names[0])
+		if (any)
 		{
-			Q_strcat(names, sizeof(names), "^7, ");
+			UIK_Text(nx, cy, ", ", UIK_TEXT_SMALL, uik_theme.text, UIK_VCENTER);
+			nx += UIK_TextWidthDrawn(", ", UIK_TEXT_SMALL);
 		}
-		Q_strcat(names, sizeof(names), btm.players[i].name);
+		any = qtrue;
+		nw = UIK_NameWidth(p->name, UIK_TEXT_SMALL);
+		if (p->clientNum == btm.clientNum)
+		{
+			BTM_OwnFrame(nx, cy, nw);
+		}
+		UIK_Text(nx, cy, p->name, UIK_TEXT_SMALL, uik_theme.text, UIK_VCENTER | UIK_NAME);
+		nx += nw;
 	}
-	textX = x + 10.0f;
-	UIK_PushClip(textX, y, r.x - 8.0f - textX, 34.0f);
-	UIK_Text(textX, y + 11.0f, va("Spectators  %d", btm.count[TEAM_SPECTATOR]), UIK_TEXT_NORMAL, uik_theme.title, UIK_VCENTER);
-	UIK_Text(textX, y + 24.0f, names[0] ? names : "nobody", UIK_TEXT_SMALL, names[0] ? uik_theme.text : uik_theme.textDim, UIK_VCENTER);
+	if (!any)
+	{
+		UIK_Text(textX, cy, "nobody", UIK_TEXT_SMALL, uik_theme.textDim, UIK_VCENTER);
+	}
 	UIK_PopClip();
 	return qfalse;
 }

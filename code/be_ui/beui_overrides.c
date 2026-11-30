@@ -73,6 +73,25 @@ static qboolean BOV_Skip(const char* name)
 	return qfalse;
 }
 
+/* a player name with nothing visible: color codes and control characters only */
+static qboolean BOV_EmptyName(const char* s)
+{
+	while (*s)
+	{
+		if (Q_IsColorString(s))
+		{
+			s += 2;
+			continue;
+		}
+		if (*(const unsigned char*)s > ' ')
+		{
+			return qfalse;
+		}
+		s++;
+	}
+	return qtrue;
+}
+
 /* value NULL: the cvar was reset to its default */
 static void BOV_Put(const char* name, const char* value)
 {
@@ -93,6 +112,21 @@ static void BOV_Put(const char* name, const char* value)
 		{
 			break;
 		}
+	}
+	/* an empty name kept in the file would wipe the name on every ui start, and the server
+	   drops a player with an empty name ("Failed filter check"): forget the entry instead */
+	if (!Q_stricmp(name, "name") && value && BOV_EmptyName(value))
+	{
+		if (i < bov_count)
+		{
+			bov_count--;
+			if (i < bov_count)
+			{
+				memmove(&bov_entries[i], &bov_entries[i + 1], (bov_count - i) * sizeof(bov_entries[0]));
+			}
+		}
+		bov_dropped = qtrue;
+		return;
 	}
 	if (i == bov_count)
 	{

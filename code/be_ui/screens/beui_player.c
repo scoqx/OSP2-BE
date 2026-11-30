@@ -840,6 +840,27 @@ static void BEP_RowFocus(const bepRow_t* row, int tab, int index)
 	}
 }
 
+#define BEP_EMPTY_NAME "UNDEFINED"
+
+/* a player name with nothing visible: color codes, spaces and control characters only */
+static qboolean BEP_NameEmpty(const char* s)
+{
+	while (*s)
+	{
+		if (Q_IsColorString(s))
+		{
+			s += 2;
+			continue;
+		}
+		if (*(const unsigned char*)s > ' ')
+		{
+			return qfalse;
+		}
+		s++;
+	}
+	return qtrue;
+}
+
 /* tab: side or BEP_TAB_ALL (its rows are for no side: side -1) */
 static void BEP_DrawRow(const bepRow_t* row, int tab, int index)
 {
@@ -863,7 +884,18 @@ static void BEP_DrawRow(const bepRow_t* row, int tab, int index)
 		}
 
 		case BPR_TEXT:
-			UIK_CvarText(row->label, row->cvar, row->maxLen, row->flags, &r);
+			if (UIK_CvarText(row->label, row->cvar, row->maxLen, row->flags, &r) &&
+			    !Q_stricmp(row->cvar, "name"))
+			{
+				char v[MAX_CVAR_VALUE_STRING];
+
+				/* an empty name gets the player dropped by the server ("Failed filter check") */
+				trap_Cvar_VariableStringBuffer("name", v, sizeof(v));
+				if (BEP_NameEmpty(v))
+				{
+					UIK_CvarSet("name", BEP_EMPTY_NAME);
+				}
+			}
 			break;
 
 		case BPR_COMBO:

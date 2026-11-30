@@ -66,6 +66,15 @@ TOOLTIP_OVERRIDES = {
 ENGINE_DESC = {
     "sensitivity": "Mouse sensitivity.",
     "m_filter": "Smooth mouse input by averaging the last two mouse movements.",
+    # the Acceleration combo of the menu shows cl_mouseAccelStyle and cl_mouseAccel as one choice
+    "cl_mouseAccelStyle": "Mouse acceleration: the faster you move the mouse, the higher the sensitivity. "
+                          "^3Classic^7 - the original Q3 one: sensitivity grows with the mouse speed in a line. "
+                          "^3Power^7 - ioq3 / Quake3e curve: almost no change on slow moves, grows faster on fast ones.",
+    "cl_mouseAccel": "Strength of the mouse acceleration, ^20^7 - off. Classic: added to the sensitivity per unit of "
+                     "mouse speed; the higher the mouse DPI, the smaller the value you need. Power: the exponent of "
+                     "the curve, ^22^7 - in a line. ^3cl_showMouseRate 1^7 prints the speed of your moves.",
+    "cl_mouseAccelOffset": "Power acceleration only: mouse speed (counts per ms) where the acceleration doubles the "
+                           "movement at 1000 fps; at lower fps it does less. Smaller values - stronger acceleration.",
     "cl_freelook": "Look up and down with the mouse.",
     "cl_run": "Run by default; hold the walk key to walk.",
     "in_joystick": "Enable joystick input.",
@@ -265,7 +274,7 @@ void BEUI_RegisterCgameDefaults(void)
 # --------------------------------------------------------------------------
 
 LABEL_MAX = 34
-ENGINE_CVARS = set(ENGINE_DESC) | {"m_pitch", "com_blood", "s_volume", "s_ambient"}
+ENGINE_CVARS = set(n.lower() for n in ENGINE_DESC) | {"m_pitch", "com_blood", "s_volume", "s_ambient"}
 RECT_CVARS = {"bestats": ["cg_bestats_pos"], "chat": ["cg_chatWindowPos", "cg_chatWindowSize"]}
 
 

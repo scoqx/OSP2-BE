@@ -180,6 +180,50 @@ static qboolean UI_FileExist(const char* file)
 	}
 }
 
+int      ui_textEffectsMask;
+qboolean ui_textMeasureStable;
+
+/* same as cgame's CG_TextControlDisabled, with ui_textEffectsMask */
+static qboolean UI_TextControlDisabled(char c)
+{
+	int mask = ui_textEffectsMask;
+
+	if (!mask)
+	{
+		return qfalse;
+	}
+	switch (c)
+	{
+		case 'B':
+		case 'b':
+			return (mask & UI_DTEF_BLINK) != 0;
+		case 'F':
+		case 'f':
+			return (mask & UI_DTEF_FLASH) != 0;
+		case 'N':
+		case 'n':
+			return (mask & UI_DTEF_RESET) != 0;
+		case 'X':
+		case 'x':
+			return (mask & UI_DTEF_HEX) != 0;
+		default:
+			return (c >= '0' && c <= '9' && (mask & UI_DTEF_PALETTE)) ? qtrue : qfalse;
+	}
+}
+
+/* length of the code at s ('^' + c), whole ^Xrrggbb when it is a valid color */
+static int UI_TextControlLength(const char* s)
+{
+	float c;
+
+	if ((s[1] == 'X' || s[1] == 'x') && UI_Hex16GetColor(&s[2], &c) && UI_Hex16GetColor(&s[4], &c) &&
+	        UI_Hex16GetColor(&s[6], &c))
+	{
+		return 8;
+	}
+	return 2;
+}
+
 static void UI_OSPDrawStringPrepare(const char* from, char* to, int size)
 {
 	int printed;
@@ -197,11 +241,16 @@ static void UI_OSPDrawStringPrepare(const char* from, char* to, int size)
 	{
 		if (from[0] == '^' && from[1] != '^')
 		{
+			if (from[1] && UI_TextControlDisabled(from[1]))
+			{
+				from += UI_TextControlLength(from);
+				continue;
+			}
 			switch (from[1])
 			{
 				case 'f':
 					from += 2; /*skip ^f */
-					if ((uis.realtime & 0x3ff) >= 512)
+					if (!ui_textMeasureStable && (uis.realtime & 0x3ff) >= 512)
 					{
 						while (*from && !(from[0] == '^' && (from[1] == 'N' || from[1] == 'F')))
 						{
@@ -211,7 +260,7 @@ static void UI_OSPDrawStringPrepare(const char* from, char* to, int size)
 					break;
 				case 'F':
 					from += 2; /*skip ^F */
-					if ((uis.realtime & 0x3ff) < 512)
+					if (!ui_textMeasureStable && (uis.realtime & 0x3ff) < 512)
 					{
 						while (*from && !(from[0] == '^' && (from[1] == 'N' || from[1] == 'f')))
 						{
