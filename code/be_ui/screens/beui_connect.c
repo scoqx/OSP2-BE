@@ -979,13 +979,19 @@ static void BCN_ErrorWrite(void)
 
 static void BCN_ErrorDraw(void)
 {
-	uikRect_t   r;
-	const char* label;
+	uikRect_t    r;
+	beLoadRect_t area;
+	const char*  label;
+	float        right;
+	float        startX;
 
 	BCN_Theme(&bcn.errorInfo);
 	BE_LoadScreenDraw(&bcn.errorInfo, 1.0f);
 
+	BE_LoadButtonsRect(&bcn.errorInfo, &area);
+	right = area.x + area.w;
 	BCN_ButtonRect(&bcn.errorInfo, &r);
+	startX = r.x;
 	if (bcn.errorRetry)
 	{
 		if (UIK_Button("RETRY", &r, UIK_TEXT_NORMAL))
@@ -1004,6 +1010,21 @@ static void BCN_ErrorDraw(void)
 	r.x += r.w + BCN_BTN_GAP;
 	label = bcn.errorSaved ? "SAVED TO " BCN_ERROR_FILE : "WRITE ERROR TO " BCN_ERROR_FILE;
 	r.w = UIK_TextWidth(label, UIK_TEXT_NORMAL) + 24.0f;
+	if (r.x + r.w > right)
+	{
+		/* a narrow panel (map column, RETRY): a short label, else a row above */
+		label = bcn.errorSaved ? "SAVED" : "SAVE " BCN_ERROR_FILE;
+		r.w = UIK_TextWidth(label, UIK_TEXT_NORMAL) + 24.0f;
+		if (r.x + r.w > right)
+		{
+			r.x = startX;
+			r.y -= r.h + BCN_BTN_GAP;
+			if (r.x + r.w > right)
+			{
+				r.w = right - r.x;
+			}
+		}
+	}
 	if (UIK_Button(label, &r, UIK_TEXT_NORMAL))
 	{
 		BCN_ErrorWrite();
