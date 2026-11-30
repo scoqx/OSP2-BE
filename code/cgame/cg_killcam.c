@@ -151,6 +151,20 @@ static void CG_KillcamFreezeTeams(void)
 		kc_frozenTeam[i] = ci->team;
 		kc_frozenRt[i] = ci->rt;
 	}
+
+	/* Clan Arena makes the dead spectators at once, so by now our own clientinfo says spectator.
+	   The replay is of us alive: take our team from its first snapshot (recorded only while playing),
+	   or the replay would draw everyone as seen by a spectator (x-ray, outlines, colors). */
+	if (cg.clientNum >= 0 && cg.clientNum < MAX_CLIENTS)
+	{
+		const int team = cg.activeSnapshots[0].ps.persistant[PERS_TEAM];
+
+		if (team != TEAM_SPECTATOR && team >= 0 && team < TEAM_NUM_TEAMS)
+		{
+			kc_frozenTeam[cg.clientNum] = team;
+			kc_frozenRt[cg.clientNum] = team;
+		}
+	}
 }
 
 void CG_KillcamTeamsEnter(void)

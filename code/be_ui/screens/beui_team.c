@@ -113,6 +113,16 @@ static void BTM_Refresh(void)
 		{
 			p->team = TEAM_SPECTATOR;
 		}
+		/* Clan Arena: the dead are sent as spectators, their real team is in "rt" */
+		if (btm.gametype >= GT_CA && p->team == TEAM_SPECTATOR)
+		{
+			const int rt = atoi(Info_ValueForKey(info, "rt"));
+
+			if (rt == TEAM_RED || rt == TEAM_BLUE)
+			{
+				p->team = rt;
+			}
+		}
 		p->icon = BEUI_ModelIcon(Info_ValueForKey(info, "model"));
 		Q_strncpyz(p->name, Info_ValueForKey(info, "n"), sizeof(p->name));
 		btm.count[p->team]++;
