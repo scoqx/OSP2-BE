@@ -84,13 +84,48 @@ gfx/be_ui/hue
 	}
 }
 
-// menu background (shader "menuback") that can fade out: loading screen over the game
+// New menu backgrounds. A player can override any of them with a shader of the
+// same name in their own pk3 (any stages: tcMod, animMap, several layers...).
+//   gfx/be_ui/menuback       - main menu
+//   gfx/be_ui/menubacknologo - other menu pages and the map loading screen
+//   gfx/be_ui/loadback       - the same background fading out over the game;
+//                              its stages need "blendfunc blend" + "alphaGen vertex"
+//   gfx/be_ui/loadoverlay    - second layer over the background on the connect and
+//                              map loading screens (not while fading); empty by default
+gfx/be_ui/loadoverlay
+{
+	nopicmip
+	nomipmaps
+	{
+		map $whiteimage
+		blendfunc GL_ZERO GL_ONE
+	}
+}
+
+gfx/be_ui/menuback
+{
+	nopicmip
+	nomipmaps
+	{
+		map gfx/be_ui/menuback.jpg
+	}
+}
+
+gfx/be_ui/menubacknologo
+{
+	nopicmip
+	nomipmaps
+	{
+		map gfx/be_ui/menuback.jpg
+	}
+}
+
 gfx/be_ui/loadback
 {
 	nopicmip
 	nomipmaps
 	{
-		clampMap textures/sfx/logo512.tga
+		clampMap gfx/be_ui/menuback.jpg
 		blendfunc blend
 		rgbGen vertex
 		alphaGen vertex

@@ -34,6 +34,7 @@ static struct
 	qhandle_t    pill[3];
 	qhandle_t    white;
 	qhandle_t    back[2];       /* menu background: under, over */
+	qhandle_t    overlay;       /* second layer over it, empty by default (be_ui.shader) */
 	qhandle_t    backFade;      /* the same picture that can be translucent */
 	qhandle_t    detail;
 	float        darken;
@@ -190,8 +191,10 @@ static void CGL_Assets(void)
 	}
 
 	cgl.white = trap_R_RegisterShaderNoMip("white");
-	cgl.back[0] = trap_R_RegisterShaderNoMip("menubacknologo");
-	cgl.back[1] = trap_R_RegisterShaderNoMip(cgs.glconfig.hardwareType == GLHW_RAGEPRO ? "menubackRagePro" : "menuback");
+	/* the new menu's shaders (be_ui.shader), as on the connect screen; a player can override them */
+	cgl.back[0] = trap_R_RegisterShaderNoMip("gfx/be_ui/menuback");
+	cgl.back[1] = 0;
+	cgl.overlay = trap_R_RegisterShaderNoMip("gfx/be_ui/loadoverlay");
 	cgl.backFade = trap_R_RegisterShaderNoMip("gfx/be_ui/loadback");
 	cgl.detail = trap_R_RegisterShaderNoMip("levelShotDetail");
 	{
@@ -385,6 +388,7 @@ static void CGL_Background(qboolean fading, float alpha)
 		trap_R_SetColor(NULL);
 		CGL_Full(cgl.back[0], 1.0f, 1.0f);
 		CGL_Full(cgl.back[1], 1.0f, 1.0f);
+		CGL_Full(cgl.overlay, 1.0f, 1.0f);
 	}
 	if (cgl.darken > 0.0f)
 	{

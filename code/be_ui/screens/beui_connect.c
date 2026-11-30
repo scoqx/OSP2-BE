@@ -649,6 +649,12 @@ static void BCN_DrawBackground(void)
 
 	trap_R_SetColor(NULL);
 	UI_DrawMenuBackground(qtrue);
+	/* second layer, the same as on the cgame loading screen */
+	detail = trap_R_RegisterShaderNoMip("gfx/be_ui/loadoverlay");
+	if (detail)
+	{
+		trap_R_DrawStretchPic(0, 0, w, h, 0, 0, 1, 1, detail);
+	}
 	BCN_DrawDarken();
 
 	if (be_infoDetail.integer)

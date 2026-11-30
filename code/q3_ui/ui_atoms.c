@@ -90,17 +90,22 @@ usePrimaryPicture:
 */
 void UI_DrawMenuBackground(qboolean usePrimaryPicture)
 {
-	/* the new menu has its own picture */
+	/* the new menu has its own shaders (be_ui.shader), a player can override them */
 	if (BEUI_Active())
 	{
 		static qhandle_t beBack = -1;
+		static qhandle_t beBackNoLogo;
+		qhandle_t        shader;
+
 		if (beBack < 0)
 		{
 			beBack = trap_R_RegisterShaderNoMip("gfx/be_ui/menuback");
+			beBackNoLogo = trap_R_RegisterShaderNoMip("gfx/be_ui/menubacknologo");
 		}
-		if (beBack)
+		shader = (usePrimaryPicture || !beBackNoLogo) ? beBack : beBackNoLogo;
+		if (shader)
 		{
-			trap_R_DrawStretchPic(0, 0, uis.glconfig.vidWidth, uis.glconfig.vidHeight, 0, 0, 1, 1, beBack);
+			trap_R_DrawStretchPic(0, 0, uis.glconfig.vidWidth, uis.glconfig.vidHeight, 0, 0, 1, 1, shader);
 			return;
 		}
 	}
