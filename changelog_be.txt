@@ -1188,7 +1188,7 @@ SuperHUD:
   + Team task support
   + Smooth global team wallhack
 
-30.11.2026 be v1.10d1
+30.11.2026 be v1.10d2
 + cg_exec_weapons fix (after respawn)
 + Favourite servers: player list
 + Team select window fixes
@@ -1196,3 +1196,4 @@ SuperHUD:
 + Mouse acceleration in menu settings
 + Killcam fix
 + Predict hitscan hitsound fix
++ MG/SG bullet explosion fix (compability with HQQ mod)
