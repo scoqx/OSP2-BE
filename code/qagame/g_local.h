@@ -188,6 +188,13 @@ struct gentity_s {
 };
 
 
+// OSP2-BE "beinfo" fields (same order as ruthless and the OSP2-BE cgame)
+#define	BE_INFO_NUM				8
+#define	BE_INFO_TEAM_PROXY		5	// wants team proxy entities
+
+// team proxy entity: s.otherEntityNum2 sentinel, owner in s.otherEntityNum
+#define	TEAM_PROXY_MARKER		667
+
 typedef enum {
 	CON_DISCONNECTED,
 	CON_CONNECTING,
@@ -356,6 +363,7 @@ typedef struct {
 	// OSP2-BE additions (ruthless)
 	int			damagePlums;		// cg_damagePlums of an OSP2-BE client, 0 for the others
 	int			damagePlumsWeapons;	// cg_damagePlumsWeapons bitmask; default 511
+	int			beInfo[BE_INFO_NUM];	// "beinfo" arguments of an OSP2-BE client (G_BE_Cmd_Beinfo_f)
 } clientPersistant_t;
 
 
@@ -886,6 +894,7 @@ extern	vmCvar_t	g_capturelimit;
 extern	vmCvar_t	g_debugAlloc;
 extern	vmCvar_t	g_debugDamage;
 extern	vmCvar_t	g_damagePlums;
+extern	vmCvar_t	g_teamProxy;
 extern	vmCvar_t	g_debugMove;
 extern	vmCvar_t	g_dmflags;
 extern	vmCvar_t	g_doWarmup;
@@ -1413,6 +1422,9 @@ void	trap_SnapVector( float *v );
 #define	CS_OSP_AUTH				872	// server_ospauth
 #define	CS_OSP_FREEZETAG		873	// server_freezetag: 0, 1 or 2
 
+// OSP2-BE (ruthless): "1" makes OSP2-BE clients send "beinfo"
+#define	CS_OSP2BE_SUPPORTED		887
+
 // OSP's offhand grapple button (BUTTON_AFFIRMATIVE's bit; ClientThink_real)
 #define	BUTTON_HOOK		32
 
@@ -1497,6 +1509,13 @@ char	*OSP_ReadConfigLine( char *buf, int size, char *line, int lineSize );	// OS
 
 // g_osp_freeze.c
 int		is_spectator( gclient_t *client );
+
+// g_osp2be.c (OSP2-BE additions from ruthless)
+void	G_BE_Cmd_Beinfo_f( gentity_t *ent );
+void	G_BE_SetSupportedConfigstring( void );
+void	G_TeamProxy_Init( void );
+void	G_TeamProxy_Free( int clientNum );
+void	G_TeamProxy_RunFrame( void );
 int		is_body( gentity_t *ent );
 void	FT_BodyFree( gentity_t *ent );
 void	FT_Thaw( gentity_t *ent );

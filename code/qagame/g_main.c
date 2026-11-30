@@ -57,6 +57,7 @@ vmCvar_t	g_capturelimit;
 vmCvar_t	g_debugAlloc;
 vmCvar_t	g_debugDamage;
 vmCvar_t	g_damagePlums;
+vmCvar_t	g_teamProxy;
 vmCvar_t	g_debugMove;
 vmCvar_t	g_dmflags;
 vmCvar_t	g_doWarmup;
@@ -130,6 +131,7 @@ cvarTable_t		gameCvarTable[] = {	// OSP: not static (OSP_Cmd_Settings_f)
 	{ &g_debugAlloc, "g_debugAlloc", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &g_debugDamage, "g_debugDamage", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &g_damagePlums, "g_damagePlums", "1", CVAR_ARCHIVE, 0, qfalse, qfalse, qfalse },	// OSP2-BE: damage plums (ruthless)
+	{ &g_teamProxy, "g_teamProxy", "1", CVAR_ARCHIVE, 0, qfalse, qfalse, qfalse },	// OSP2-BE: out-of-PVS teammate positions (ruthless)
 	{ &g_debugMove, "g_debugMove", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &g_dedicated, "dedicated", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &g_dmflags, "dmflags", "0", CVAR_ARCHIVE | CVAR_SERVERINFO, 0, qfalse, qtrue, qfalse },
@@ -689,6 +691,8 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	// OSP: version and client settings for the OSP cgame
 	trap_SetConfigstring( CS_OSP_VERSION, "OSP Tourney DM/CA/CTF " OSP_SERVER_VERSION );
+	G_BE_SetSupportedConfigstring();
+	G_TeamProxy_Init();
 	trap_SetConfigstring( CS_OSP_PMOVEFIXED, va( "%d", pmove_fixed.integer ) );
 	G_UpdateAltFlags();
 	trap_SetConfigstring( CS_OSP_CUSTOMCLIENT, va( "%d", server_customclient.integer ) );
@@ -2662,6 +2666,9 @@ void G_RunFrame( int levelTime ) {
 			ent->osp_unk_228 = 1;
 		}
 	}
+
+	// OSP2-BE: out-of-PVS teammate positions
+	G_TeamProxy_RunFrame();
 
 	// see if it is time to end the level
 	CheckExitRules();

@@ -375,6 +375,7 @@ set(QAGAME_SOURCES
     ${SOURCE_DIR}/qagame/g_cmds.c
     ${SOURCE_DIR}/qagame/g_combat.c
     ${SOURCE_DIR}/qagame/g_osp_freeze.c
+    ${SOURCE_DIR}/qagame/g_osp2be.c
     ${SOURCE_DIR}/qagame/g_items.c
     ${SOURCE_DIR}/qagame/g_mem.c
     ${SOURCE_DIR}/qagame/g_misc.c

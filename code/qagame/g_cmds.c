@@ -1574,6 +1574,10 @@ void ClientCommand( int clientNum ) {
 		}
 		return;
 	}
+	if (Q_stricmp (cmd, "beinfo") == 0) {
+		G_BE_Cmd_Beinfo_f( ent );
+		return;
+	}
 	if (Q_stricmp (cmd, "teamtask") == 0) {
 		Cmd_TeamTask_f( ent );
 		return;
