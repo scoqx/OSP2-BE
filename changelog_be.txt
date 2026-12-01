@@ -1199,4 +1199,4 @@ SuperHUD:
 + MG/SG bullet explosion fix (compability with HQQ mod)
 + Another CA fix
 + ui_menuBgStyle fix in the new menu
-+ SuperHUD: Mirage's configs updated
++ SuperHUD: Mirage: +bloodstrike.cfg, *configs updated
