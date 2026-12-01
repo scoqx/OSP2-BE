@@ -8,7 +8,7 @@ typedef struct
 
 static uiCvarDescriptionTable_t uiCvarDescriptionTable[] =
 {
-	{ "ui_menuBgStyle", "Menu background display mode.\n  ^21^7 - standard (main menu and submenus use different backgrounds)\n  ^22^7 - entire UI uses the main menu background image" },
+	{ "ui_menuBgStyle", "Menu background.\n  ^20^7 - main menu picture only in the main menu, other menus without it\n  ^21^7 - main menu picture in all menus" },
 	{ "ui_menuDarken", "Darken menu background overlay. ^20^7 - none, up to ^21^7 - fully dark" },
 	{ "ui_menuBlur", "Blur game background behind in-game menu. ^20^7 - off, ^21^7..^264^7 - blur radius in pixels (needs Quake3e with blur support and \\r_fbo 1)" },
 	{ "ui_forceGamma", "Force ^3r_gamma^7 to ^21^7 while in menus. Set ^20^7 to disable." },

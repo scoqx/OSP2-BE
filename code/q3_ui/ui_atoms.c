@@ -45,36 +45,22 @@ void QDECL Com_Printf(const char* fmt, ...)
 =================
 UI_GetMenuBgStyle
 
-Returns current ui_menuBgStyle (1 or 2), cached in uiStatic_t.
-1 - first picture only on first page (main menu), everywhere else second picture.
-2 - first picture everywhere (main menu and all other full-screen menus/dialogs).
+Returns current ui_menuBgStyle (0 or 1), cached in uiStatic_t.
+0 - main menu picture only on the main menu, other menus use the no-logo background.
+1 - main menu picture everywhere.
 =================
 */
 static int UI_GetMenuBgStyle(void)
 {
-	int style;
-
 	trap_Cvar_Update(&ui_menuBgStyle);
 
 	if (uis.menuBgStyleModCount != ui_menuBgStyle.modificationCount)
 	{
 		uis.menuBgStyleModCount = ui_menuBgStyle.modificationCount;
-		uis.menuBgStyle = ui_menuBgStyle.integer;
-
-		/* Clamp to supported range */
-		if (uis.menuBgStyle < 1 || uis.menuBgStyle > 2)
-		{
-			uis.menuBgStyle = 1;
-		}
+		uis.menuBgStyle = ui_menuBgStyle.integer ? 1 : 0;
 	}
 
-	style = uis.menuBgStyle;
-	if (style < 1 || style > 2)
-	{
-		style = 1;
-	}
-
-	return style;
+	return uis.menuBgStyle;
 }
 
 /*
@@ -2723,14 +2709,14 @@ void UI_Refresh(int realtime)
 				int bgStyle = UI_GetMenuBgStyle();
 				qboolean usePrimaryPicture;
 
-				if (bgStyle == 2)
+				if (bgStyle)
 				{
-					/* Style 2: use first picture everywhere */
+					/* Style 1: use first picture everywhere */
 					usePrimaryPicture = qtrue;
 				}
 				else
 				{
-					/* Style 1: first picture only on main page (menus with showlogo), others use second */
+					/* Style 0: first picture only on main page (menus with showlogo), others use second */
 					usePrimaryPicture = (uis.activemenu->showlogo ? qtrue : qfalse);
 				}
 

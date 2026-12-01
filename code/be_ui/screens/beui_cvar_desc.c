@@ -560,7 +560,7 @@ static const beuiCvarDesc_t beui_cvarDescs[] =
 	{ "ui_forceGamma", "Force ^3r_gamma^7 to ^21^7 while in menus." },
 	{ "ui_framesFullscreen", "Menu frame layout." },
 	{ "ui_layoutHidden", "HUD windows hidden in the new menu layout editor, bit mask: ^21^7 BE Stats, ^22^7 chat window. ^20^7 - all shown" },
-	{ "ui_menuBgStyle", "Menu background display mode." },
+	{ "ui_menuBgStyle", "Main menu picture everywhere, or only in the main menu." },
 	{ "ui_menuBlur", "Blur game background behind in-game menu. ^20^7 - off, ^21^7..^264^7 - blur radius in pixels (needs Quake3e with blur support and \\r_fbo 1)" },
 	{ "ui_menuDarken", "Darken menu background overlay. ^20^7 - none, up to ^21^7 - fully dark" },
 	{ "ui_pallete_type", "Color picker palette mode index. Set from the in-menu color picker." },

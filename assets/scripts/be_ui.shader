@@ -87,7 +87,7 @@ gfx/be_ui/hue
 // New menu backgrounds. A player can override any of them with a shader of the
 // same name in their own pk3 (any stages: tcMod, animMap, several layers...).
 //   gfx/be_ui/menuback       - main menu
-//   gfx/be_ui/menubacknologo - other menu pages and the map loading screen
+//   gfx/be_ui/menubacknologo - other menu pages with ui_menuBgStyle 0; black by default
 //   gfx/be_ui/loadback       - the same background fading out over the game;
 //                              its stages need "blendfunc blend" + "alphaGen vertex"
 //   gfx/be_ui/loadoverlay    - second layer over the background on the connect and
@@ -116,7 +116,8 @@ gfx/be_ui/menubacknologo
 	nopicmip
 	nomipmaps
 	{
-		map gfx/be_ui/menuback.jpg
+		map $whiteimage
+		rgbGen const ( 0 0 0 )
 	}
 }
 
