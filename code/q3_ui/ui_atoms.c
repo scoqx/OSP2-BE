@@ -102,7 +102,23 @@ void UI_DrawMenuBackground(qboolean usePrimaryPicture)
 			beBack = trap_R_RegisterShaderNoMip("gfx/be_ui/menuback");
 			beBackNoLogo = trap_R_RegisterShaderNoMip("gfx/be_ui/menubacknologo");
 		}
-		shader = (usePrimaryPicture || !beBackNoLogo) ? beBack : beBackNoLogo;
+		if (usePrimaryPicture)
+		{
+			shader = beBack;
+		}
+		else if (beBackNoLogo)
+		{
+			shader = beBackNoLogo;
+		}
+		else if (uis.menuBackNoLogoShader)
+		{
+			/* no be_ui submenu shader: the classic one, as the old menu does */
+			shader = uis.menuBackNoLogoShader;
+		}
+		else
+		{
+			shader = beBack;
+		}
 		if (shader)
 		{
 			trap_R_DrawStretchPic(0, 0, uis.glconfig.vidWidth, uis.glconfig.vidHeight, 0, 0, 1, 1, shader);
