@@ -48,6 +48,7 @@ wide screens).
 */
 float    BEUI_X0(void);
 float    BEUI_X1(void);
+void     BEUI_DrawVersion(void);
 float    BEUI_ModelX(void);
 float    BEUI_ModelW(void);
 #define  BEUI_MODEL_Y   110.0f

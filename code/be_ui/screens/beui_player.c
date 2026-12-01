@@ -1507,6 +1507,7 @@ static void BEP_Draw(void)
 	BEP_LivePick();
 
 	UIK_Text(BEP_X, BEP_TITLE_Y, "PLAYER", UIK_TEXT_TITLE, uik_theme.title, UIK_SHADOW | UIK_VCENTER);
+	BEUI_DrawVersion();
 	BEP_DrawTabs();
 
 	if (bep_tab == BEP_TAB_ALL)

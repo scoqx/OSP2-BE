@@ -14,6 +14,7 @@ preview shows them as cg_blueTeamColor / cg_redTeamColor.
 */
 
 #include "../beui_local.h"
+#include "../shared/be_loadscreen.h"
 
 #define BEUI_BANNER_MODEL   "models/mapobjects/banner/bannerNew.md3"
 
@@ -420,6 +421,19 @@ float BEUI_X0(void)
 float BEUI_X1(void)
 {
 	return uis.screenXmax - 20.0f;
+}
+
+/* mod version, same spot and look as on the BE loading screen */
+void BEUI_DrawVersion(void)
+{
+	static const vec4_t dim = { 0.65f, 0.65f, 0.65f, 1.0f };
+	const char*         ver = XSTRINGIFY(OSP_VERSION);
+
+	if (Q_strncmp(ver, "be-", 3) == 0)
+	{
+		ver += 3;
+	}
+	BEL_Text(BEL_XMax() - 12.0f, BEL_YMin() + 12.0f, va("OSP2-BE(%s)", ver), BEL_SMALL, dim, BEL_RIGHT | BEL_SHADOW);
 }
 
 float BEUI_ModelW(void)

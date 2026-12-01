@@ -1188,7 +1188,7 @@ SuperHUD:
   + Team task support
   + Smooth global team wallhack
 
-30.11.2026 be v1.10d4
+30.11.2026 be v1.10d5
 + cg_exec_weapons fix (after respawn)
 + Favourite servers: player list
 + Team select window fixes

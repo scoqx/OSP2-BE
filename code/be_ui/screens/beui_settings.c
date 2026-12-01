@@ -1835,6 +1835,7 @@ static void BES_Draw(void)
 	BES_SampleFrame();
 
 	UIK_Text(BES_SIDE_X, BES_TITLE_Y, "SETTINGS", UIK_TEXT_TITLE, uik_theme.title, UIK_SHADOW);
+	BEUI_DrawVersion();
 
 	/* the rows of the other mode unfold / fold in place */
 	if (UIK_CornerCheckbox("Advanced", bes.advanced, BES_CONTENT_X + BES_CONTENT_W + 4.0f, BES_CONTENT_Y - 26.0f, 16.0f))
