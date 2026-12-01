@@ -2240,6 +2240,14 @@ static qboolean CG_OwnCanFire(const playerState_t* ps, int weapon)
 	       (weapon == WP_GAUNTLET || ps->ammo[weapon] != 0) && (ps->eFlags & EF_FIRING);
 }
 
+/* eye height of a player entity: crouched by the legs animation */
+static int CG_EntityViewHeight(const centity_t* cent)
+{
+	const int anim = cent->currentState.legsAnim & ~ANIM_TOGGLEBIT;
+
+	return (anim == LEGS_WALKCR || anim == LEGS_IDLECR) ? CROUCH_VIEWHEIGHT : DEFAULT_VIEWHEIGHT;
+}
+
 /*
 ===============
 CG_LightningBolt
@@ -2306,7 +2314,7 @@ void CG_LightningBolt(centity_t* cent, float* origin)
 		{
 			VectorCopy(cg.predictedPlayerState.viewangles, baseAngles);
 			VectorCopy(cg.predictedPlayerState.origin, muzzlePoint);
-			muzzlePoint[2] += DEFAULT_VIEWHEIGHT;
+			muzzlePoint[2] += cg.predictedPlayerState.viewheight;
 		}
 		else if ((isViewClient && tl) || CG_KILLCAM_EYES_OF(cent->currentState.number))
 		{
@@ -2318,7 +2326,7 @@ void CG_LightningBolt(centity_t* cent, float* origin)
 		{
 			VectorCopy(cent->lerpAngles, baseAngles);
 			VectorCopy(cent->lerpOrigin, muzzlePoint);
-			muzzlePoint[2] += DEFAULT_VIEWHEIGHT;
+			muzzlePoint[2] += CG_EntityViewHeight(cent);
 		}
 
 		if (isViewClient && tl)
@@ -3232,7 +3240,7 @@ void CG_AddPlayerWeaponHidden(centity_t* cent)
 
 	AngleVectors(cent->lerpAngles, forward, NULL, NULL);
 	VectorCopy(cent->lerpOrigin, origin);
-	origin[2] += DEFAULT_VIEWHEIGHT;
+	origin[2] += CG_EntityViewHeight(cent);
 	VectorMA(origin, 14, forward, origin);
 
 	if (weaponNum == WP_LIGHTNING)
@@ -4733,7 +4741,6 @@ static qboolean CG_CalcMuzzlePoint(int entityNum, vec3_t muzzle)
 {
 	vec3_t      forward;
 	centity_t*   cent;
-	int         anim;
 
 	if (entityNum == cg.snap->ps.clientNum)
 	{
@@ -4753,15 +4760,7 @@ static qboolean CG_CalcMuzzlePoint(int entityNum, vec3_t muzzle)
 	VectorCopy(cent->currentState.pos.trBase, muzzle);
 
 	AngleVectors(cent->currentState.apos.trBase, forward, NULL, NULL);
-	anim = cent->currentState.legsAnim & ~ANIM_TOGGLEBIT;
-	if (anim == LEGS_WALKCR || anim == LEGS_IDLECR)
-	{
-		muzzle[2] += CROUCH_VIEWHEIGHT;
-	}
-	else
-	{
-		muzzle[2] += DEFAULT_VIEWHEIGHT;
-	}
+	muzzle[2] += CG_EntityViewHeight(cent);
 
 	VectorMA(muzzle, 14, forward, muzzle);
 
