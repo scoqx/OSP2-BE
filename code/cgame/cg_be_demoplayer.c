@@ -119,7 +119,9 @@ int cg_demoEyesClient = -1;
 
 static qboolean DP_Enabled(void)
 {
-	return cg.demoPlayback && cg_demoPanel.integer && cg.snap ? qtrue : qfalse;
+	/* the killcam sets demoPlayback for its replay: that is not a demo, and the demo view options
+	   (cg_demoView) would be written into the live cvars, the HUD gone until a vid_restart */
+	return cg.demoPlayback && cg_killcamState == CG_KILLCAM_OFF && cg_demoPanel.integer && cg.snap ? qtrue : qfalse;
 }
 
 static qboolean DP_Active(void)
