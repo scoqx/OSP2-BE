@@ -42,27 +42,32 @@ static const vec4_t beui_mainReloadGray = { 0.45f, 0.45f, 0.45f, 1.0f };
 
 static void BEUI_Main_Play(void)
 {
+	BEUI_FavCards_Close();   /* not open again on the way back */
 	BEUI_OpenServers();
 }
 
 /* single player against bots: Campaign / Skirmish */
 static void BEUI_Main_Solo(void)
 {
+	BEUI_FavCards_Close();   /* not open again on the way back */
 	BEUI_OpenSolo();
 }
 
 static void BEUI_Main_Demos(void)
 {
+	BEUI_FavCards_Close();   /* not open again on the way back */
 	BEUI_OpenDemos();
 }
 
 static void BEUI_Main_Settings(void)
 {
+	BEUI_FavCards_Close();   /* not open again on the way back */
 	BEUI_OpenSettings();
 }
 
 static void BEUI_Main_Player(void)
 {
+	BEUI_FavCards_Close();   /* not open again on the way back */
 	BEUI_OpenPlayer();
 }
 
@@ -151,7 +156,7 @@ static void BEUI_Main_Init(void)
 	beui_mainBgM = trap_R_RegisterShaderNoMip(BEUI_MAIN_BG_M_SHADER);
 	beui_mainReload = trap_R_RegisterShaderNoMip(BEUI_MAIN_RELOAD_SHADER);
 	beui_mainReloadRing = trap_R_RegisterShaderNoMip(BEUI_MAIN_RELOAD_RING);
-	BEUI_FavCards_Fold(qfalse);
+	BEUI_FavCards_Close();
 	BEUI_FavCards_Open();
 }
 

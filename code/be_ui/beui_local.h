@@ -388,6 +388,7 @@ int      BEUI_FavCards_Count(void);
 void     BEUI_FavCards_HoverArrows(void);         /* closed card arrows hovered again, after the model */
 void     BEUI_FavCards_DrawOpen(void);           /* the open card over the menu: after everything */
 qboolean BEUI_FavCards_Fold(qboolean sound);      /* qtrue if a card was open */
+void     BEUI_FavCards_Close(void);               /* at once, no animation: leaving the menu */
 int      BEUI_SL_ModOf(const char* game);         /* BEUI_MOD_* */
 int      BEUI_SL_ModFilter(void);                 /* mask, 0 = all */
 void     BEUI_SL_SetModFilter(int mask);

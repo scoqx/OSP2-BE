@@ -576,6 +576,14 @@ static void BFP_Toggle(const beuiFavCard_t* card)
 		trap_S_StartLocalSound(menu_out_sound, CHAN_LOCAL_SOUND);
 		return;
 	}
+	if (bfp.curH > 0.0f && !Q_stricmp(bfp.addr, card->addr))
+	{
+		/* still folding: grows back from where it is */
+		bfp.open = qtrue;
+		bfp.animTime = uis.realtime;
+		trap_S_StartLocalSound(menu_move_sound, CHAN_LOCAL_SOUND);
+		return;
+	}
 	memset(&bfp, 0, sizeof(bfp));
 	bfp.drawIndex = -1;
 	bfp.open = qtrue;
@@ -592,12 +600,20 @@ qboolean BEUI_FavCards_Fold(qboolean sound)
 	{
 		return qfalse;
 	}
-	bfp.open = qfalse;
+	bfp.open = qfalse;   /* folds smoothly (BFP_AnimHeight down to 0) */
 	if (sound)
 	{
 		trap_S_StartLocalSound(menu_out_sound, CHAN_LOCAL_SOUND);
 	}
 	return qtrue;
+}
+
+/* at once, no folding animation: the menu is left for another screen */
+void BEUI_FavCards_Close(void)
+{
+	bfp.open = qfalse;
+	bfp.curH = 0.0f;
+	bfp.drawIndex = -1;
 }
 
 static const char* BFP_Message(void)
@@ -643,9 +659,13 @@ static float BFP_AnimHeight(float target)
 	{
 		bfp.curH = target;
 	}
-	if (bfp.curH < 1.0f)
+	if (target > 0.0f && bfp.curH < 1.0f)
 	{
 		bfp.curH = 1.0f;   /* > 0: drawn open from the first frame */
+	}
+	else if (target <= 0.0f && bfp.curH < 1.0f)
+	{
+		bfp.curH = 0.0f;   /* folded */
 	}
 	return bfp.curH;
 }
@@ -942,7 +962,7 @@ void BEUI_FavCards_Draw(float x, float y, float w, float h)
 	r.w = w;
 	r.h = (h - BFC_GAP * (BEUI_FAVCARDS - 1)) / BEUI_FAVCARDS;
 
-	if (bfp.open && BFP_Card(&open))
+	if ((bfp.open || bfp.curH > 0.0f) && BFP_Card(&open))
 	{
 		uikRect_t ext;
 
@@ -950,15 +970,36 @@ void BEUI_FavCards_Draw(float x, float y, float w, float h)
 		ext.x = r.x;
 		ext.y = r.y + r.h;
 		ext.w = r.w;
-		bfp.targetH = BFP_ExtHeight(ext.y);
-		ext.h = BFP_AnimHeight(bfp.targetH);
+		if (bfp.open)
+		{
+			bfp.targetH = BFP_ExtHeight(ext.y);
+		}
+		/* folding: down to 0, the players keep their layout */
+		ext.h = BFP_AnimHeight(bfp.open ? bfp.targetH : 0.0f);
 
-		/* a press outside the open card folds it (it still goes where it was made) */
-		if (UIK_MousePressed(0) &&
+		if (!bfp.open)
+		{
+			if (ext.h <= 0.0f)
+			{
+				open = -1;   /* folded: drawn as the others */
+			}
+			else
+			{
+				BFC_Layout(open, &r, &l);
+				BFC_CardInput(&bfc.cards[open], &r, &l);
+				bfp.drawIndex = open;
+				bfp.card = r;
+				bfp.extH = ext.h;
+			}
+		}
+		/* a press outside the open card folds it */
+		else if (UIK_MousePressed(0) &&
 		        (UIK_MouseX() < r.x || UIK_MouseX() >= r.x + r.w || UIK_MouseY() < r.y || UIK_MouseY() >= ext.y + ext.h))
 		{
 			bfp.open = qfalse;
-			open = -1;
+			bfp.drawIndex = open;
+			bfp.card = r;
+			bfp.extH = ext.h;
 		}
 		else
 		{
@@ -974,6 +1015,7 @@ void BEUI_FavCards_Draw(float x, float y, float w, float h)
 	else
 	{
 		bfp.open = qfalse;
+		bfp.curH = 0.0f;
 		open = -1;
 	}
 
@@ -1008,7 +1050,7 @@ void BEUI_FavCards_DrawOpen(void)
 	}
 	/* folded by its arrow this frame: drawn as the others */
 	BFC_Layout(bfp.drawIndex, &bfp.card, &l);
-	if (bfp.open)
+	if (bfp.extH > 0.0f)
 	{
 		uikRect_t ext;
 
@@ -1019,6 +1061,6 @@ void BEUI_FavCards_DrawOpen(void)
 		ext.h = bfp.extH;
 		UIK_Hover(UIK_Id("favplayers"), &ext);
 	}
-	BFC_CardPaint(&bfc.cards[bfp.drawIndex], &bfp.card, &l, bfp.open ? bfp.extH : 0.0f);
+	BFC_CardPaint(&bfc.cards[bfp.drawIndex], &bfp.card, &l, bfp.extH);
 	bfp.drawIndex = -1;
 }
