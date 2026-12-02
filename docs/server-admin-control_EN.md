@@ -122,6 +122,7 @@ Only these abbrevs (others may be added for shadow, but trackId and `pui` ignore
 2. For each **physical point** on the map — one **segment**:
    - single item: `mh;1280,960,320`
    - team pad (RA+YA): `ra/ya;640,1280,64,1` — abbrevs joined with `/`, **one** coordinate triple
+   - team pad whose items stand in different places (q3ctf3: four PGs in a cross, one random spawns): after the pad coords append `@x,y,z` for **each** abbrev, in the same order — `pg/pg;320,3520,160@320,3520,160@320,8000,160`. Old clients read only the coords before `@`
 3. Coordinates are **origin × 10** (deci-units). Example: `(128, 96, 32)` → `1280,960,320`.
 4. In **CTF**, append **`,side`** to each PUI segment: `0` neutral, `1` red, `2` blue.
 5. Join segments with **`|`**; put **mode** at the start of the payload.
@@ -173,7 +174,7 @@ These trackIds (`0…3`) are the same numbers used as **`pickId`** / **`nextId`*
 - **segment** — item/PUI slot:
 
 ```
-<abbrev>[/<abbrev>...];<x>,<y>,<z>[,<side>]
+<abbrev>[/<abbrev>...];<x>,<y>,<z>[,<side>][@<x>,<y>,<z>...]
 ```
 
 or spawn / tp exit:
@@ -189,6 +190,7 @@ tde;<x>,<y>,<z>,<yaw>
 | `/`      | Alternatives for one slot (team pad: RA/YA, etc.).                                                  |
 | `x,y,z`  | Coordinates in **deci-units** (origin × 10).                                                        |
 | `side`   | `0` neutral, `1` red, `2` blue. In CTF the server must send this for PUI segments; outside CTF it may be omitted (all `0`). Shadow-only segments do not use side. |
+| `@x,y,z` | Optional, only for team pads whose items stand apart: coords of each abbrev in order. The client draws one ghost where the item was last seen. Ruthless sends the list when pad items are more than 32u apart in XY. |
 
 Full abbrev list for the shadow catalog — `cg_shadowitems.c`. Splitting across CS 890–909 is arbitrary.
 
