@@ -47,6 +47,7 @@ static struct
 	char         right[128];
 	char         password[BCN_PASSWORD_LEN];
 	qboolean     passwordFocus;
+	char         historyAddr[MAX_ADDRESSLENGTH_BEUI];   /* seen connecting, not in the history yet */
 
 	/* com_errorMessage screen */
 	beLoadInfo_t errorInfo;
@@ -256,6 +257,7 @@ static void BCN_Clear(void)
 	memset(&bcn.info, 0, sizeof(bcn.info));
 	bcn.active = qfalse;
 	bcn.statusAddr[0] = 0;
+	bcn.historyAddr[0] = 0;
 	trap_Cvar_Set(BEL_CVAR_SERVER, "");
 	trap_Cvar_Set(BEL_CVAR_PLAYERS, "");
 	trap_Cvar_Set(BEL_CVAR_TIP, "");
@@ -682,6 +684,24 @@ void BEUI_ConnectDraw(qboolean overlay)
 	int             len;
 
 	trap_GetClientState(&cs);
+
+	/*
+	History: a server is written once it lets us in (CONNECTING / CHALLENGING, then
+	CONNECTED or later with the same name). Demos start at CONNECTED with the demo
+	name, the local game is "localhost": neither gets in.
+	*/
+	if (cs.connState >= CA_CONNECTING && cs.connState < CA_CONNECTED)
+	{
+		Q_strncpyz(bcn.historyAddr, cs.servername, sizeof(bcn.historyAddr));
+	}
+	else if (cs.connState >= CA_CONNECTED && bcn.historyAddr[0])
+	{
+		if (!Q_stricmp(bcn.historyAddr, cs.servername))
+		{
+			BEUI_SL_AddHistory(cs.servername);
+		}
+		bcn.historyAddr[0] = 0;
+	}
 
 	/* connected after all */
 	if (cs.connState >= CA_CONNECTED && BCN_RefusedOpen())

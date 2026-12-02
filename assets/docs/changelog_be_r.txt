@@ -1,3 +1,10 @@
+02.12.2026 be v1.11
+* UI
+  * New menu by default
+  * Auto team menu fix
+  * Ingame 'Join Match/Spectate' in FFA/Tourney modes
+  * SuperHUD menu improvements
+  * Various visual improvements
 01.12.2026 be v1.10d7
 + cg_exec_weapons fix (after respawn)
 + Favourite servers: player list

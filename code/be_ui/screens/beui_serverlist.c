@@ -12,6 +12,12 @@ localServers, favoriteServers). This module only:
 
 Favourites live in cvars server1..server32 like the classic browser
 (MAX_FAVORITESERVERS); the engine favourite list is synced from them.
+
+History (be_browserHistory): the servers the player connected to, in
+beconfigs/history.txt, one address per line, oldest first. The engine pings
+arbitrary addresses only in its favourite list, so the History tab puts the
+history there and the other tabs (and the main menu cards) put the
+favourites back.
 ===========================================================================
 */
 
@@ -27,13 +33,32 @@ int  trap_LAN_GetServerPing(int source, int n);
 #define BSL_REBUILD_MS        250
 #define BSL_REFRESH_TIMEOUT   20000
 #define BSL_SETTLE_MS         1500
+#define BSL_HASH_SIZE         8192      /* power of 2, > 2 * BSL_MAX_SERVERS */
+#define BSL_MAX_PICKS         64
+#define BSL_HISTORY_FILE      "beconfigs/history.txt"
 
 typedef struct
 {
 	beuiServer_t servers[BSL_MAX_SERVERS];  /* by engine index n */
 	int          cachedPing[BSL_MAX_SERVERS];
-	int          index[BSL_MAX_SERVERS];    /* filtered + sorted, into servers[] */
+	int          index[BSL_MAX_SERVERS];    /* filtered + sorted group heads, into servers[] */
 	int          numIndex;
+
+	/*
+	Copies of one server (same name and mode, several addresses) are one row:
+	a group. The members of group g are members[groupStart[g] .. + groupCount[g]],
+	by ping; the head (the row, the copy Connect goes to) is the copy the player
+	picked, else the favourite one with the lowest ping, else the lowest ping.
+	Favourites / History tabs and be_browserGroup 0: every server is a group of its own.
+	*/
+	int          groupOf[BSL_MAX_SERVERS];  /* by engine index, -1: filtered out */
+	int          groupStart[BSL_MAX_SERVERS];
+	int          groupCount[BSL_MAX_SERVERS];
+	int          members[BSL_MAX_SERVERS];
+	int          numGroups;
+	int          hash[BSL_HASH_SIZE];       /* group + 1, 0 - free */
+	char         picks[BSL_MAX_PICKS][MAX_ADDRESSLENGTH_BEUI];   /* copies chosen in a group, newest last */
+	int          numPicks;
 	int          numEngine;                 /* last engine count, -1 waiting */
 	int          numResponded;
 
@@ -54,6 +79,10 @@ typedef struct
 
 	char         favourites[MAX_FAVORITESERVERS][MAX_ADDRESSLENGTH_BEUI];
 	int          numFavourites;
+
+	char         history[BEUI_HISTORY_MAX][MAX_ADDRESSLENGTH_BEUI];   /* oldest first */
+	int          numHistory;
+	qboolean     engineHistory;             /* the engine favourite list holds the history */
 } beuiServerList_t;
 
 static beuiServerList_t bsl;
@@ -68,8 +97,15 @@ static int BSL_EngineSource(void)
 	{
 		case BEUI_SRC_LAN:        return AS_LOCAL;
 		case BEUI_SRC_FAVOURITES: return AS_FAVORITES;
+		case BEUI_SRC_HISTORY:    return AS_FAVORITES;
 		default:                  return AS_GLOBAL;
 	}
+}
+
+/* Favourites / History: the player's own addresses, listed even when they do not answer */
+static qboolean BSL_OwnList(void)
+{
+	return (bsl.source == BEUI_SRC_FAVOURITES || bsl.source == BEUI_SRC_HISTORY) ? qtrue : qfalse;
 }
 
 static qboolean BSL_Contains(const char* text, const char* pattern)
@@ -158,8 +194,22 @@ qboolean BEUI_SL_IsFavourite(const char* addr)
 	return qfalse;
 }
 
-/* engine favourite list := cvars */
-static void BSL_SyncEngineFavourites(void)
+static qboolean BSL_InList(char list[][MAX_ADDRESSLENGTH_BEUI], int count, const char* addr)
+{
+	int i;
+
+	for (i = 0; i < count; i++)
+	{
+		if (!Q_stricmp(list[i], addr))
+		{
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+/* engine favourite list := list (the favourites or the history) */
+static void BSL_SyncEngineList(char list[][MAX_ADDRESSLENGTH_BEUI], int count)
 {
 	char adr[MAX_ADDRESSLENGTH_BEUI];
 	int  n;
@@ -169,15 +219,28 @@ static void BSL_SyncEngineFavourites(void)
 	for (i = n - 1; i >= 0; i--)
 	{
 		trap_LAN_GetServerAddressString(AS_FAVORITES, i, adr, sizeof(adr));
-		if (adr[0] && !BEUI_SL_IsFavourite(adr))
+		if (adr[0] && !BSL_InList(list, count, adr))
 		{
 			trap_LAN_RemoveServer(AS_FAVORITES, adr);
 		}
 	}
-	for (i = 0; i < bsl.numFavourites; i++)
+	for (i = 0; i < count; i++)
 	{
-		trap_LAN_AddServer(AS_FAVORITES, bsl.favourites[i], bsl.favourites[i]);
+		trap_LAN_AddServer(AS_FAVORITES, list[i], list[i]);
 	}
+}
+
+/* engine favourite list := cvars */
+static void BSL_SyncEngineFavourites(void)
+{
+	BSL_SyncEngineList(bsl.favourites, bsl.numFavourites);
+	bsl.engineHistory = qfalse;
+}
+
+static void BSL_SyncEngineHistory(void)
+{
+	BSL_SyncEngineList(bsl.history, bsl.numHistory);
+	bsl.engineHistory = qtrue;
 }
 
 static void BSL_UpdateFavouriteFlags(void)
@@ -263,7 +326,10 @@ qboolean BEUI_SL_ToggleFavourite(const char* addr)
 			}
 			bsl.numFavourites--;
 			BSL_SaveFavourites();
-			trap_LAN_RemoveServer(AS_FAVORITES, addr);
+			if (bsl.source != BEUI_SRC_HISTORY)   /* there the engine list is the history */
+			{
+				trap_LAN_RemoveServer(AS_FAVORITES, addr);
+			}
 			BSL_UpdateFavouriteFlags();
 			bsl.dirty = qtrue;
 			return qfalse;
@@ -278,7 +344,10 @@ qboolean BEUI_SL_ToggleFavourite(const char* addr)
 	Q_strncpyz(bsl.favourites[bsl.numFavourites], addr, sizeof(bsl.favourites[0]));
 	bsl.numFavourites++;
 	BSL_SaveFavourites();
-	trap_LAN_AddServer(AS_FAVORITES, addr, addr);
+	if (bsl.source != BEUI_SRC_HISTORY)
+	{
+		trap_LAN_AddServer(AS_FAVORITES, addr, addr);
+	}
 	BSL_UpdateFavouriteFlags();
 	bsl.dirty = qtrue;
 	return qtrue;
@@ -339,10 +408,15 @@ static int QDECL BSL_Compare(const void* a, const void* b)
 	switch (bsl.sortKey)
 	{
 		case BEUI_SORT_FAVOURITE:
-			/* Favourites: server1.. order (drag to change); elsewhere favourites first */
+			/* Favourites: server1.. order (drag to change); History: oldest first;
+			   elsewhere favourites first */
 			if (bsl.source == BEUI_SRC_FAVOURITES)
 			{
 				r = BEUI_SL_FavouriteIndex(s1->addr) - BEUI_SL_FavouriteIndex(s2->addr);
+			}
+			else if (bsl.source == BEUI_SRC_HISTORY)
+			{
+				r = BEUI_SL_HistoryIndex(s1->addr) - BEUI_SL_HistoryIndex(s2->addr);
 			}
 			else
 			{
@@ -403,13 +477,13 @@ int BEUI_SL_ModOf(const char* game)
 
 static qboolean BSL_Passes(const beuiServer_t* s)
 {
-	qboolean favourites = (bsl.source == BEUI_SRC_FAVOURITES) ? qtrue : qfalse;
+	qboolean favourites = BSL_OwnList();
 
 	if (!s->valid)
 	{
 		return qfalse;
 	}
-	/* favourites are listed even when they do not answer */
+	/* favourites and history are listed even when they do not answer */
 	if (!favourites)
 	{
 		if (s->ping <= 0)
@@ -452,6 +526,185 @@ static qboolean BSL_Passes(const beuiServer_t* s)
 	return qtrue;
 }
 
+/* --------------------------------------------------------------------- */
+/* copies of one server                                                  */
+/* --------------------------------------------------------------------- */
+
+static int BSL_PickIndex(const char* addr)
+{
+	int i;
+
+	for (i = 0; i < bsl.numPicks; i++)
+	{
+		if (!Q_stricmp(bsl.picks[i], addr))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+static void BSL_RemovePick(int i)
+{
+	for (; i < bsl.numPicks - 1; i++)
+	{
+		Q_strncpyz(bsl.picks[i], bsl.picks[i + 1], sizeof(bsl.picks[0]));
+	}
+	bsl.numPicks--;
+}
+
+/* name (no colors, any case), mode and map */
+static unsigned BSL_GroupHash(const beuiServer_t* s)
+{
+	unsigned    h = 5381u + (unsigned)s->gametype * 31u;
+	const char* p;
+
+	for (p = s->nameClean; *p; p++)
+	{
+		char c = *p;
+
+		if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+		h = h * 33u + (unsigned char)c;
+	}
+	h = h * 33u + '/';
+	for (p = s->map; *p; p++)
+	{
+		h = h * 33u + (unsigned char)*p;   /* map is lowercase already */
+	}
+	return h;
+}
+
+static qboolean BSL_SameGroup(const beuiServer_t* a, const beuiServer_t* b)
+{
+	return (a->gametype == b->gametype && !Q_stricmp(a->nameClean, b->nameClean) &&
+	        !strcmp(a->map, b->map)) ? qtrue : qfalse;
+}
+
+/* the servers that pass the filters, as groups; bsl.index := one head per group (unsorted) */
+static void BSL_Group(int n)
+{
+	qboolean group = (be_browserGroup.integer && !BSL_OwnList()) ? qtrue : qfalse;
+	int      g;
+	int      i;
+	int      k;
+
+	bsl.numGroups = 0;
+	if (group)
+	{
+		memset(bsl.hash, 0, sizeof(bsl.hash));
+	}
+
+	/* 1: group of every passing server */
+	for (i = 0; i < n; i++)
+	{
+		const beuiServer_t* s = &bsl.servers[i];
+
+		bsl.groupOf[i] = -1;
+		if (!BSL_Passes(s))
+		{
+			continue;
+		}
+		g = -1;
+		if (group)
+		{
+			unsigned h = BSL_GroupHash(s) & (BSL_HASH_SIZE - 1);
+
+			while (bsl.hash[h])
+			{
+				int other = bsl.hash[h] - 1;
+
+				if (BSL_SameGroup(s, &bsl.servers[bsl.members[other]]))
+				{
+					g = other;
+					break;
+				}
+				h = (h + 1) & (BSL_HASH_SIZE - 1);
+			}
+			if (g < 0)
+			{
+				bsl.hash[h] = bsl.numGroups + 1;
+			}
+		}
+		if (g < 0)
+		{
+			/* new group: members[g] holds its first server until step 2 */
+			g = bsl.numGroups++;
+			bsl.groupCount[g] = 0;
+			bsl.members[g] = i;
+		}
+		bsl.groupOf[i] = g;
+		bsl.groupCount[g]++;
+	}
+
+	/* 2: members of each group side by side */
+	k = 0;
+	for (g = 0; g < bsl.numGroups; g++)
+	{
+		bsl.groupStart[g] = k;
+		k += bsl.groupCount[g];
+		bsl.groupCount[g] = 0;
+	}
+	for (i = 0; i < n; i++)
+	{
+		g = bsl.groupOf[i];
+		if (g >= 0)
+		{
+			bsl.members[bsl.groupStart[g] + bsl.groupCount[g]++] = i;
+		}
+	}
+
+	/* 3: by ping (no answer last), head */
+	bsl.numIndex = 0;
+	for (g = 0; g < bsl.numGroups; g++)
+	{
+		int* m = &bsl.members[bsl.groupStart[g]];
+		int  count = bsl.groupCount[g];
+		int  head = -1;
+		int  headPick = -1;
+
+		for (i = 1; i < count; i++)
+		{
+			int v = m[i];
+			int pv = bsl.servers[v].ping > 0 ? bsl.servers[v].ping : 99999;
+
+			for (k = i - 1; k >= 0; k--)
+			{
+				int pk = bsl.servers[m[k]].ping > 0 ? bsl.servers[m[k]].ping : 99999;
+
+				if (pk <= pv)
+				{
+					break;
+				}
+				m[k + 1] = m[k];
+			}
+			m[k + 1] = v;
+		}
+
+		if (count > 1)
+		{
+			/* the newest pick wins */
+			for (i = 0; i < count; i++)
+			{
+				int p = BSL_PickIndex(bsl.servers[m[i]].addr);
+
+				if (p > headPick)
+				{
+					headPick = p;
+					head = m[i];
+				}
+			}
+			for (i = 0; head < 0 && i < count; i++)
+			{
+				if (bsl.servers[m[i]].favourite)
+				{
+					head = m[i];
+				}
+			}
+		}
+		bsl.index[bsl.numIndex++] = head >= 0 ? head : m[0];
+	}
+}
+
 static void BSL_Rebuild(void)
 {
 	int src = BSL_EngineSource();
@@ -490,14 +743,7 @@ static void BSL_Rebuild(void)
 		}
 	}
 
-	bsl.numIndex = 0;
-	for (i = 0; i < n; i++)
-	{
-		if (BSL_Passes(&bsl.servers[i]))
-		{
-			bsl.index[bsl.numIndex++] = i;
-		}
-	}
+	BSL_Group(n);
 	qsort(bsl.index, bsl.numIndex, sizeof(bsl.index[0]), BSL_Compare);
 
 	bsl.lastRebuild = uis.realtime;
@@ -523,6 +769,164 @@ void BEUI_SL_SyncFavourites(void)
 {
 	BSL_LoadFavourites();
 	BSL_SyncEngineFavourites();
+}
+
+/* --------------------------------------------------------------------- */
+/* history (beconfigs/history.txt)                                       */
+/* --------------------------------------------------------------------- */
+
+qboolean BEUI_SL_HistoryEnabled(void)
+{
+	trap_Cvar_Update(&be_browserHistory);
+	return be_browserHistory.integer ? qtrue : qfalse;
+}
+
+/* tabs shown: History only while it is on */
+int BEUI_SL_NumSources(void)
+{
+	return BEUI_SL_HistoryEnabled() ? BEUI_SRC_COUNT : BEUI_SRC_HISTORY;
+}
+
+/* drop entry i, keep the order of the rest */
+static void BSL_HistoryRemoveAt(int i)
+{
+	for (; i < bsl.numHistory - 1; i++)
+	{
+		Q_strncpyz(bsl.history[i], bsl.history[i + 1], sizeof(bsl.history[0]));
+	}
+	bsl.numHistory--;
+}
+
+/* append (the oldest dropped when full); an address already there moves to the end */
+static void BSL_HistoryPut(const char* addr)
+{
+	int i = BEUI_SL_HistoryIndex(addr);
+
+	if (i >= 0)
+	{
+		BSL_HistoryRemoveAt(i);
+	}
+	if (bsl.numHistory >= BEUI_HISTORY_MAX)
+	{
+		BSL_HistoryRemoveAt(0);
+	}
+	Q_strncpyz(bsl.history[bsl.numHistory++], addr, sizeof(bsl.history[0]));
+}
+
+static void BSL_LoadHistory(void)
+{
+	static char  buf[BEUI_HISTORY_MAX * 4 * MAX_ADDRESSLENGTH_BEUI];
+	fileHandle_t f;
+	int          len;
+	char*        p;
+	char*        tok;
+
+	bsl.numHistory = 0;
+	len = trap_FS_FOpenFile(BSL_HISTORY_FILE, &f, FS_READ);
+	if (!f)
+	{
+		return;
+	}
+	if (len <= 0 || len >= (int)sizeof(buf))
+	{
+		trap_FS_FCloseFile(f);
+		return;
+	}
+	trap_FS_Read(buf, len, f);
+	trap_FS_FCloseFile(f);
+	buf[len] = 0;
+
+	/* oldest first: the last BEUI_HISTORY_MAX of them stay */
+	p = buf;
+	for (;;)
+	{
+		tok = COM_ParseExt(&p, qtrue);
+		if (!tok[0])
+		{
+			break;
+		}
+		if (strlen(tok) < MAX_ADDRESSLENGTH_BEUI)
+		{
+			BSL_HistoryPut(tok);
+		}
+	}
+}
+
+static void BSL_SaveHistory(void)
+{
+	fileHandle_t f;
+	int          i;
+
+	trap_FS_FOpenFile(BSL_HISTORY_FILE, &f, FS_WRITE);
+	if (!f)
+	{
+		return;
+	}
+	for (i = 0; i < bsl.numHistory; i++)
+	{
+		const char* line = va("%s\n", bsl.history[i]);
+
+		trap_FS_Write(line, (int)strlen(line), f);
+	}
+	trap_FS_FCloseFile(f);
+}
+
+/* 0.. oldest first, -1 if not there */
+int BEUI_SL_HistoryIndex(const char* addr)
+{
+	int i;
+
+	for (i = 0; i < bsl.numHistory; i++)
+	{
+		if (!Q_stricmp(bsl.history[i], addr))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+int BEUI_SL_NumHistory(void)
+{
+	return bsl.numHistory;
+}
+
+/* connected to addr (connect screen): it becomes the newest entry; the file is
+   written at once, the ui is restarted when the map loads */
+void BEUI_SL_AddHistory(const char* addr)
+{
+	char adr[MAX_ADDRESSLENGTH_BEUI];
+
+	if (!addr || !addr[0] || !Q_stricmp(addr, "localhost") || !BEUI_SL_HistoryEnabled())
+	{
+		return;
+	}
+	/* an IP as the engine writes it (ip:port), so it matches the lists; a name as typed */
+	if (!BEUI_FavDns_Get(addr, adr, sizeof(adr)))
+	{
+		Q_strncpyz(adr, addr, sizeof(adr));
+	}
+	if (strchr(adr, ' ') || strchr(adr, '"'))
+	{
+		return;
+	}
+	BSL_LoadHistory();
+	BSL_HistoryPut(adr);
+	BSL_SaveHistory();
+	bsl.dirty = qtrue;
+}
+
+void BEUI_SL_ClearHistory(void)
+{
+	bsl.numHistory = 0;
+	BSL_SaveHistory();
+	if (bsl.source == BEUI_SRC_HISTORY)
+	{
+		BSL_SyncEngineHistory();
+		bsl.refreshing = qfalse;
+		BSL_ResetCache();
+		BSL_Rebuild();
+	}
 }
 
 /* --------------------------------------------------------------------- */
@@ -601,6 +1005,13 @@ void BEUI_SL_Refresh(void)
 			trap_LAN_ResetPings(AS_FAVORITES);
 			break;
 
+		case BEUI_SRC_HISTORY:
+			BSL_LoadFavourites();   /* the stars */
+			BSL_LoadHistory();
+			BSL_SyncEngineHistory();
+			trap_LAN_ResetPings(AS_FAVORITES);
+			break;
+
 		default:
 			protocol[0] = '\0';
 			trap_Cvar_VariableStringBuffer("debug_protocol", protocol, sizeof(protocol));
@@ -651,19 +1062,21 @@ void BEUI_SL_Frame(void)
 /* public                                                                */
 /* --------------------------------------------------------------------- */
 
-/* Favourites keep their own sort (default: order), Internet / LAN share one */
+/* Favourites and History keep their own sort (default: order), Internet / LAN share one */
+static const char* BSL_SortCvar(qboolean desc)
+{
+	switch (bsl.source)
+	{
+		case BEUI_SRC_FAVOURITES: return desc ? "be_browserFavSortDesc" : "be_browserFavSort";
+		case BEUI_SRC_HISTORY:    return desc ? "be_browserHistSortDesc" : "be_browserHistSort";
+	}
+	return desc ? "be_browserSortDesc" : "be_browserSort";
+}
+
 static void BSL_LoadSort(void)
 {
-	if (bsl.source == BEUI_SRC_FAVOURITES)
-	{
-		bsl.sortKey = (int)trap_Cvar_VariableValue("be_browserFavSort");
-		bsl.sortDesc = trap_Cvar_VariableValue("be_browserFavSortDesc") ? qtrue : qfalse;
-	}
-	else
-	{
-		bsl.sortKey = (int)trap_Cvar_VariableValue("be_browserSort");
-		bsl.sortDesc = trap_Cvar_VariableValue("be_browserSortDesc") ? qtrue : qfalse;
-	}
+	bsl.sortKey = (int)trap_Cvar_VariableValue(BSL_SortCvar(qfalse));
+	bsl.sortDesc = trap_Cvar_VariableValue(BSL_SortCvar(qtrue)) ? qtrue : qfalse;
 }
 
 void BEUI_SL_Open(void)
@@ -677,7 +1090,7 @@ void BEUI_SL_Open(void)
 		trap_Cvar_Update(&be_browserSource);
 	}
 	bsl.source = be_browserSource.integer;
-	if (bsl.source < 0 || bsl.source >= BEUI_SRC_COUNT)
+	if (bsl.source < 0 || bsl.source >= BEUI_SL_NumSources())
 	{
 		bsl.source = BEUI_SRC_INTERNET;
 	}
@@ -692,14 +1105,19 @@ void BEUI_SL_Open(void)
 	BSL_ResetCache();
 
 	BSL_LoadFavourites();
-	if (bsl.source == BEUI_SRC_FAVOURITES)
+	if (bsl.source == BEUI_SRC_HISTORY)
+	{
+		BSL_LoadHistory();
+		BSL_SyncEngineHistory();
+	}
+	else if (bsl.source == BEUI_SRC_FAVOURITES || bsl.engineHistory)
 	{
 		BSL_SyncEngineFavourites();
 	}
 
 	/* show the cached list; refresh only when there is nothing */
 	BSL_Rebuild();
-	if (trap_LAN_GetServerCount(BSL_EngineSource()) <= 0 || bsl.source == BEUI_SRC_FAVOURITES)
+	if (trap_LAN_GetServerCount(BSL_EngineSource()) <= 0 || BSL_OwnList())
 	{
 		BEUI_SL_Refresh();
 	}
@@ -707,9 +1125,15 @@ void BEUI_SL_Open(void)
 
 void BEUI_SL_SetSource(int source)
 {
-	if (source == bsl.source || source < 0 || source >= BEUI_SRC_COUNT)
+	if (source == bsl.source || source < 0 || source >= BEUI_SL_NumSources())
 	{
 		return;
+	}
+	if (bsl.engineHistory)
+	{
+		/* the engine list goes back to the favourites (main menu cards, classic browser) */
+		BSL_LoadFavourites();
+		BSL_SyncEngineFavourites();
 	}
 	bsl.source = source;
 	UIK_CvarSetValue("be_browserSource", source);
@@ -717,9 +1141,8 @@ void BEUI_SL_SetSource(int source)
 	bsl.refreshing = qfalse;
 	BSL_ResetCache();
 
-	if (source == BEUI_SRC_FAVOURITES)
+	if (BSL_OwnList())
 	{
-		BSL_LoadFavourites();
 		BEUI_SL_Refresh();
 		return;
 	}
@@ -777,14 +1200,12 @@ void BEUI_SL_SetModFilter(int mask)
 
 void BEUI_SL_SetSort(int key, qboolean desc)
 {
-	qboolean fav = (bsl.source == BEUI_SRC_FAVOURITES) ? qtrue : qfalse;
-
 	if (key != bsl.sortKey || desc != bsl.sortDesc)
 	{
 		bsl.sortKey = key;
 		bsl.sortDesc = desc;
-		UIK_CvarSetValue(fav ? "be_browserFavSort" : "be_browserSort", key);
-		UIK_CvarSetValue(fav ? "be_browserFavSortDesc" : "be_browserSortDesc", desc);
+		UIK_CvarSetValue(BSL_SortCvar(qfalse), key);
+		UIK_CvarSetValue(BSL_SortCvar(qtrue), desc);
 		bsl.dirty = qtrue;
 	}
 }
@@ -849,9 +1270,11 @@ const beuiServer_t* BEUI_SL_Get(int i)
 	return &bsl.servers[bsl.index[i]];
 }
 
+/* row of addr: its own row, or the row of its group (a copy that is not the head) */
 int BEUI_SL_Find(const char* addr)
 {
 	int i;
+	int k;
 
 	for (i = 0; i < bsl.numIndex; i++)
 	{
@@ -860,5 +1283,84 @@ int BEUI_SL_Find(const char* addr)
 			return i;
 		}
 	}
+	for (i = 0; i < bsl.numIndex; i++)
+	{
+		int g = bsl.groupOf[bsl.index[i]];
+
+		if (g < 0 || bsl.groupCount[g] < 2)
+		{
+			continue;
+		}
+		for (k = 0; k < bsl.groupCount[g]; k++)
+		{
+			if (!Q_stricmp(bsl.servers[bsl.members[bsl.groupStart[g] + k]].addr, addr))
+			{
+				return i;
+			}
+		}
+	}
 	return -1;
+}
+
+/* copies in the group of row i (1: a server of its own) */
+int BEUI_SL_GroupSize(int i)
+{
+	if (i < 0 || i >= bsl.numIndex || bsl.groupOf[bsl.index[i]] < 0)
+	{
+		return 0;
+	}
+	return bsl.groupCount[bsl.groupOf[bsl.index[i]]];
+}
+
+/* copy k (by ping) of the group of row i */
+const beuiServer_t* BEUI_SL_GroupMember(int i, int k)
+{
+	int g;
+
+	if (k < 0 || k >= BEUI_SL_GroupSize(i))
+	{
+		return NULL;
+	}
+	g = bsl.groupOf[bsl.index[i]];
+	return &bsl.servers[bsl.members[bsl.groupStart[g] + k]];
+}
+
+/* some copy of the group of row i is a favourite */
+qboolean BEUI_SL_GroupHasFavourite(int i)
+{
+	int n = BEUI_SL_GroupSize(i);
+	int k;
+
+	for (k = 0; k < n; k++)
+	{
+		if (BEUI_SL_GroupMember(i, k)->favourite)
+		{
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+/* the player chose copy addr of the group of row i: it becomes the row (until the game restarts) */
+void BEUI_SL_PickInGroup(int i, const char* addr)
+{
+	int n = BEUI_SL_GroupSize(i);
+	int k;
+	int p;
+
+	/* one pick per group: forget the older ones of its copies */
+	for (k = 0; k < n; k++)
+	{
+		p = BSL_PickIndex(BEUI_SL_GroupMember(i, k)->addr);
+		if (p >= 0)
+		{
+			BSL_RemovePick(p);
+		}
+	}
+	if (bsl.numPicks >= BSL_MAX_PICKS)
+	{
+		BSL_RemovePick(0);
+	}
+	Q_strncpyz(bsl.picks[bsl.numPicks++], addr, sizeof(bsl.picks[0]));
+	BSL_Rebuild();
 }

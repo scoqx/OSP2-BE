@@ -64,8 +64,8 @@ typedef struct
 	qboolean released;         /* H: no panel and no keys until "demopanel" */
 	qboolean restarting;       /* "demo" sent to seek back */
 
-	char     demo[MAX_QPATH];  /* as for "demo", "" unknown */
-	char     path[MAX_QPATH];  /* "demos/..." for the scan */
+	char     demo[BDS_MAX_PATH];  /* as for "demo", "" unknown */
+	char     path[BDS_MAX_PATH];  /* "demos/..." for the scan */
 	qboolean scanOk;           /* the scan is of this demo */
 	int      firstSnapTime;
 

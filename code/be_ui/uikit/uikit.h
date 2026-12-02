@@ -101,6 +101,11 @@ qboolean UIK_IsHot(uikId_t id);
 qboolean UIK_IsActive(uikId_t id);
 qboolean UIK_HasFocus(uikId_t id);
 void     UIK_SetFocus(uikId_t id);       /* 0 clears */
+/* NB popups / lists: UIK_EndFrame drops the focus on ANY click whose hot widget
+   (hotNext) is not the focused one - the click that opened a popup included,
+   and clicks on parts that do not call UIK_Hover with the focus id. A popup whose
+   "open" is "has the focus" opens and closes in the same click (it blinks).
+   Keep "open" in a state of its own; take the focus back each frame if needed. */
 /* mouse over rect and inside the current clip; sets hot */
 qboolean UIK_Hover(uikId_t id, const uikRect_t* r);
 /* hover + press = becomes active; returns qtrue on the press frame */

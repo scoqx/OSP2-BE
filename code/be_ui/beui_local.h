@@ -272,7 +272,10 @@ void     BEUI_OpenSolo(void);
 #define BEUI_SRC_INTERNET       0
 #define BEUI_SRC_LAN            1
 #define BEUI_SRC_FAVOURITES     2
-#define BEUI_SRC_COUNT          3
+#define BEUI_SRC_HISTORY        3   /* be_browserHistory 1 only: always the last tab */
+#define BEUI_SRC_COUNT          4
+
+#define BEUI_HISTORY_MAX        32  /* servers kept in beconfigs/history.txt */
 
 #define BEUI_SORT_FAVOURITE     0
 #define BEUI_SORT_NAME          1
@@ -395,11 +398,22 @@ int      BEUI_SL_NumResponded(void);
 int      BEUI_SL_NumTotal(void);
 const beuiServer_t* BEUI_SL_Get(int i);
 int      BEUI_SL_Find(const char* addr);
+/* copies of one server (same name, mode, map) are one row, see beui_serverlist.c */
+int      BEUI_SL_GroupSize(int i);
+const beuiServer_t* BEUI_SL_GroupMember(int i, int k);   /* k: 0.. by ping */
+qboolean BEUI_SL_GroupHasFavourite(int i);
+void     BEUI_SL_PickInGroup(int i, const char* addr);
 void     BEUI_SL_LoadFavourites(void);          /* server1..32, without opening the browser */
 qboolean BEUI_SL_IsFavourite(const char* addr);
 qboolean BEUI_SL_ToggleFavourite(const char* addr);   /* qtrue if now a favourite */
 int      BEUI_SL_FavouriteIndex(const char* addr);     /* 0.. in server1.., -1 if not one */
 void     BEUI_SL_MoveFavourite(const char* addr, const char* target, qboolean after);
+qboolean BEUI_SL_HistoryEnabled(void);         /* be_browserHistory */
+int      BEUI_SL_NumSources(void);             /* tabs shown: without History when it is off */
+void     BEUI_SL_AddHistory(const char* addr); /* connected: the newest entry of beconfigs/history.txt */
+int      BEUI_SL_HistoryIndex(const char* addr);   /* 0.. oldest first, -1 if not there */
+int      BEUI_SL_NumHistory(void);
+void     BEUI_SL_ClearHistory(void);
 
 /* beui_favdns.c: IP address of a server without a DNS lookup (connect screen) */
 qboolean BEUI_FavDns_IsName(const char* addr);

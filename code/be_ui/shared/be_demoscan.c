@@ -41,7 +41,7 @@ typedef struct
 	fileHandle_t file;
 	int          fileSize;
 	int          bytesRead;
-	char         path[MAX_QPATH];
+	char         path[BDS_MAX_PATH];
 	int          messageNum;      /* sequence of the current block */
 	int          cmdSequence;     /* last executed server command */
 	int          warmup;          /* CS_WARMUP was set (warmup in progress) */

@@ -12,6 +12,8 @@ same plus the timeline: frags, deaths, match start and end).
 #define BE_DEMOSCAN_H
 
 #define BDS_MAX_EVENTS   512
+/* "demos/<name>": XQ3E names (date, server, map) often pass MAX_QPATH (64) */
+#define BDS_MAX_PATH     256
 #define BDS_NAME_LEN     36
 #define BDS_MODEL_LEN    40
 

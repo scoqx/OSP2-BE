@@ -11,6 +11,9 @@ beui_servers.c - server browser of the new menu
   [BACK]                                                  refresh status
 
 Double click / Enter / FIGHT connect. F5 refresh, Ctrl+F search.
+Copies of one server (same name, mode, map) are one row with an "xN" badge;
+the badge (or Right) opens the list of their pings: a copy makes it the row,
+its star adds that copy to Favourites (be_browserGroup).
 Data: beui_serverlist.c (engine-cached lists).
 ===========================================================================
 */
@@ -39,6 +42,19 @@ typedef struct
 
 	char            dragAddr[MAX_ADDRESSLENGTH_BEUI];   /* favourite held by the grip */
 
+	/* copies of one server: list of their pings opened by the badge of the row */
+	char            popAddr[MAX_ADDRESSLENGTH_BEUI];    /* the row whose list is open, "" - none */
+	uikId_t         popId;             /* focus of the open list */
+	int             popRow;            /* its list row this frame, -1 - none */
+	int             popKb;             /* copy chosen with the keyboard */
+	qboolean        popKbShow;
+	qboolean        popJust;           /* opened this frame: no input yet */
+	qboolean        popWait;           /* the button that opened it is still down: no clicks yet */
+	float           popMx;
+	float           popMy;
+	float           nameX;             /* Name column of this frame */
+	float           nameW;
+
 	qboolean        specifyOpen;
 	char            specifyAddr[MAX_ADDRESSLENGTH_BEUI];
 
@@ -60,7 +76,8 @@ typedef struct
 
 static beuiServersScreen_t bsv;
 
-static const char* const bsv_sources[] = { "Internet", "LAN", "Favourites" };
+/* History last: without it (be_browserHistory 0) the first three are shown */
+static const char* const bsv_sources[] = { "Internet", "LAN", "Favourites", "History" };
 
 /* filters: 0 - all, else the chosen ones */
 static const uikFlag_t bsv_gametypes[] =
@@ -250,18 +267,351 @@ static qboolean BSV_OrderSort(void)
 	        !bsv.table.sortDesc) ? qtrue : qfalse;
 }
 
+/* --------------------------------------------------------------------- */
+/* copies of one server                                                  */
+/* --------------------------------------------------------------------- */
+
+/*
+A row with copies has a badge "v 3" at the right end of its Name cell. The
+badge (or Right) opens the list of the copies under it: their pings, by ping,
+32 in a column, 64 at most. A copy: it becomes the row (Connect goes there);
+its star: that copy in Favourites. Esc or a click outside closes the list.
+While it is open the rest of the screen takes no input.
+
+Open is bsv.popAddr, not the keyboard focus: UIK_EndFrame drops the focus on
+any click whose hot widget is not the focused one, the click that opened the
+list too (it would close at once). The focus is only taken back every frame
+so the table leaves the arrows alone; Esc: BSV_Key / BSV_DrawPopup.
+*/
+
+#define BSV_BADGE_H      10.0f
+#define BSV_POP_ROW_H    12.0f
+#define BSV_POP_COL_W    64.0f
+#define BSV_POP_PER_COL  32
+#define BSV_POP_MAX      64
+#define BSV_POP_STAR     13.0f    /* star zone at the right end of a copy */
+
+static qboolean BSV_MouseIn(const uikRect_t* r)
+{
+	return (UIK_MouseX() >= r->x && UIK_MouseX() < r->x + r->w &&
+	        UIK_MouseY() >= r->y && UIK_MouseY() < r->y + r->h) ? qtrue : qfalse;
+}
+
+/* badge of a row with n copies; rowY: top of the row */
+static void BSV_BadgeRect(int n, float rowY, uikRect_t* b)
+{
+	float digits = UIK_TextWidth(va("%d", n), UIK_TEXT_SMALL);
+	float two = UIK_TextWidth("88", UIK_TEXT_SMALL);   /* arrow + two digits: the same width for 4 and 14 */
+
+	b->w = 11.0f + (digits > two ? digits : two) + 5.0f;
+	b->h = BSV_BADGE_H;
+	b->x = bsv.nameX + bsv.nameW - 3.0f - b->w;
+	b->y = rowY + (BSV_ROW_H - BSV_BADGE_H) * 0.5f;
+}
+
+static void BSV_DrawBadge(const uikRect_t* cell, int n, qboolean open)
+{
+	uikRect_t    b;
+	qboolean     hot;
+	vec4_t       bg;
+	const float* fg;
+
+	BSV_BadgeRect(n, cell->y, &b);
+	hot = (!bsv.popAddr[0] && BSV_MouseIn(&b)) ? qtrue : qfalse;
+	fg = (open || hot) ? uik_theme.text : uik_theme.textDim;
+	if (open)
+	{
+		Vector4Copy(uik_theme.accent, bg);
+		bg[3] = 0.35f;
+	}
+	else
+	{
+		Vector4Copy(hot ? uik_theme.buttonHotBg : uik_theme.fieldBg, bg);
+	}
+	UIK_RoundRect(UIK_RR_ROW, b.x, b.y, b.w, b.h, bg, (open || hot) ? uik_theme.accent : NULL);
+	UIK_Icon(open ? UIK_ICON_CHEVRON_UP : UIK_ICON_CHEVRON_DOWN, b.x + 2.0f, b.y + 1.0f, 8.0f, 8.0f, fg);
+	/* the number centered in its slot */
+	UIK_Text(b.x + 11.0f + (b.w - 16.0f) * 0.5f, cell->y + cell->h * 0.5f, va("%d", n), UIK_TEXT_SMALL, fg,
+	         UIK_ALIGN_CENTER | UIK_VCENTER);
+}
+
+static void BSV_PopupClose(void)
+{
+	if (bsv.popAddr[0] && UIK_HasFocus(bsv.popId))
+	{
+		UIK_SetFocus(0);
+	}
+	bsv.popAddr[0] = 0;
+	bsv.popRow = -1;
+}
+
+/* the list of the copies of list row `row` */
+static void BSV_PopupOpen(int row)
+{
+	const beuiServer_t* s = BEUI_SL_Get(row);
+
+	if (!s || BEUI_SL_GroupSize(row) < 2)
+	{
+		return;
+	}
+	Q_strncpyz(bsv.popAddr, s->addr, sizeof(bsv.popAddr));
+	bsv.popId = UIK_Id("copies");
+	UIK_SetFocus(bsv.popId);   /* the table leaves the keys alone (taken back every frame) */
+	bsv.popRow = row;
+	bsv.popKb = -1;
+	bsv.popKbShow = qfalse;
+	bsv.popJust = qtrue;
+	bsv.popWait = qtrue;
+	bsv.popMx = UIK_MouseX();
+	bsv.popMy = UIK_MouseY();
+	trap_S_StartLocalSound(menu_move_sound, CHAN_LOCAL_SOUND);
+}
+
+/* row of the open list; closes it when the server is gone or its row left
+   the view. table: the table rect */
+static void BSV_PopupSync(const uikRect_t* table)
+{
+	float rowY;
+	int   row;
+
+	bsv.popRow = -1;
+	if (!bsv.popAddr[0])
+	{
+		return;
+	}
+	row = BEUI_SL_Find(bsv.popAddr);
+	if (row < 0 || BEUI_SL_GroupSize(row) < 2)
+	{
+		BSV_PopupClose();
+		return;
+	}
+	rowY = table->y + UIK_TABLE_HEADER_H + row * BSV_ROW_H - bsv.table.scroll;
+	if (rowY < table->y + UIK_TABLE_HEADER_H - 1.0f || rowY + BSV_ROW_H > table->y + table->h + 1.0f)
+	{
+		BSV_PopupClose();
+		return;
+	}
+	bsv.popRow = row;
+}
+
+static void BSV_Pick(int row, const char* addr)
+{
+	char a[MAX_ADDRESSLENGTH_BEUI];
+
+	Q_strncpyz(a, addr, sizeof(a));
+	BEUI_SL_PickInGroup(row, a);
+	Q_strncpyz(bsv.selAddr, a, sizeof(bsv.selAddr));
+	bsv.keyAt = uis.realtime + BSV_STATUS_DELAY;   /* players of that copy */
+}
+
+/* drawn last, over everything; table: the table rect */
+static void BSV_DrawPopup(const uikRect_t* table)
+{
+	static vec4_t shade = { 0.0f, 0.0f, 0.0f, 0.92f };
+	const int     row = bsv.popRow;
+	const beuiServer_t* head = BEUI_SL_Get(row);
+	int           total = BEUI_SL_GroupSize(row);
+	int           n = total < BSV_POP_MAX ? total : BSV_POP_MAX;
+	int           rows = n < BSV_POP_PER_COL ? n : BSV_POP_PER_COL;
+	int           cols = (n + BSV_POP_PER_COL - 1) / BSV_POP_PER_COL;
+	float         rowY = table->y + UIK_TABLE_HEADER_H + row * BSV_ROW_H - bsv.table.scroll;
+	qboolean      input;
+	int           at = 0;
+	int           hit = -1;
+	qboolean      hitStar = qfalse;
+	int           k;
+	uikRect_t     b;
+	uikRect_t     list;
+
+	/* no clicks until the button that opened the list is up (its press may be seen again) */
+	if (bsv.popWait && !UIK_MouseDown(0) && !UIK_MouseDown(1) && !bsv.popJust)
+	{
+		bsv.popWait = qfalse;
+	}
+	input = (!bsv.popJust && !bsv.popWait) ? qtrue : qfalse;
+	bsv.popJust = qfalse;
+	if (!head || n < 2)
+	{
+		BSV_PopupClose();
+		return;
+	}
+	for (k = 0; k < n; k++)
+	{
+		if (!Q_stricmp(BEUI_SL_GroupMember(row, k)->addr, head->addr))
+		{
+			at = k;
+		}
+	}
+
+	/* under the badge, right edges lined up; above the row when there is no room below */
+	BSV_BadgeRect(total, rowY, &b);
+	list.w = cols * BSV_POP_COL_W + 4.0f;
+	list.h = rows * BSV_POP_ROW_H + 4.0f;
+	list.x = b.x + b.w - list.w;
+	if (list.x < 4.0f)
+	{
+		list.x = 4.0f;
+	}
+	list.y = rowY + BSV_ROW_H;
+	if (list.y + list.h > 476.0f)
+	{
+		list.y = rowY - list.h;
+		if (list.y < 4.0f)
+		{
+			list.y = 4.0f;
+		}
+	}
+
+	/* keyboard: starts on the copy of the row; the mouse moving takes over */
+	if (bsv.popKb < 0 || bsv.popKb >= n)
+	{
+		bsv.popKb = at;
+	}
+	if (UIK_MouseX() != bsv.popMx || UIK_MouseY() != bsv.popMy)
+	{
+		bsv.popKbShow = qfalse;
+		bsv.popMx = UIK_MouseX();
+		bsv.popMy = UIK_MouseY();
+	}
+	if (UIK_KeyPressed(K_ESCAPE))
+	{
+		BSV_PopupClose();
+		return;
+	}
+	if (input)
+	{
+		int kb = bsv.popKb;
+
+		if (UIK_KeyPressed(K_DOWNARROW) || UIK_KeyPressed(K_KP_DOWNARROW)) kb++;
+		if (UIK_KeyPressed(K_UPARROW) || UIK_KeyPressed(K_KP_UPARROW)) kb--;
+		if ((UIK_KeyPressed(K_RIGHTARROW) || UIK_KeyPressed(K_KP_RIGHTARROW)) && kb + BSV_POP_PER_COL < n) kb += BSV_POP_PER_COL;
+		if ((UIK_KeyPressed(K_LEFTARROW) || UIK_KeyPressed(K_KP_LEFTARROW)) && kb >= BSV_POP_PER_COL) kb -= BSV_POP_PER_COL;
+		if (UIK_KeyPressed(K_HOME) || UIK_KeyPressed(K_KP_HOME)) kb = 0;
+		if (UIK_KeyPressed(K_END) || UIK_KeyPressed(K_KP_END)) kb = n - 1;
+		if (kb < 0) kb = 0;
+		if (kb > n - 1) kb = n - 1;
+		if (kb != bsv.popKb)
+		{
+			bsv.popKb = kb;
+			bsv.popKbShow = qtrue;
+			trap_S_StartLocalSound(menu_move_sound, CHAN_LOCAL_SOUND);
+		}
+		if (UIK_KeyPressed(K_ENTER) || UIK_KeyPressed(K_KP_ENTER))
+		{
+			BSV_Pick(row, BEUI_SL_GroupMember(row, bsv.popKb)->addr);
+			trap_S_StartLocalSound(menu_move_sound, CHAN_LOCAL_SOUND);
+			BSV_PopupClose();
+			return;
+		}
+	}
+
+	UIK_SetInputBlocked(qfalse);   /* tooltips */
+	UIK_RoundRect(UIK_RR_LIST, list.x - 1.0f, list.y - 1.0f, list.w + 2.0f, list.h + 2.0f, shade, uik_theme.panelBorder);
+	for (k = 0; k < n; k++)
+	{
+		const beuiServer_t* s = BEUI_SL_GroupMember(row, k);
+		uikRect_t it;
+		qboolean  over;
+		qboolean  starHot;
+		float     cy;
+		vec4_t    pc;
+
+		it.x = list.x + 2.0f + (k / BSV_POP_PER_COL) * BSV_POP_COL_W;
+		it.y = list.y + 2.0f + (k % BSV_POP_PER_COL) * BSV_POP_ROW_H;
+		it.w = BSV_POP_COL_W;
+		it.h = BSV_POP_ROW_H;
+		cy = it.y + it.h * 0.5f;
+
+		over = BSV_MouseIn(&it);
+		starHot = (over && UIK_MouseX() >= it.x + it.w - BSV_POP_STAR) ? qtrue : qfalse;
+		if (over)
+		{
+			hit = k;
+			hitStar = starHot;
+			if (!bsv.popKbShow)
+			{
+				bsv.popKb = k;
+			}
+		}
+		if (bsv.popKbShow)
+		{
+			over = (k == bsv.popKb) ? qtrue : qfalse;
+		}
+
+		if (k == at)
+		{
+			UIK_SelectRow(it.x, it.y, it.w, it.h);
+		}
+		if (over)
+		{
+			UIK_RoundRect(UIK_RR_DDROW, it.x, it.y, it.w, it.h, uik_theme.rowHover, NULL);
+		}
+
+		BEUI_PingColor(s->ping, pc);
+		UIK_RoundRect(UIK_RR_KNOB, it.x + 6.0f, cy - 2.0f, 4.0f, 4.0f, pc, NULL);
+		UIK_Text(it.x + 14.0f, cy, s->ping > 0 ? va("%d ms", s->ping) : "---", UIK_TEXT_SMALL,
+		         (k == at || over) ? uik_theme.text : pc, UIK_VCENTER);
+
+		/* favourite: always; else an outline star while the copy is under the mouse */
+		if (s->favourite)
+		{
+			BSV_Star(it.x + it.w - 7.0f, cy, 9.0f, qtrue, bsv_starGold);
+		}
+		else if (over)
+		{
+			BSV_Star(it.x + it.w - 7.0f, cy, 9.0f, qfalse, starHot ? bsv_starGold : uik_theme.textDim);
+		}
+		if (BSV_MouseIn(&it))
+		{
+			UIK_TooltipArea(&it, starHot
+			                ? (s->favourite ? "Remove this copy from Favourites." : "Add this copy to Favourites.")
+			                : s->addr);
+		}
+	}
+	UIK_SetInputBlocked(qtrue);
+
+	if (!input || !(UIK_MousePressed(0) || UIK_MousePressed(1)))
+	{
+		return;
+	}
+	if (hit >= 0 && UIK_MousePressed(0))
+	{
+		const beuiServer_t* s = BEUI_SL_GroupMember(row, hit);
+
+		trap_S_StartLocalSound(menu_move_sound, CHAN_LOCAL_SOUND);
+		if (hitStar)
+		{
+			BEUI_SL_ToggleFavourite(s->addr);   /* the list stays */
+			return;
+		}
+		BSV_Pick(row, s->addr);
+	}
+	else if (BSV_MouseIn(&list))
+	{
+		return;   /* the frame of the list */
+	}
+	BSV_PopupClose();
+}
+
 static void BSV_Cell(int row, int col, const uikRect_t* cell, qboolean selected, void* user)
 {
 	const beuiServer_t* s = BEUI_SL_Get(row);
 	char   text[32];
 	vec4_t c;
 	qboolean dim;
+	int    copies;
 
 	(void)user;
+	if (col == BSV_COL_NAME)
+	{
+		bsv.nameX = cell->x;
+		bsv.nameW = cell->w;
+	}
 	if (!s)
 	{
 		return;
 	}
+	copies = BEUI_SL_GroupSize(row);
 
 	dim = (s->clients == 0 || s->ping <= 0) ? qtrue : qfalse;
 	Vector4Copy(dim && !selected ? uik_theme.textDim : uik_theme.text, c);
@@ -280,9 +630,25 @@ static void BSV_Cell(int row, int col, const uikRect_t* cell, qboolean selected,
 					                  fi < BSV_FAV_FRAMED ? uik_theme.accent : uik_theme.textDim, UIK_COL_CENTER);
 				}
 			}
+			else if (BEUI_SL_Source() == BEUI_SRC_HISTORY)
+			{
+				/* place in beconfigs/history.txt, 1 the oldest; the newest one in the accent color */
+				int hi = BEUI_SL_HistoryIndex(s->addr);
+
+				if (hi >= 0)
+				{
+					UIK_TableCellText(cell, va("%d", hi + 1),
+					                  hi == BEUI_SL_NumHistory() - 1 ? uik_theme.accent : uik_theme.textDim, UIK_COL_CENTER);
+				}
+			}
 			else if (s->favourite)
 			{
 				BSV_Star(cell->x + cell->w * 0.5f, cell->y + cell->h * 0.5f, 10.0f, qtrue, bsv_starGold);
+			}
+			else if (copies > 1 && BEUI_SL_GroupHasFavourite(row))
+			{
+				/* another copy of this server is a favourite */
+				BSV_Star(cell->x + cell->w * 0.5f, cell->y + cell->h * 0.5f, 10.0f, qfalse, bsv_starGold);
 			}
 			else if (selected)
 			{
@@ -291,7 +657,20 @@ static void BSV_Cell(int row, int col, const uikRect_t* cell, qboolean selected,
 			}
 			break;
 
-		case 1:
+		case BSV_COL_NAME:
+			if (copies > 1)
+			{
+				uikRect_t nc = *cell;
+				uikRect_t b;
+
+				BSV_DrawBadge(cell, copies, row == bsv.popRow);
+				BSV_BadgeRect(copies, cell->y, &b);
+				nc.w = b.x - 2.0f - nc.x;
+				UIK_PushClip(nc.x, nc.y, nc.w, nc.h);
+				UIK_TableCellText(&nc, dim && !selected ? s->nameClean : s->name, c, UIK_COL_MATCH);
+				UIK_PopClip();
+				break;
+			}
 			UIK_TableCellText(cell, dim && !selected ? s->nameClean : s->name, c, UIK_COL_MATCH);
 			break;
 
@@ -338,6 +717,18 @@ static void BSV_Cell(int row, int col, const uikRect_t* cell, qboolean selected,
 
 /* Favourites tab: frame around the first favourites (the main menu cards),
    grip drag to reorder them; r is the table rect */
+/* History: the Clear button asked "sure?" */
+static void BSV_ClearHistoryAnswer(qboolean yes)
+{
+	if (yes)
+	{
+		BEUI_SL_ClearHistory();
+		bsv.table.selected = 0;
+		bsv.table.scroll = bsv.table.target = 0.0f;
+		bsv.selAddr[0] = 0;
+	}
+}
+
 static void BSV_FavDrag(const uikRect_t* r)
 {
 	uikRect_t body;
@@ -805,6 +1196,7 @@ static void BSV_Init(void)
 	memset(&bsv, 0, sizeof(bsv));
 	bsv.unknownMap = trap_R_RegisterShaderNoMip("menu/art/unknownmap");
 	bsv.table.selected = 0;
+	bsv.popRow = -1;
 	BEUI_SL_Open();
 	BSV_SyncSort();
 }
@@ -875,21 +1267,33 @@ static void BSV_Draw(void)
 	float     tableX1;
 	float     sideW;
 	int       source;
+	int       numSources;
+	int       activated;
+	qboolean  clickedSel;
+	uikRect_t tableR;
 	char      prevSearch[64];
 
 	BEUI_SL_Frame();
 	BSV_StatusFrame();
+
+	/* the list of copies is open: the screen under it takes no input (it draws it last);
+	   the focus again, a click drops it in UIK_EndFrame (see BSV_PopupOpen) */
+	if (bsv.popAddr[0])
+	{
+		UIK_SetFocus(bsv.popId);
+		UIK_SetInputBlocked(qtrue);
+	}
 
 	/* same edges as the other screens; the table takes what the side panel leaves */
 	x0 = BEUI_X0();
 	x1 = BEUI_X1();
 
 	/* hotkeys */
-	if (UIK_KeyPressed(K_F5))
+	if (UIK_KeyPressed(K_F5) && !bsv.popAddr[0])
 	{
 		BEUI_SL_Refresh();
 	}
-	if (UIK_CtrlDown() && (UIK_KeyPressed('f') || UIK_KeyPressed('F')))
+	if (!bsv.popAddr[0] && UIK_CtrlDown() && (UIK_KeyPressed('f') || UIK_KeyPressed('F')))
 	{
 		UIK_SetFocus(UIK_Id("search"));
 	}
@@ -961,18 +1365,40 @@ static void BSV_Draw(void)
 		UIK_Text(tx, cy, "in Menu", UIK_TEXT_NORMAL, UIK_HOT(hot, uik_theme.text), UIK_VCENTER);
 	}
 
+	/* History: Clear (asks first) */
+	if (BEUI_SL_Source() == BEUI_SRC_HISTORY && BEUI_SL_NumHistory() > 0)
+	{
+		uikRect_t cl = r;
+
+		cl.x = r.x - 12.0f - cl.w;
+		if (UIK_Button("Clear", &cl, UIK_TEXT_NORMAL) && !UIK_ConfirmActive())
+		{
+			UIK_ConfirmOpen(va("Clear the server history?\n%d servers will be forgotten.", BEUI_SL_NumHistory()),
+			                BSV_ClearHistoryAnswer);
+		}
+		UIK_TooltipArea(&cl, "Forget the servers you connected to (beconfigs/history.txt).");
+	}
+
 	/* row 2: search + source */
 	y = 34.0f;
+	numSources = BEUI_SL_NumSources();
+	if (BEUI_SL_Source() >= numSources)
+	{
+		/* History was turned off in the settings */
+		BEUI_SL_SetSource(BEUI_SRC_INTERNET);
+		BSV_SyncSort();
+	}
 	source = BEUI_SL_Source();
-	r.w = 210.0f;
+	r.w = numSources > BEUI_SRC_HISTORY ? 270.0f : 210.0f;
 	r.x = x1 - r.w;
 	r.y = y;
 	r.h = BSV_CTRL_H;
-	if (UIK_Segmented("source", bsv_sources, BEUI_SRC_COUNT, &source, &r))
+	if (UIK_Segmented("source", bsv_sources, numSources, &source, &r))
 	{
 		BEUI_SL_SetSource(source);
 		BSV_SyncSort();
 		bsv.keyAt = 0;
+		BSV_PopupClose();
 		bsv.table.selected = 0;
 		bsv.table.scroll = bsv.table.target = 0.0f;
 	}
@@ -1045,8 +1471,11 @@ static void BSV_Draw(void)
 	r.w = tableX1 - x0;
 	r.h = 446.0f - y;
 	UIK_RoundRect(UIK_RR_PANEL, r.x, r.y, r.w, r.h, uik_theme.panelBg, NULL);
+	tableR = r;
+	BSV_PopupSync(&tableR);
 	{
-		qboolean favTab = (source == BEUI_SRC_FAVOURITES) ? qtrue : qfalse;
+		/* Favourites and History: the first column is the order */
+		qboolean favTab = (source == BEUI_SRC_FAVOURITES || source == BEUI_SRC_HISTORY) ? qtrue : qfalse;
 		int      before = bsv.table.selected;
 
 		UIK_SetMatch(bsv.search);
@@ -1054,7 +1483,14 @@ static void BSV_Draw(void)
 		{
 			UIK_Table("servers", &r, bsv_columnsFav, ARRAY_LEN(bsv_columnsFav), BEUI_SL_NumShown(), BSV_ROW_H,
 			          BSV_Cell, NULL, &bsv.table);
-			BSV_FavDrag(&r);
+			if (source == BEUI_SRC_FAVOURITES)
+			{
+				BSV_FavDrag(&r);
+			}
+			else
+			{
+				bsv.dragAddr[0] = 0;   /* History keeps the order of the connections */
+			}
 		}
 		else
 		{
@@ -1068,6 +1504,33 @@ static void BSV_Draw(void)
 		{
 			bsv.keyAt = uis.realtime + BSV_STATUS_DELAY;
 		}
+
+		clickedSel = (bsv.table.clickedRow >= 0 && bsv.table.clickedRow == bsv.table.selected) ? qtrue : qfalse;
+		activated = bsv.table.activated;
+
+		/* badge: the list of the copies */
+		if (bsv.table.clickedRow >= 0 && bsv.table.clickedCol == BSV_COL_NAME &&
+		        BEUI_SL_GroupSize(bsv.table.clickedRow) > 1)
+		{
+			uikRect_t b;
+
+			BSV_BadgeRect(BEUI_SL_GroupSize(bsv.table.clickedRow),
+			              r.y + UIK_TABLE_HEADER_H + bsv.table.clickedRow * BSV_ROW_H - bsv.table.scroll, &b);
+			if (BSV_MouseIn(&b))
+			{
+				BSV_PopupOpen(bsv.table.clickedRow);
+				clickedSel = qfalse;
+				activated = -1;
+			}
+		}
+		/* Right on a row with copies: the same */
+		if (!bsv.popAddr[0] && BEUI_SL_GroupSize(bsv.table.selected) > 1 &&
+		        UIK_HasFocus(0) && UIK_NavOwnsKeys(UIK_Id("servers")) &&
+		        (UIK_KeyPressed(K_RIGHTARROW) || UIK_KeyPressed(K_KP_RIGHTARROW)))
+		{
+			BSV_PopupOpen(bsv.table.selected);
+		}
+		BSV_PopupSync(&r);
 	}
 
 	if (bsv.table.sortChanged)
@@ -1079,8 +1542,9 @@ static void BSV_Draw(void)
 	if (sel)
 	{
 		Q_strncpyz(bsv.selAddr, sel->addr, sizeof(bsv.selAddr));
-		if (bsv.table.clickedRow >= 0 && bsv.table.clickedRow == bsv.table.selected &&
-		        bsv.table.clickedCol != BSV_COL_FAV && bsv.table.clickedCol != BSV_COL_GRIP)
+		/* the star column toggles the favourite, in History it is the order and clicks as the row */
+		if (clickedSel && (bsv.table.clickedCol != BSV_COL_FAV || source == BEUI_SRC_HISTORY) &&
+		        bsv.table.clickedCol != BSV_COL_GRIP)
 		{
 			/* every click asks again (fresh scores) */
 			BSV_StatusRequest(sel);
@@ -1101,13 +1565,13 @@ static void BSV_Draw(void)
 			bsv.keyAt = uis.realtime + BSV_STATUS_DELAY;
 		}
 
-		if (bsv.table.clickedCol == BSV_COL_FAV && bsv.table.clickedRow == bsv.table.selected &&
-		        source != BEUI_SRC_FAVOURITES)
+		if (bsv.table.clickedCol == BSV_COL_FAV && clickedSel && source != BEUI_SRC_FAVOURITES &&
+		        source != BEUI_SRC_HISTORY)
 		{
 			BEUI_SL_ToggleFavourite(sel->addr);
 			trap_S_StartLocalSound(menu_move_sound, CHAN_LOCAL_SOUND);
 		}
-		else if (bsv.table.activated >= 0 && bsv.table.clickedCol != BSV_COL_GRIP && !bsv.dragAddr[0])
+		else if (activated >= 0 && bsv.table.clickedCol != BSV_COL_GRIP && !bsv.dragAddr[0])
 		{
 			BSV_Connect(sel->addr);
 		}
@@ -1139,6 +1603,25 @@ static void BSV_Draw(void)
 		/* FIGHT and the star are on the right of this line */
 		UIK_Text(x0 + 90.0f, 462.0f, va("%d servers", BEUI_SL_NumResponded()), UIK_TEXT_SMALL, uik_theme.textDim, UIK_VCENTER);
 	}
+
+	if (bsv.popRow >= 0)
+	{
+		BSV_DrawPopup(&tableR);
+	}
+}
+
+/* Esc closes the list of copies, not the screen (the list keeps no focus after a click) */
+static qboolean BSV_Key(int key, qboolean down)
+{
+	if (bsv.popAddr[0] && key == K_ESCAPE)
+	{
+		if (down)
+		{
+			BSV_PopupClose();
+		}
+		return qtrue;
+	}
+	return qfalse;
 }
 
 static const uikScreen_t beui_serversScreen =
@@ -1147,7 +1630,7 @@ static const uikScreen_t beui_serversScreen =
 	BSV_Init,
 	BSV_Draw,
 	NULL,
-	NULL,
+	BSV_Key,
 	UIK_SCR_FULLSCREEN
 };
 

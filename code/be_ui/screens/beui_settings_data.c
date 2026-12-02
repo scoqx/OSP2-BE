@@ -122,6 +122,10 @@ static const uikFlag_t b_cg_autoaction[] =
 static const uikFlagSet_t f_cg_autoaction = { b_cg_autoaction, ARRAY_LEN(b_cg_autoaction), 0, 0, 0, 4, 0, 0 };
 static const char* const v_cg_demopanel[] = { "0", "1", "2" };
 static const char* const n_cg_demopanel[] = { "Off", "On, hides itself", "On, always shown" };
+static const char* const v_ui_demosort[] = { "3", "4", "1", "2", "0" };
+static const char* const n_ui_demosort[] = { "Newest first", "Oldest first", "Name A-Z", "Name Z-A", "Unsorted" };
+static const char* const v_ui_demodatefilter[] = { "0", "1", "2", "3", "4" };
+static const char* const n_ui_demodatefilter[] = { "All demos", "Today", "Yesterday", "Last 7 days", "Last 30 days" };
 static const uikFlag_t b_cg_demomarkers[] =
 {
 	{ 1, "Frags", 0 },
@@ -463,8 +467,8 @@ static const char* const n_ui_banner[] = { "Off", "Default", "Alternative" };
 static const char* const v_ui_menubgstyle[] = { "1", "0" };
 static const char* const n_ui_menubgstyle[] = { "Picture everywhere", "Picture in main menu only" };
 static const char* const v_be_infodetail[] = { "0", "1", "2" };
-static const char* const v_be_browserstarttab[] = { "0", "1", "2", "3" };
-static const char* const n_be_browserstarttab[] = { "Last used", "Internet", "LAN", "Favourites" };
+static const char* const v_be_browserstarttab[] = { "0", "1", "2", "3", "4" };
+static const char* const n_be_browserstarttab[] = { "Last used", "Internet", "LAN", "Favourites", "History" };
 static const char* const n_be_infodetail[] = { "Off", "Default", "Fullscreen" };
 
 const beuiSetting_t beui_settings[] =
@@ -581,6 +585,8 @@ const beuiSetting_t beui_settings[] =
 	BES_SLD("Seek step, s", "cg_demoSeekStep", 1.0f, 60.0f, 1.0f, UIK_CVF_INT),
 	BES_SLD("Seek speed limit", "cg_demoSeekSpeed", 0.0f, 1000.0f, 50.0f, UIK_CVF_INT | BES_F_ADV),
 	BES_CHK("Demo card in DEMOS", "ui_demoCard", 0),
+	BES_CMB("Sort in DEMOS", "ui_demoSort", v_ui_demosort, n_ui_demosort, 0),
+	BES_CMB("Dates in DEMOS", "ui_demoDateFilter", v_ui_demodatefilter, n_ui_demodatefilter, 0),
 	BES_CHK("Read demos for the card", "ui_demoScan", BES_F_ADV),
 	BES_GRP("Hits & Prediction"),
 	BES_FLG("Instant hits", "cg_predictHitscan", &f_cg_predicthitscan, 0),
@@ -1029,6 +1035,8 @@ const beuiSetting_t beui_settings[] =
 	BES_CHK("Favourite servers in main menu", "be_mainMenuFavs", 0),
 	BES_CHK("Solo (single player) in main menu", "be_mainMenuSolo", 0),
 	BES_CMB("Play opens", "be_browserStartTab", v_be_browserstarttab, n_be_browserstarttab, 0),
+	BES_CHK("Server history", "be_browserHistory", 0),
+	BES_CHK("Group server copies", "be_browserGroup", 0),
 	BES_CHK("Fullscreen frames", "ui_framesFullscreen", BES_F_ADV),
 	BES_CHK("Force gamma 1 in menus", "ui_forceGamma", BES_F_ADV),
 	BES_CHK("Plain server names", "ui_serverNameThemeColor", UIK_CVF_LATCH | BES_F_ADV),

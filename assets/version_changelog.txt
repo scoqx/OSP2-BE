@@ -1,12 +1,7 @@
-01.12.2026 be v1.10d7
-+ cg_exec_weapons fix (after respawn)
-+ Favourite servers: player list
-+ Team select window fixes
-+ Empty player name fix
-+ Mouse acceleration in menu settings
-+ Killcam fix
-+ Predict hitscan hitsound fix
-+ MG/SG bullet explosion fix (compability with HQQ mod)
-+ Another CA fix
-+ ui_menuBgStyle fix in the new menu
-+ SuperHUD: Mirage: +bloodstrike.cfg, *configs updated
+02.12.2026 be v1.11
+* UI
+  * New menu by default
+  * Auto team menu fix
+  * Ingame 'Join Match/Spectate' in FFA/Tourney modes
+  * SuperHUD menu improvements
+  * Various visual improvements
