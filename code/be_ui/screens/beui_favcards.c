@@ -439,7 +439,7 @@ BEUI_FavCards_DrawOpen after all of them, on top.
 #define BFP_BG_TINT     0.06f    /* fill under the players: the menu panel color (theme color * this) */
 #define BFP_BG_ALPHA    0.9f
 #define BFP_OPEN_MS     90.0f    /* the open part goes to its height with this time constant */
-#define BFC_ARROW_W     14.0f
+#define BFC_ARROW_W     34.0f
 #define BFC_ARROW_ICON  9.0f
 
 /* rows t1..t2 of the card frame picture */
@@ -680,7 +680,7 @@ static void BFC_Layout(int index, const uikRect_t* r, bfcLayout_t* l)
 
 	/* players arrow: line 3, under the player count */
 	l->arrow.w = BFC_ARROW_W;
-	l->arrow.h = l->lineH - 2.0f;
+	l->arrow.h = l->lineH + 2.0f;
 	l->arrow.x = l->tx + l->tw - l->arrow.w;
 	l->arrow.y = l->shot.y + l->lineH * 2.5f - l->arrow.h * 0.5f;
 
@@ -868,7 +868,7 @@ static void BFC_CardPaint(beuiFavCard_t* card, const uikRect_t* r, const bfcLayo
 	/* ui_themeColor2, ui_selectionColor under the mouse */
 	if (arrowHot || extH > 0.0f)
 	{
-		UIK_RoundRect(UIK_RR_ROW, arrow->x, arrow->y, arrow->w, arrow->h, uik_theme.fieldBg, NULL);
+		UIK_RoundRect(UIK_RR_ROW, arrow->x, arrow->y, arrow->w, arrow->h, uik_theme.fieldBg, arrowHot ? UIK_EDGE(qtrue) : NULL);
 	}
 	UIK_Icon(extH > 0.0f ? UIK_ICON_CHEVRON_UP : UIK_ICON_CHEVRON_DOWN,
 	         arrow->x + (arrow->w - BFC_ARROW_ICON) * 0.5f, arrow->y + (arrow->h - BFC_ARROW_ICON) * 0.5f,
@@ -904,6 +904,23 @@ static void BFC_CardPaint(beuiFavCard_t* card, const uikRect_t* r, const bfcLayo
 	}
 }
 
+/* arrows of the closed cards drawn this frame: hovered again after the model
+   (its drag area reaches the right of the cards and would take the hover) */
+static uikRect_t bfcArrowRect[BEUI_FAVCARDS];
+static uikId_t   bfcArrowId[BEUI_FAVCARDS];
+static int       bfcArrowCount;
+
+void BEUI_FavCards_HoverArrows(void)
+{
+	int i;
+
+	for (i = 0; i < bfcArrowCount; i++)
+	{
+		UIK_Hover(bfcArrowId[i], &bfcArrowRect[i]);
+	}
+	bfcArrowCount = 0;
+}
+
 void BEUI_FavCards_Draw(float x, float y, float w, float h)
 {
 	uikRect_t   r;
@@ -912,6 +929,7 @@ void BEUI_FavCards_Draw(float x, float y, float w, float h)
 	int         i;
 
 	bfp.drawIndex = -1;
+	bfcArrowCount = 0;
 	BFC_Frame();
 	BFP_Frame();
 	if (!bfc.count)
@@ -970,6 +988,12 @@ void BEUI_FavCards_Draw(float x, float y, float w, float h)
 		BFC_Layout(i, &r, &l);
 		BFC_CardInput(&bfc.cards[i], &r, &l);
 		BFC_CardPaint(&bfc.cards[i], &r, &l, 0.0f);
+		if (bfcArrowCount < BEUI_FAVCARDS)
+		{
+			bfcArrowRect[bfcArrowCount] = l.arrow;
+			bfcArrowId[bfcArrowCount] = l.arrowId;
+			bfcArrowCount++;
+		}
 	}
 }
 

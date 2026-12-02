@@ -49,7 +49,7 @@ static uiCvarDescriptionTable_t uiCvarDescriptionTable[] =
 	{ "be_settingsAdvanced", "Settings of the BE new menu.\n  ^20^7 - basic settings\n  ^21^7 - all settings" },
 	{ "be_browserMaxPing", "New menu server browser: hide servers with a higher ping. ^250^7 - ^2999^7" },
 	{ "be_browserStartTab", "New menu: list opened by PLAY.\n  ^20^7 - the last one used\n  ^21^7 - Internet\n  ^22^7 - LAN\n  ^23^7 - Favourites" },
-	{ "ui_autoTeamMenu", "Open the team selection menu when you join a server and stay a spectator.\n  ^20^7 - off\n  ^21^7 - on" },
+	{ "ui_autoTeamMenu", "Open the team selection menu once when you join a server and stay a spectator (team modes only).\n  ^20^7 - off\n  ^21^7 - on" },
 };
 
 static const int uiCvarDescriptionTableSize = sizeof(uiCvarDescriptionTable) / sizeof(uiCvarDescriptionTable[0]);

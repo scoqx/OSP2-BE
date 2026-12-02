@@ -252,6 +252,18 @@ gfx/2d/hudres/rounded/ui/chevron_up
 	}
 }
 
+gfx/2d/hudres/rounded/ui/chevron_right
+{
+	nopicmip
+	nomipmaps
+	{
+		clampMap gfx/2d/hudres/rounded/ui/chevron_right.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
 gfx/2d/hudres/rounded/ui/chk
 {
 	nopicmip

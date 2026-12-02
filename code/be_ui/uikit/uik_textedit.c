@@ -435,6 +435,89 @@ static int uik_HandleKeys(char* buf, int size)
 /* field                                                                 */
 /* --------------------------------------------------------------------- */
 
+static int uik_HexDigit(char c)
+{
+	if (c >= '0' && c <= '9') return c - '0';
+	if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+	return -1;
+}
+
+/* ^XRRGGBB at s: qtrue and the color in rgb */
+static qboolean uik_HexColor(const char* s, vec3_t rgb)
+{
+	int i;
+
+	for (i = 2; i < 8; i++)
+	{
+		if (uik_HexDigit(s[i]) < 0)
+		{
+			return qfalse;
+		}
+	}
+	for (i = 0; i < 3; i++)
+	{
+		rgb[i] = (uik_HexDigit(s[2 + i * 2]) * 16 + uik_HexDigit(s[3 + i * 2])) / 255.0f;
+	}
+	return qtrue;
+}
+
+/*
+A visible character of the text is drawn in a color too dark for the field
+background. Same rules as UI_CompileText: ^0..^9 set the text color, ^XRRGGBB
+the shadow color only; ^N gives the text the ^X color when no digit code was set.
+*/
+static qboolean uik_HasDarkText(const char* s)
+{
+	vec3_t   cur = { 1.0f, 1.0f, 1.0f };
+	vec3_t   back;
+	qboolean topSet = qfalse;
+	qboolean backSet = qfalse;
+
+	while (*s)
+	{
+		if (Q_IsColorString(s))
+		{
+			char c = s[1];
+
+			if (c == 'x' || c == 'X')
+			{
+				if (uik_HexColor(s, back))
+				{
+					backSet = qtrue;
+					s += 8;
+					continue;
+				}
+			}
+			else if (c == 'n' || c == 'N')
+			{
+				if (!topSet && backSet)
+				{
+					VectorCopy(back, cur);
+				}
+				else if (topSet && !backSet)
+				{
+					VectorSet(cur, 1.0f, 1.0f, 1.0f);
+				}
+			}
+			else if (c >= '0' && c <= '9')
+			{
+				VectorCopy(g_color_table[c - '0'], cur);
+				topSet = qtrue;
+			}
+			s += 2;
+			continue;
+		}
+		if (*(const unsigned char*)s > ' ' &&
+		    0.299f * cur[0] + 0.587f * cur[1] + 0.114f * cur[2] < 0.2f)
+		{
+			return qtrue;
+		}
+		s++;
+	}
+	return qfalse;
+}
+
 int UIK_EditText(uikId_t id, char* buf, int size, const uikRect_t* r, const char* placeholder)
 {
 	return UIK_EditTextPad(id, buf, size, r, placeholder, 0.0f, 0.0f);
@@ -516,7 +599,16 @@ int UIK_EditTextPad(uikId_t id, char* buf, int size, const uikRect_t* r, const c
 
 	/* draw */
 	hot = UIK_IsHot(id);
-	UIK_RoundRect(UIK_RR_FIELD, r->x, r->y, r->w, r->h, uik_theme.fieldBg, UIK_EDGE(focused || hot));
+	if (!focused && uik_HasDarkText(buf))
+	{
+		/* dark colors (^0, dark ^X) would vanish on the field: a lighter gray backdrop */
+		static const vec4_t darkTextBg = { 0.24f, 0.25f, 0.27f, 1.0f };
+		UIK_RoundRect(UIK_RR_FIELD, r->x, r->y, r->w, r->h, darkTextBg, UIK_EDGE(hot));
+	}
+	else
+	{
+		UIK_RoundRect(UIK_RR_FIELD, r->x, r->y, r->w, r->h, uik_theme.fieldBg, UIK_EDGE(focused || hot));
+	}
 
 	avail = r->w - 8.0f - padL - padR;
 	tx = r->x + 4.0f + padL;

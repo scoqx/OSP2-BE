@@ -1200,3 +1200,11 @@ SuperHUD:
 + Another CA fix
 + ui_menuBgStyle fix in the new menu
 + SuperHUD: Mirage: +bloodstrike.cfg, *configs updated
+
+02.12.2026 be v1.11
+* UI
+  * New menu by default
+  * Auto team menu fix
+  * Ingame 'Join Match/Spectate' in FFA/Tourney modes
+  * SuperHUD menu improvements
+  * Various visual improvements

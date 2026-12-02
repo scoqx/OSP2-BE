@@ -39,7 +39,14 @@ typedef struct
 	int             numShown;
 	char            names[BSH_MAX_FILES][MAX_QPATH];
 	int             shown[BSH_MAX_FILES];
+	char            styleFile[MAX_QPATH]; /* config whose styles are in styleMask */
+	int             styleMask;            /* bit n-1: the config has visflags styleN */
+	int             styleClick;           /* style button pressed this frame, 0 none */
 } beuiSuperHud_t;
+
+#define BSH_STYLES     4
+#define BSH_STYLE_BOX  10.0f   /* in a 14 px row: 2 px from the edges of the row highlight */
+#define BSH_FILEBUF    65536
 
 static beuiSuperHud_t bsh;
 
@@ -61,6 +68,61 @@ static void BSH_CurrentFile(char* out, int size)
 static int QDECL BSH_Compare(const void* a, const void* b)
 {
 	return Q_stricmp((const char*)a, (const char*)b);
+}
+
+/*
+The engine lists the files of a pk3 in lower case. hud/be_builtin.lst (made by the build,
+one name a line) has the names of the HUDs of the mod as their files are: their case
+is taken from it. Files of the player (on disk) are listed as they are.
+*/
+static void BSH_FixCase(void)
+{
+	static char  list[8192];
+	fileHandle_t f;
+	char*        s;
+	int          len;
+	int          i;
+
+	len = trap_FS_FOpenFile("hud/be_builtin.lst", &f, FS_READ);
+	if (!f)
+	{
+		return;
+	}
+	if (len > (int)sizeof(list) - 1)
+	{
+		len = sizeof(list) - 1;
+	}
+	trap_FS_Read(list, len, f);
+	trap_FS_FCloseFile(f);
+	list[len] = 0;
+
+	s = list;
+	while (*s)
+	{
+		char* end = s;
+
+		while (*end && *end != '\n' && *end != '\r')
+		{
+			end++;
+		}
+		if (*end)
+		{
+			*end++ = 0;
+		}
+		for (i = 0; s[0] && i < bsh.numFiles; i++)
+		{
+			if (!Q_stricmp(bsh.names[i], s) && strlen(s) < MAX_QPATH)
+			{
+				Q_strncpyz(bsh.names[i], s, MAX_QPATH);
+				break;
+			}
+		}
+		while (*end == '\n' || *end == '\r')
+		{
+			end++;
+		}
+		s = end;
+	}
 }
 
 static void BSH_LoadFiles(void)
@@ -90,6 +152,7 @@ static void BSH_LoadFiles(void)
 		}
 		s += len + 1;
 	}
+	BSH_FixCase();
 	if (bsh.numFiles > 1)
 	{
 		qsort(bsh.names, bsh.numFiles, sizeof(bsh.names[0]), BSH_Compare);
@@ -292,11 +355,122 @@ static void BSH_Apply(int row)
 	trap_S_StartLocalSound(menu_move_sound, CHAN_LOCAL_SOUND);
 }
 
+static qboolean BSH_WordChar(char c)
+{
+	return ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') ? qtrue : qfalse;
+}
+
+/* the cg_shudStyle values the config uses: visflags style1..style4 in it (1 too, when any) */
+static int BSH_StyleMask(const char* name)
+{
+	static char  buf[BSH_FILEBUF];
+	fileHandle_t f;
+	int          len;
+	int          mask = 0;
+	int          i;
+
+	if (!Q_stricmp(bsh.styleFile, name))
+	{
+		return bsh.styleMask;
+	}
+	Q_strncpyz(bsh.styleFile, name, sizeof(bsh.styleFile));
+
+	len = trap_FS_FOpenFile(va("hud/%s.cfg", name), &f, FS_READ);
+	if (f)
+	{
+		if (len > BSH_FILEBUF - 1)
+		{
+			len = BSH_FILEBUF - 1;
+		}
+		trap_FS_Read(buf, len, f);
+		trap_FS_FCloseFile(f);
+		buf[len] = 0;
+		for (i = 0; i + 6 <= len; i++)
+		{
+			/* a whole word: not inside another name */
+			if (Q_stricmpn(buf + i, "style", 5) || buf[i + 5] < '1' || buf[i + 5] > '0' + BSH_STYLES)
+			{
+				continue;
+			}
+			if ((i > 0 && (BSH_WordChar(buf[i - 1]))) ||
+			    BSH_WordChar(buf[i + 6]))
+			{
+				continue;
+			}
+			mask |= 1 << (buf[i + 5] - '1');
+		}
+	}
+	if (mask)
+	{
+		mask |= 1;
+	}
+	bsh.styleMask = mask;
+	return mask;
+}
+
+/* the style buttons of the active config, right aligned in the cell; returns their width */
+static float BSH_DrawStyles(const char* name, const uikRect_t* cell)
+{
+	static vec4_t dark = { 0.04f, 0.06f, 0.10f, 1.0f };
+	int    mask = BSH_StyleMask(name);
+	int    cur = (int)trap_Cvar_VariableValue("cg_shudStyle");
+	float  x = cell->x + cell->w - 6.0f;
+	float  y = cell->y + (cell->h - BSH_STYLE_BOX) * 0.5f;
+	float  w = 0.0f;
+	vec4_t frame;
+	int    s;
+
+	if (!mask)
+	{
+		return 0.0f;
+	}
+	/* as CG_SHUDStyleVisSkip: out of range works as the nearest style */
+	cur = cur < 1 ? 1 : (cur > BSH_STYLES ? BSH_STYLES : cur);
+	Vector4Copy(uik_theme.text, frame);
+	frame[3] *= 0.35f;
+	for (s = BSH_STYLES; s >= 1; s--)
+	{
+		uikRect_t b;
+		qboolean  on;
+		qboolean  over;
+
+		if (!(mask & (1 << (s - 1))))
+		{
+			continue;
+		}
+		x -= BSH_STYLE_BOX;
+		b.x = x;
+		b.y = y;
+		b.w = BSH_STYLE_BOX;
+		b.h = BSH_STYLE_BOX;
+		on = (s == cur) ? qtrue : qfalse;
+		over = (UIK_MouseX() >= b.x && UIK_MouseX() < b.x + b.w &&
+		        UIK_MouseY() >= b.y && UIK_MouseY() < b.y + b.h) ? qtrue : qfalse;
+		UIK_RoundRect(UIK_RR_BOX, b.x, b.y, b.w, b.h, on ? uik_theme.accent : NULL,
+		              on ? NULL : (over ? uik_theme.accent : frame));
+		/* centered by the width as drawn (UIK_ALIGN_CENTER goes by the 640 metric, off for one digit) */
+		{
+			const char* digit = va("%i", s);
+
+			UIK_Text(b.x + (b.w - UIK_TextWidthDrawn(digit, UIK_TEXT_SMALL)) * 0.5f, b.y + b.h * 0.5f, digit,
+			         UIK_TEXT_SMALL, on ? dark : UIK_HOT(over, uik_theme.textDim), UIK_VCENTER);
+		}
+		if (over && UIK_MousePressed(0))
+		{
+			bsh.styleClick = s;
+		}
+		x -= 3.0f;
+	}
+	w = cell->x + cell->w - x;
+	return w;
+}
+
 static void BSH_Cell(int row, int col, const uikRect_t* cell, qboolean selected, void* user)
 {
 	char        cur[MAX_QPATH];
 	const char* name;
 	qboolean    active;
+	uikRect_t   text;
 
 	(void)user;
 	if (row < 0 || row >= bsh.numShown)
@@ -316,7 +490,13 @@ static void BSH_Cell(int row, int col, const uikRect_t* cell, qboolean selected,
 		}
 		return;
 	}
-	UIK_TableCellText(cell, name, (selected || active) ? uik_theme.highlight : uik_theme.text, 0);
+	/* the active config: its cg_shudStyle variants on the right */
+	text = *cell;
+	if (active)
+	{
+		text.w -= BSH_DrawStyles(name, cell);
+	}
+	UIK_TableCellText(&text, name, (selected || active) ? uik_theme.highlight : uik_theme.text, 0);
 }
 
 static void BSH_Init(void)
@@ -349,6 +529,9 @@ static void BSH_Draw(void)
 
 	x0 = 320.0f - BSH_W * 0.5f;
 	x1 = x0 + BSH_W;
+
+	/* every frame while this screen is drawn: the HUD ignores visflags "menu" (cgame clears it) */
+	trap_Cvar_Set("ui_shudPicker", "1");
 
 	if (UIK_CtrlDown() && (UIK_KeyPressed('f') || UIK_KeyPressed('F')))
 	{
@@ -404,6 +587,7 @@ static void BSH_Draw(void)
 	r.h = BSH_Y + BSH_H - 28.0f - y;
 	selected = bsh.table.selected;
 	BSH_TypeFind();
+	bsh.styleClick = 0;
 	UIK_Table("shud", &r, bsh_columns, ARRAY_LEN(bsh_columns), bsh.numShown, BSH_ROW_H,
 	          BSH_Cell, NULL, &bsh.table);
 	/* keys look ahead; a click leaves the list where it is under the mouse */
@@ -416,7 +600,18 @@ static void BSH_Draw(void)
 		UIK_Text(320.0f, r.y + 40.0f, bsh.search[0] ? "No configs matching your search" : "No configs found",
 		         UIK_TEXT_NORMAL, uik_theme.textDim, UIK_ALIGN_CENTER | UIK_VCENTER);
 	}
-	if (bsh.table.activated >= 0)
+	if (bsh.styleClick)
+	{
+		/* a style of the active config: not a click on the row (that would reload it again) */
+		int style = (int)trap_Cvar_VariableValue("cg_shudStyle");
+
+		if ((style < 1 ? 1 : style) != bsh.styleClick)
+		{
+			UIK_CvarSet("cg_shudStyle", va("%i", bsh.styleClick));   /* its callback reloads the HUD */
+			trap_S_StartLocalSound(menu_move_sound, CHAN_LOCAL_SOUND);
+		}
+	}
+	else if (bsh.table.activated >= 0)
 	{
 		BSH_Apply(bsh.table.activated);
 	}

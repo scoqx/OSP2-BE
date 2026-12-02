@@ -1830,17 +1830,17 @@ static int CG_SteadyServerTime(int raw)
 =================
 CG_AutoTeamMenuFrame
 
-Once per map: if we are still a spectator a moment (0.3 s) after entering the
-game (the server did not put us into a team), open the team selection menu.
-A cvar keeps the map we already did it on, so vid_restart does not repeat it.
+Once per server visit, team modes only: if we are still a spectator a moment
+(0.3 s) after entering the game, open the team selection menu. ui_teamMenuDone
+is set on the first check (whatever the team) and cleared by the main menu, so
+later maps and vid_restart do not repeat it.
 =================
 */
 static void CG_AutoTeamMenuFrame(void)
 {
 	static int firstTime;
 	static qboolean done;
-	char key[MAX_QPATH + 16];
-	char last[MAX_QPATH + 16];
+	char last[16];
 
 	if (done)
 	{
@@ -1872,18 +1872,22 @@ static void CG_AutoTeamMenuFrame(void)
 		return;
 	}
 
+	/* once per server visit: the ui clears it in the main menu */
+	trap_Cvar_VariableStringBuffer("ui_teamMenuDone", last, sizeof(last));
+	if (atoi(last))
+	{
+		return;
+	}
+	trap_Cvar_Set("ui_teamMenuDone", "1");
+
+	if (cgs.gametype < GT_TEAM)
+	{
+		return;
+	}
 	if (cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR)
 	{
 		return;
 	}
-
-	Com_sprintf(key, sizeof(key), "%s %d", cgs.mapname, cgs.levelStartTime);
-	trap_Cvar_VariableStringBuffer("cg_autoTeamMenuMap", last, sizeof(last));
-	if (!Q_stricmp(key, last))
-	{
-		return;
-	}
-	trap_Cvar_Set("cg_autoTeamMenuMap", key);
 	trap_SendConsoleCommand("ui_teammenu\n");
 }
 

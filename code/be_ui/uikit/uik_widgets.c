@@ -804,7 +804,12 @@ static struct
 	qboolean            typeSpace;  /* Space while typing: part of the name, or the pick */
 	float               lastMx;
 	float               lastMy;
+	qboolean            shown;      /* drawn open last frame: a close starts the fold */
+	int                 openTime;
+	int                 closeTime;
 } udd;
+
+#define UDD_ANIM_MS 120
 
 /* UIK_CvarComboSample: play buttons of the list opened by this row */
 static uikSample_t uik_comboSample;
@@ -827,6 +832,7 @@ static void udd_Open(const char* cvar, qboolean font, const char* const* values,
 	udd.kbIndex = -1;
 	udd.lastMx = UIK_MouseX();
 	udd.lastMy = UIK_MouseY();
+	udd.openTime = uis.realtime;
 	uik_Sound(menu_in_sound);
 }
 
@@ -1147,18 +1153,42 @@ void UIK_DropdownDraw(void)
 	uikRect_t   list;
 	uikRect_t   row;
 	qboolean    input;
+	qboolean    closing;
+	float       unfold;
 
+	closing = qfalse;
 	if (!udd.open)
 	{
-		return;
+		/* closed: folds for a moment, drawn only, no input */
+		if (udd.shown)
+		{
+			udd.shown = qfalse;
+			udd.closeTime = uis.realtime;
+		}
+		if (!udd.closeTime || uis.realtime - udd.closeTime >= UDD_ANIM_MS)
+		{
+			return;
+		}
+		closing = qtrue;
+		unfold = 1.0f - (float)(uis.realtime - udd.closeTime) / UDD_ANIM_MS;
 	}
-	if (!udd.seen)
+	else
 	{
-		udd.open = qfalse;   /* its row scrolled out of view: do not keep the screen locked */
-		return;
+		if (!udd.seen)
+		{
+			udd.open = qfalse;   /* its row scrolled out of view: do not keep the screen locked */
+			udd.shown = qfalse;
+			udd.closeTime = 0;
+			return;
+		}
+		udd.seen = qfalse;
+		udd.shown = qtrue;
+		UIK_SetInputBlocked(qfalse);
+		unfold = (float)(uis.realtime - udd.openTime) / UDD_ANIM_MS;
 	}
-	udd.seen = qfalse;
-	UIK_SetInputBlocked(qfalse);
+	if (unfold < 0.0f) unfold = 0.0f;
+	if (unfold > 1.0f) unfold = 1.0f;
+	unfold = 1.0f - (1.0f - unfold) * (1.0f - unfold);   /* ease out */
 	trap_Cvar_VariableStringBuffer(udd.cvar, value, sizeof(value));
 
 	/* items: indexes of values, or of loaded fonts */
@@ -1202,6 +1232,8 @@ void UIK_DropdownDraw(void)
 	if (n == 0)
 	{
 		udd.open = qfalse;
+		udd.shown = qfalse;
+		udd.closeTime = 0;
 		return;
 	}
 
@@ -1244,8 +1276,12 @@ void UIK_DropdownDraw(void)
 		udd.target = udd.scroll;
 	}
 
-	input = !udd.justOpened;
+	input = !udd.justOpened && !closing;
 	udd.justOpened = qfalse;
+	if (closing)
+	{
+		goto draw;
+	}
 
 	/* keyboard: the row starts on the current value; the mouse moving takes over */
 	if (udd.kbIndex < 0 || udd.kbIndex >= n)
@@ -1347,10 +1383,25 @@ void UIK_DropdownDraw(void)
 	udd.scroll = udd.target;
 	udd.list = list;
 
+draw:
 	UIK_PushId("dropdown");
-	UIK_RoundRect(UIK_RR_LIST, list.x - 1.0f, list.y - 1.0f, list.w + 2.0f, list.h + 2.0f, shade, uik_theme.panelBorder);
+	{
+		/* unfolds from the row: down below it, up above it */
+		float h = list.h * unfold;
+		float y0 = list.y < udd.anchor.y ? list.y + list.h - h : list.y;
 
-	UIK_PushClip(list.x, list.y, list.w, list.h);
+		if (h < 1.0f)
+		{
+			UIK_PopId();
+			if (!closing)
+			{
+				UIK_SetInputBlocked(qtrue);
+			}
+			return;
+		}
+		UIK_RoundRect(UIK_RR_LIST, list.x - 1.0f, y0 - 1.0f, list.w + 2.0f, h + 2.0f, shade, uik_theme.panelBorder);
+		UIK_PushClip(list.x, y0, list.w, h);
+	}
 	for (i = 0; i < n; i++)
 	{
 		qboolean over;
@@ -1390,13 +1441,14 @@ void UIK_DropdownDraw(void)
 		{
 			qboolean on = UIK_FlagsHas(udd.flagSet, (int)trap_Cvar_VariableValue(udd.cvar), items[i]);
 
-			UIK_RoundRect(UIK_RR_BOX, row.x + 6.0f, row.y + 2.0f, 10.0f, 10.0f,
+			/* the boxes in a column under the box of the row (x - 1, 12 px), 1 px off the list frame */
+			UIK_RoundRect(UIK_RR_BOX, row.x + 1.0f, row.y + 2.0f, 10.0f, 10.0f,
 			              uik_theme.fieldBg, UIK_HOT(over, uik_theme.accent));
 			if (on)
 			{
-				UIK_Icon(UIK_ICON_CHECK, row.x + 6.0f, row.y + 2.0f, 10.0f, 10.0f, uik_theme.text);
+				UIK_Icon(UIK_ICON_CHECK, row.x + 1.0f, row.y + 2.0f, 10.0f, 10.0f, uik_theme.text);
 			}
-			UIK_Text(row.x + 21.0f, row.y + row.h * 0.5f, udd.flagSet->flags[items[i]].name, UIK_TEXT_NORMAL,
+			UIK_Text(row.x + 16.0f, row.y + row.h * 0.5f, udd.flagSet->flags[items[i]].name, UIK_TEXT_NORMAL,
 			         UIK_HOT(over, on ? uik_theme.text : uik_theme.textDim), UIK_VCENTER);
 		}
 		else
@@ -1432,11 +1484,15 @@ void UIK_DropdownDraw(void)
 	}
 	UIK_PopClip();
 
-	if (maxScroll > 0.0f)
+	if (maxScroll > 0.0f && !closing && unfold >= 1.0f)
 	{
 		UIK_Scrollbar(UIK_Id("scroll"), &list, n * UDD_ROW_H, &udd.scroll, &udd.target, &udd.dragging, &udd.dragOffset);
 	}
 	UIK_PopId();
+	if (closing)
+	{
+		return;
+	}
 
 	/* click outside closes */
 	if (input && udd.open && !udd.dragging && (UIK_MousePressed(0) || UIK_MousePressed(1)) && !udd_MouseIn(&list))
@@ -1577,6 +1633,7 @@ qboolean UIK_CvarFlags(const char* label, const char* cvar, const uikFlagSet_t* 
 {
 	char      text[256];
 	uikRect_t area;
+	uikRect_t list;
 	uikRect_t box;
 	uikId_t   id;
 	uikId_t   boxId;
@@ -1592,13 +1649,15 @@ qboolean UIK_CvarFlags(const char* label, const char* cvar, const uikFlagSet_t* 
 	v = (int)trap_Cvar_VariableValue(cvar);
 	on = uik_FlagsRowOn(set, v);
 
-	udd_ControlArea(r, &area);
+	/* the list opens under the whole control part, as the combos' (its boxes under the row's box) */
+	udd_ControlArea(r, &list);
+	area = list;
 	box = area;
 	box.x -= 4.0f;
 	box.w = UFL_BOX_W;
 	area.x += UFL_BOX_W - 4.0f;
 	area.w -= UFL_BOX_W - 4.0f;
-	udd_Track(cvar, &area);
+	udd_Track(cvar, &list);
 
 	/* the box is checked first: a click on it does not open the list */
 	if (UIK_Click(boxId, &box))
@@ -1607,7 +1666,7 @@ qboolean UIK_CvarFlags(const char* label, const char* cvar, const uikFlagSet_t* 
 	}
 	else if (UIK_NavActivate(id))
 	{
-		udd_OpenFlags(cvar, set, &area);   /* Enter / Space: the list, arrows walk in it */
+		udd_OpenFlags(cvar, set, &list);   /* Enter / Space: the list, arrows walk in it */
 	}
 	else if (UIK_NavDelta(id))
 	{
@@ -1615,7 +1674,7 @@ qboolean UIK_CvarFlags(const char* label, const char* cvar, const uikFlagSet_t* 
 	}
 	else if (UIK_Click(id, r))
 	{
-		udd_OpenFlags(cvar, set, &area);
+		udd_OpenFlags(cvar, set, &list);
 	}
 	else if (UIK_Hover(id, r) && UIK_MousePressed(1))
 	{

@@ -1432,26 +1432,10 @@ static qboolean BES_CategoryOpen(int cat, int currentCategory, qboolean searchin
 	return (!searching && cat == currentCategory) ? qtrue : qfalse;
 }
 
-/* small chevron: right when closed, down when open */
+/* small chevron, as the combos': right when closed, down when open */
 static void BES_DrawChevron(float cx, float cy, qboolean open, const vec4_t color)
 {
-	int k;
-
-	for (k = 0; k < 4; k++)
-	{
-		if (open)
-		{
-			/* v */
-			UIK_FillRect(cx - 4.0f + k, cy - 2.0f + k, 1.0f, 1.0f, color);
-			UIK_FillRect(cx + 3.0f - k, cy - 2.0f + k, 1.0f, 1.0f, color);
-		}
-		else
-		{
-			/* > */
-			UIK_FillRect(cx - 2.0f + k, cy - 4.0f + k, 1.0f, 1.0f, color);
-			UIK_FillRect(cx - 2.0f + k, cy + 3.0f - k, 1.0f, 1.0f, color);
-		}
-	}
+	UIK_Icon(open ? UIK_ICON_CHEVRON_DOWN : UIK_ICON_CHEVRON_RIGHT, cx - 4.0f, cy - 4.0f, 8.0f, 8.0f, color);
 }
 
 /* a tree entry chosen (click, Enter): the page scrolls to it */
@@ -1487,6 +1471,7 @@ static void BES_DrawTree(float y)
 	uikId_t   iconId;
 	qboolean  searching;
 	qboolean  catOpen;
+	float     catK;      /* unfolding of the groups of the last category, 0..1 */
 	int       i;
 	int       count;
 	int       currentCategory;
@@ -1540,6 +1525,7 @@ static void BES_DrawTree(float y)
 	}
 
 	catOpen = qfalse;
+	catK = 0.0f;
 	UIK_PushId("tree");
 	for (i = 0; i < count; i++)
 	{
@@ -1548,7 +1534,7 @@ static void BES_DrawTree(float y)
 		qboolean hot;
 		float    frac;
 
-		if (s->type == BES_GROUP && !catOpen)
+		if (s->type == BES_GROUP && catK <= 0.0f)
 		{
 			continue;
 		}
@@ -1557,6 +1543,11 @@ static void BES_DrawTree(float y)
 			continue;
 		}
 		frac = searching ? 1.0f : BES_RowFrac(i);
+		if (s->type == BES_GROUP)
+		{
+			/* the groups of a category unfold / fold */
+			frac *= catK;
+		}
 		if (searching ? (bes.matchFirst[i] < 0) : (frac <= 0.0f))
 		{
 			continue;
@@ -1642,6 +1633,14 @@ static void BES_DrawTree(float y)
 				BES_DrawChevron(icon.x + icon.w * 0.5f, icon.y + icon.h * 0.5f, catOpen,
 				                UIK_HOT(iconHot, uik_theme.textDim));
 			}
+
+			/* searching shows the found groups at once */
+			catK = UIK_Anim(UIK_Id(va("open%i", i)), catOpen);
+			if (searching)
+			{
+				catK = catOpen ? 1.0f : 0.0f;
+			}
+			catK = catK * catK * (3.0f - 2.0f * catK);
 		}
 		else
 		{

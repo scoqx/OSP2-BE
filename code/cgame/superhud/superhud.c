@@ -326,12 +326,24 @@ static qboolean CG_SHUDElementVisible(const superhudElement_t* el, const superhu
 	return qtrue;
 }
 
+/* visflags styleN used by the loaded config (SE_SHUD_STYLE*), before the elements of other styles are dropped */
+static int shud_configStyles;
+
 static void CG_SHUDFinalizeElementChain(superhudElement_t** head)
 {
 	superhudElement_t* el;
 	superhudElement_t** link;
 	int vflags;
 	int vflagsNeg;
+
+	shud_configStyles = 0;
+	for (el = head ? *head : NULL; el; el = el->next)
+	{
+		if (el->config.visiblity.isSet)
+		{
+			shud_configStyles |= (el->config.visiblity.value | el->config.visiblity.valueNeg) & SE_SHUD_STYLE_ANY;
+		}
+	}
 
 	if (!head || !*head)
 	{
@@ -453,6 +465,22 @@ static void CG_SHUDFillFrameContext(superhudFrameContext_t* fc)
 		catcher = trap_Key_GetCatcher();
 		fc->is_console = (catcher & KEYCATCH_CONSOLE) ? qtrue : qfalse;
 		fc->is_menu = (catcher & KEYCATCH_UI) ? qtrue : qfalse;
+		if (fc->is_menu)
+		{
+			char picker[4];
+
+			/*
+			 * The SuperHUD picker of the menu previews the HUD: "menu" visflags do not hide there.
+			 * The ui sets ui_shudPicker every frame it draws the picker; cleared here, so it
+			 * goes off by itself once another screen is shown.
+			 */
+			trap_Cvar_VariableStringBuffer("ui_shudPicker", picker, sizeof(picker));
+			if (picker[0] == '1')
+			{
+				fc->is_menu = qfalse;
+				trap_Cvar_Set("ui_shudPicker", "0");
+			}
+		}
 	}
 	if (cgs.pmove_phy_movetype >= 0)
 	{
@@ -1091,6 +1119,28 @@ void CG_SHUDLoadConfig(qboolean silent)
 	}
 	else
 	{
+		/*
+		 * The config has styles but not the current one (3 left from a 3-style HUD, this one has 1-2):
+		 * cg_shudStyle goes to the nearest lower style it has (1 is the base one of any styled HUD).
+		 * Its change callback loads the HUD again, then the style fits.
+		 */
+		if (shud_configStyles)
+		{
+			int styles = shud_configStyles | SE_SHUD_STYLE1;
+			int cur = cg_shudStyle.integer < 1 ? 1 : (cg_shudStyle.integer > 4 ? 4 : cg_shudStyle.integer);
+
+			if (!(styles & (1 << (cur - 1))))
+			{
+				int s = cur;
+
+				while (s > 1 && !(styles & (1 << (s - 1))))
+				{
+					s--;
+				}
+				trap_Cvar_Set("cg_shudStyle", va("%i", s));
+				return;
+			}
+		}
 		CG_SHUDChatRestore();
 		if (cgs.beSupportedServer)
 		{

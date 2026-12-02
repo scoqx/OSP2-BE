@@ -46,6 +46,7 @@ ICONS = [
     ("check", 12, 1.5),
     ("chevron_down", 8, 1.25),
     ("chevron_up", 8, 1.25),
+    ("chevron_right", 8, 1.25),
     ("search", 12, 1.5),
 ]
 

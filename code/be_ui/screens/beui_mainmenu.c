@@ -294,6 +294,7 @@ static void BEUI_Main_Draw(void)
 	/* before the model: on 4:3 its grab area reaches the lines, the first one takes the click */
 	BEUI_Main_DrawFooter();
 	BEUI_DrawPlayerPreview(BEUI_ModelX(), BEUI_MODEL_Y, BEUI_ModelW(), BEUI_MODEL_H);
+	BEUI_FavCards_HoverArrows();   /* the model drag area reaches the card arrows */
 	BEUI_ListDraw(&beui_mainList);
 	/* a favourite card opened down with its players: over the items, the model and the footer */
 	BEUI_FavCards_DrawOpen();

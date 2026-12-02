@@ -547,7 +547,7 @@ static const beuiCvarDesc_t beui_cvarDescs[] =
 	{ "s_khz", "Sound mixing rate. Applies after ^3snd_restart^7." },
 	{ "s_musicvolume", "Music volume." },
 	{ "sensitivity", "Mouse sensitivity." },
-	{ "ui_autoTeamMenu", "Open the team selection menu when you join a server and stay a spectator." },
+	{ "ui_autoTeamMenu", "Open the team selection menu once when you join a server and stay a spectator (team modes only)." },
 	{ "ui_banner", "Main menu banner." },
 	{ "ui_bannerColor", "Alternative banner color." },
 	{ "ui_beStatusBorderColor", "Border color for the main menu BE status bar and changelog panel. Clear cvar to hide borders." },

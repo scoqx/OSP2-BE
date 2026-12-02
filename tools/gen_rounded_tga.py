@@ -17,7 +17,7 @@ Slices for any-size drawing (corners stay round, the centre stretches):
   --slice 9   -> <name>_tl _t _tr _l _c _r _bl _b _br
 --cap sets the corner piece size in pixels (default: radius rounded up).
 
-Icons instead of a rounded rect: --shape check|chevron_down|chevron_up|search
+Icons instead of a rounded rect: --shape check|chevron_down|chevron_up|chevron_right|search
 (--stroke sets the line width in pixels).
 """
 
@@ -111,6 +111,7 @@ SHAPES = {
     "check": ([((0.18, 0.52), (0.42, 0.76)), ((0.42, 0.76), (0.84, 0.28))], []),
     "chevron_down": ([((0.22, 0.36), (0.5, 0.64)), ((0.5, 0.64), (0.78, 0.36))], []),
     "chevron_up": ([((0.22, 0.64), (0.5, 0.36)), ((0.5, 0.36), (0.78, 0.64))], []),
+    "chevron_right": ([((0.36, 0.22), (0.64, 0.5)), ((0.64, 0.5), (0.36, 0.78))], []),
     "search": ([((0.60, 0.60), (0.84, 0.84))], [(0.42, 0.42, 0.26)]),
 }
 

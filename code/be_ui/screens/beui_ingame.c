@@ -15,6 +15,61 @@ static void BEUI_InGame_Team(void)
 	BEUI_OpenTeam();
 }
 
+/* non-team modes: no window, the TEAM item joins or leaves the match directly */
+static void BEUI_InGame_JoinMatch(void)
+{
+	trap_Cmd_ExecuteText(EXEC_APPEND, "cmd team free\n");
+	UI_ForceMenuOff();
+}
+
+static void BEUI_InGame_SpectateAction(qboolean result)
+{
+	if (!result)
+	{
+		return;
+	}
+	trap_Cmd_ExecuteText(EXEC_APPEND, "cmd team spectator\n");
+	UI_ForceMenuOff();
+}
+
+static void BEUI_InGame_Spectate(void)
+{
+	UIK_ConfirmOpen("GO TO SPECTATORS?", BEUI_InGame_SpectateAction);
+}
+
+/* gametype from the serverinfo; *team gets our team (spectator if unknown) */
+static int BEUI_InGame_GameState(int* team)
+{
+	char            info[MAX_INFO_STRING];
+	char            own[16];
+	uiClientState_t cs;
+	int             gametype;
+	int             clientNum;
+
+	trap_GetConfigString(CS_SERVERINFO, info, sizeof(info));
+	gametype = atoi(Info_ValueForKey(info, "g_gametype"));
+
+	trap_GetClientState(&cs);
+	clientNum = cs.clientNum;
+	trap_Cvar_VariableStringBuffer("cg_ownClientNum", own, sizeof(own));
+	if (own[0] && atoi(own) >= 0 && atoi(own) < MAX_CLIENTS)
+	{
+		clientNum = atoi(own);
+	}
+
+	*team = TEAM_SPECTATOR;
+	if (clientNum >= 0 && clientNum < MAX_CLIENTS)
+	{
+		info[0] = 0;
+		trap_GetConfigString(CS_PLAYERS + clientNum, info, sizeof(info));
+		if (info[0])
+		{
+			*team = atoi(Info_ValueForKey(info, "t"));
+		}
+	}
+	return gametype;
+}
+
 static void BEUI_InGame_Bots(void)
 {
 	BEUI_OpenBots();
@@ -112,7 +167,10 @@ static void BEUI_InGame_Init(void)
 	int                   i;
 	int                   count;
 	qboolean              vote;
+	int                   team;
+	qboolean              noTeams;
 
+	noTeams = (BEUI_InGame_GameState(&team) < GT_TEAM) ? qtrue : qfalse;
 	if (trap_Cvar_VariableValue("sv_running"))
 	{
 		src = beui_ingameLocalItems;
@@ -131,7 +189,21 @@ static void BEUI_InGame_Init(void)
 		{
 			continue;
 		}
-		beui_ingameShown[count++] = src[i];
+		beui_ingameShown[count] = src[i];
+		if (src[i].action == BEUI_InGame_Team && noTeams)
+		{
+			if (team == TEAM_SPECTATOR)
+			{
+				beui_ingameShown[count].label = "JOIN MATCH";
+				beui_ingameShown[count].action = BEUI_InGame_JoinMatch;
+			}
+			else
+			{
+				beui_ingameShown[count].label = "SPECTATE";
+				beui_ingameShown[count].action = BEUI_InGame_Spectate;
+			}
+		}
+		count++;
 	}
 	beui_ingameList.items = beui_ingameShown;
 	beui_ingameList.count = count;
