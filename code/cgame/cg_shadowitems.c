@@ -4,6 +4,8 @@ cg_shadowitems.c
 
 Ghost 3D pickups when the real item is absent (cg_shadowItems bitmask).
 Data: server CS 890-899 for shadow coords when present (authoritative); QITM fallback when no server catalog. Requires cg_simpleItems 0.
+Team pads: co-located members rotate one ghost on the pad; members standing apart
+("spread", e.g. q3ctf3 plasmaguns) show one ghost where the item was last seen.
 
 Copyright (c) 2026 diwoc
 ===========================================================================
@@ -39,6 +41,8 @@ static char cg_shadowCatalogPayload[CG_SHADOW_SERVER_PAYLOAD_SIZE];
 
 #define CG_SHADOW_ITEM_SLOT_MAX         128
 #define CG_SHADOW_ITEM_SLOT_MEMBERS     16
+/* Team pad whose members stand further apart than this (XY) shows one ghost at the last seen spot. */
+#define CG_SHADOW_SLOT_SPREAD_XY_SQ     (32.0f * 32.0f)
 
 typedef struct
 {
@@ -252,14 +256,23 @@ static qboolean CG_ShadowItems_AddServerPoint(int modelindex, int ix, int iy, in
 	return qtrue;
 }
 
+/*
+Segment "abbr/abbr;x,y,z[,side][@x,y,z@x,y,z...]". The optional '@' list gives each
+abbrev its own spot (team pads whose members stand apart, e.g. q3ctf3 plasmaguns);
+without it every member sits at the pad coords.
+*/
 static qboolean CG_ShadowItems_ParseServerGroup(char* groupStr, int teamSlotKey)
 {
 	char*       at;
 	char*       itemTok;
 	char*       slash;
+	char*       memberCoords;
 	int         ix;
 	int         iy;
 	int         iz;
+	int         mx;
+	int         my;
+	int         mz;
 	int         modelindex;
 
 	at = Q_strrchr(groupStr, ';');
@@ -273,6 +286,7 @@ static qboolean CG_ShadowItems_ParseServerGroup(char* groupStr, int teamSlotKey)
 	{
 		return qfalse;
 	}
+	memberCoords = strchr(at, '@');
 
 	itemTok = groupStr;
 	while (itemTok && itemTok[0])
@@ -282,10 +296,23 @@ static qboolean CG_ShadowItems_ParseServerGroup(char* groupStr, int teamSlotKey)
 		{
 			*slash = '\0';
 		}
+		mx = ix;
+		my = iy;
+		mz = iz;
+		if (memberCoords)
+		{
+			if (Q_sscanf(memberCoords + 1, "%d,%d,%d", &mx, &my, &mz) != 3)
+			{
+				mx = ix;
+				my = iy;
+				mz = iz;
+			}
+			memberCoords = strchr(memberCoords + 1, '@');
+		}
 		modelindex = CG_ShadowItems_ModelindexFromToken(itemTok);
 		if (modelindex > 0)
 		{
-			CG_ShadowItems_AddServerPoint(modelindex, ix, iy, iz, teamSlotKey);
+			CG_ShadowItems_AddServerPoint(modelindex, mx, my, mz, teamSlotKey);
 		}
 		if (slash)
 		{
@@ -426,7 +453,10 @@ static int                      cg_shadowSlotBobMiscTime[CG_SHADOW_ITEM_SLOT_MAX
 static int                      cg_shadowSlotRotateBaseTime[CG_SHADOW_ITEM_SLOT_MAX];
 static int                      cg_shadowSlotRotateLead[CG_SHADOW_ITEM_SLOT_MAX];
 static qboolean                 cg_shadowSlotServerSync[CG_SHADOW_ITEM_SLOT_MAX];
-static int                      cg_shadowTrackSlot[CG_ITEM_NOTIFY_MAX_ENTRIES];
+static int                      cg_shadowTrackPoint[CG_ITEM_NOTIFY_MAX_ENTRIES];
+/* Spread team pad: members in different places, ghost only where the item was last seen. */
+static qboolean                 cg_shadowSlotSpread[CG_SHADOW_ITEM_SLOT_MAX];
+static int                      cg_shadowSlotLastPoint[CG_SHADOW_ITEM_SLOT_MAX];
 /* Last seen live item origin (armor/mega); ghost stays here after pickup. */
 static vec3_t                   cg_shadowItemAnchorOrigin[CG_SHADOW_ITEM_MAX];
 static qboolean                 cg_shadowItemAnchorValid[CG_SHADOW_ITEM_MAX];
@@ -470,7 +500,9 @@ static void CG_ShadowItems_Clear(void)
 	memset(cg_shadowSlotRotateBaseTime, 0, sizeof(cg_shadowSlotRotateBaseTime));
 	memset(cg_shadowSlotRotateLead, 0, sizeof(cg_shadowSlotRotateLead));
 	memset(cg_shadowSlotServerSync, 0, sizeof(cg_shadowSlotServerSync));
-	memset(cg_shadowTrackSlot, 0xff, sizeof(cg_shadowTrackSlot));
+	memset(cg_shadowTrackPoint, 0xff, sizeof(cg_shadowTrackPoint));
+	memset(cg_shadowSlotSpread, 0, sizeof(cg_shadowSlotSpread));
+	memset(cg_shadowSlotLastPoint, 0xff, sizeof(cg_shadowSlotLastPoint));
 	memset(cg_shadowItemAnchorValid, 0, sizeof(cg_shadowItemAnchorValid));
 }
 
@@ -787,39 +819,45 @@ static void CG_ShadowItems_Reload(void)
 	CG_ShadowItems_RebuildTrackSlotMap();
 }
 
-static int CG_ShadowItems_FindSlotByPadOrigin(const vec3_t padOrigin)
+static int CG_ShadowItems_FindPointByPadOrigin(const vec3_t padOrigin)
 {
-	int     slot;
-	int     s;
+	int     best;
+	int     i;
 	float   bestDistSq;
 	float   dx;
 	float   dy;
 	float   dz;
 	float   distSq;
+	const float* o;
 
-	slot = -1;
+	best = -1;
 	bestDistSq = CG_SHADOW_SERVER_MATCH_XY_SQ + 1.0f;
-	for (s = 0; s < cg_shadowItemSlotCount; s++)
+	for (i = 0; i < cg_shadowItemCount; i++)
 	{
-		dx = padOrigin[0] - cg_shadowSlotDrawOrigin[s][0];
-		dy = padOrigin[1] - cg_shadowSlotDrawOrigin[s][1];
+		if (cg_shadowItemSlotId[i] < 0)
+		{
+			continue;
+		}
+		o = cg_shadowItemPoints[i].origin;
+		dx = padOrigin[0] - o[0];
+		dy = padOrigin[1] - o[1];
 		distSq = dx * dx + dy * dy;
 		if (distSq > CG_SHADOW_SERVER_MATCH_XY_SQ)
 		{
 			continue;
 		}
-		dz = padOrigin[2] - cg_shadowSlotDrawOrigin[s][2];
+		dz = padOrigin[2] - o[2];
 		if (dz > CG_SHADOW_MATCH_Z || dz < -CG_SHADOW_MATCH_Z)
 		{
 			continue;
 		}
-		if (slot < 0 || distSq < bestDistSq)
+		if (best < 0 || distSq < bestDistSq)
 		{
 			bestDistSq = distSq;
-			slot = s;
+			best = i;
 		}
 	}
-	return slot;
+	return best;
 }
 
 static void CG_ShadowItems_RebuildTrackSlotMap(void)
@@ -828,10 +866,9 @@ static void CG_ShadowItems_RebuildTrackSlotMap(void)
 	int     ix;
 	int     iy;
 	int     iz;
-	int     slot;
 	vec3_t  padOrigin;
 
-	memset(cg_shadowTrackSlot, 0xff, sizeof(cg_shadowTrackSlot));
+	memset(cg_shadowTrackPoint, 0xff, sizeof(cg_shadowTrackPoint));
 	if (!cg_shadowItemSlotCount)
 	{
 		return;
@@ -846,11 +883,7 @@ static void CG_ShadowItems_RebuildTrackSlotMap(void)
 		padOrigin[0] = ix * 0.1f;
 		padOrigin[1] = iy * 0.1f;
 		padOrigin[2] = iz * 0.1f;
-		slot = CG_ShadowItems_FindSlotByPadOrigin(padOrigin);
-		if (slot >= 0)
-		{
-			cg_shadowTrackSlot[trackId] = slot;
-		}
+		cg_shadowTrackPoint[trackId] = CG_ShadowItems_FindPointByPadOrigin(padOrigin);
 	}
 }
 
@@ -1013,7 +1046,53 @@ static void CG_ShadowItems_BuildPickupSlots(void)
 		idx = cg_shadowItemSlotMembers[slot][0];
 		VectorCopy(cg_shadowItemPoints[idx].origin, cg_shadowSlotDrawOrigin[slot]);
 		cg_shadowSlotDrawOrigin[slot][2] = bestZ;
+
+		cg_shadowSlotSpread[slot] = qfalse;
+		cg_shadowSlotLastPoint[slot] = -1;
+		for (k = 1; k < n; k++)
+		{
+			const float* o;
+			float   dx;
+			float   dy;
+
+			o = cg_shadowItemPoints[cg_shadowItemSlotMembers[slot][k]].origin;
+			dx = o[0] - cg_shadowSlotDrawOrigin[slot][0];
+			dy = o[1] - cg_shadowSlotDrawOrigin[slot][1];
+			if (dx * dx + dy * dy > CG_SHADOW_SLOT_SPREAD_XY_SQ)
+			{
+				cg_shadowSlotSpread[slot] = qtrue;
+				break;
+			}
+		}
 	}
+}
+
+/*
+Spread team pad: the one member whose ghost is drawn. Last spot where the item was
+seen live, picked up or announced by the server; before that, the first member.
+*/
+static int CG_ShadowItems_SpreadShowPoint(int slot, int mode, int mask)
+{
+	int     n;
+	int     k;
+	int     idx;
+
+	idx = cg_shadowSlotLastPoint[slot];
+	if (idx >= 0 && idx < cg_shadowItemCount && cg_shadowPointActive[mode][idx]
+	        && (mask & cg_shadowItemPoints[idx].shadowCat))
+	{
+		return idx;
+	}
+	n = cg_shadowItemSlotMemberCount[slot];
+	for (k = 0; k < n; k++)
+	{
+		idx = cg_shadowItemSlotMembers[slot][k];
+		if (cg_shadowPointActive[mode][idx] && (mask & cg_shadowItemPoints[idx].shadowCat))
+		{
+			return idx;
+		}
+	}
+	return -1;
 }
 
 /*
@@ -1126,6 +1205,16 @@ static int CG_ShadowItems_MatchCent(centity_t* cent, int mask, int visibleDraw)
 		{
 			bestPoint = idx;
 			bestPointDz = absDz;
+		}
+	}
+
+	/* Live or respawning item on a spread pad: that is now the spot the ghost belongs to. */
+	if (bestPoint >= 0 && visibleDraw != 0)
+	{
+		slot = cg_shadowItemSlotId[bestPoint];
+		if (slot >= 0 && slot < CG_SHADOW_ITEM_SLOT_MAX && cg_shadowSlotSpread[slot])
+		{
+			cg_shadowSlotLastPoint[slot] = bestPoint;
 		}
 	}
 
@@ -1362,6 +1451,7 @@ int CG_ShadowItems_NoteLiveItem(centity_t* cent)
 void CG_AddShadowItems(void)
 {
 	qboolean    cull;
+	qboolean    spread;
 	int         i;
 	int         idx;
 	int         slot;
@@ -1423,10 +1513,22 @@ void CG_AddShadowItems(void)
 			continue;
 		}
 
-		ghostAlpha = CG_ShadowItems_GhostAlpha(idx, mode, mask);
-		if (ghostAlpha <= 0)
+		spread = (slot >= 0 && slot < CG_SHADOW_ITEM_SLOT_MAX && cg_shadowSlotSpread[slot]);
+		if (spread)
 		{
-			continue;
+			if (idx != CG_ShadowItems_SpreadShowPoint(slot, mode, mask))
+			{
+				continue;
+			}
+			ghostAlpha = CG_SHADOW_GHOST_ALPHA;
+		}
+		else
+		{
+			ghostAlpha = CG_ShadowItems_GhostAlpha(idx, mode, mask);
+			if (ghostAlpha <= 0)
+			{
+				continue;
+			}
 		}
 
 		mi = pt->modelindex;
@@ -1435,7 +1537,7 @@ void CG_AddShadowItems(void)
 		{
 			VectorCopy(cg_shadowItemAnchorOrigin[idx], drawOrigin);
 		}
-		else if (slot >= 0 && slot < CG_SHADOW_ITEM_SLOT_MAX
+		else if (!spread && slot >= 0 && slot < CG_SHADOW_ITEM_SLOT_MAX
 		         && cg_shadowItemSlotMemberCount[slot] > 1)
 		{
 			VectorCopy(cg_shadowSlotDrawOrigin[slot], drawOrigin);
@@ -1505,6 +1607,12 @@ void CG_ShadowItems_OnServerNextItem(int modelindex, int trackId)
 	int     k;
 	int     idx;
 	int     ord;
+	int     trackPoint;
+	int     best;
+	float   bestDistSq;
+	float   dx;
+	float   dy;
+	float   distSq;
 
 	if (!cg_shadowItems.integer || cg_simpleItems.integer || !CG_ShadowItems_GameAllows())
 	{
@@ -1530,13 +1638,48 @@ void CG_ShadowItems_OnServerNextItem(int modelindex, int trackId)
 		return;
 	}
 
-	slot = cg_shadowTrackSlot[trackId];
+	trackPoint = cg_shadowTrackPoint[trackId];
+	if (trackPoint < 0 || trackPoint >= cg_shadowItemCount)
+	{
+		return;
+	}
+	slot = cg_shadowItemSlotId[trackPoint];
 	if (slot < 0 || slot >= CG_SHADOW_ITEM_SLOT_MAX)
 	{
 		return;
 	}
 
 	n = cg_shadowItemSlotMemberCount[slot];
+
+	/* Spread pad: the server named the spot of the next spawn, put the ghost there. */
+	if (cg_shadowSlotSpread[slot])
+	{
+		best = -1;
+		bestDistSq = 0.0f;
+		for (k = 0; k < n; k++)
+		{
+			idx = cg_shadowItemSlotMembers[slot][k];
+			if (cg_shadowItemPoints[idx].modelindex != modelindex)
+			{
+				continue;
+			}
+			dx = cg_shadowItemPoints[idx].origin[0] - cg_shadowItemPoints[trackPoint].origin[0];
+			dy = cg_shadowItemPoints[idx].origin[1] - cg_shadowItemPoints[trackPoint].origin[1];
+			distSq = dx * dx + dy * dy;
+			if (best < 0 || distSq < bestDistSq)
+			{
+				best = idx;
+				bestDistSq = distSq;
+			}
+		}
+		if (best >= 0)
+		{
+			cg_shadowSlotLastPoint[slot] = best;
+			cg_shadowSlotBobMiscTime[slot] = cg.time;
+		}
+		return;
+	}
+
 	ord = 0;
 	for (k = 0; k < n; k++)
 	{
@@ -1577,6 +1720,7 @@ void CG_ShadowItems_OnItemPickup(int modelindex, const vec3_t playerOrigin)
 	float   dy;
 	float   dz;
 	float   distSq;
+	const float* ref;
 
 	if (!cg_shadowItems.integer || cg_simpleItems.integer || !CG_ShadowItems_GameAllows())
 	{
@@ -1607,9 +1751,11 @@ void CG_ShadowItems_OnItemPickup(int modelindex, const vec3_t playerOrigin)
 			continue;
 		}
 
-		dx = playerOrigin[0] - cg_shadowSlotDrawOrigin[slot][0];
-		dy = playerOrigin[1] - cg_shadowSlotDrawOrigin[slot][1];
-		dz = playerOrigin[2] - cg_shadowSlotDrawOrigin[slot][2];
+		/* spread pad: each member has its own spot */
+		ref = cg_shadowSlotSpread[slot] ? cg_shadowItemPoints[i].origin : cg_shadowSlotDrawOrigin[slot];
+		dx = playerOrigin[0] - ref[0];
+		dy = playerOrigin[1] - ref[1];
+		dz = playerOrigin[2] - ref[2];
 		distSq = dx * dx + dy * dy + dz * dz;
 		if (distSq > CG_SHADOW_PICKUP_MATCH_SQ)
 		{
@@ -1629,6 +1775,13 @@ void CG_ShadowItems_OnItemPickup(int modelindex, const vec3_t playerOrigin)
 
 	slot = cg_shadowItemSlotId[bestPoint];
 	n = cg_shadowItemSlotMemberCount[slot];
+
+	if (cg_shadowSlotSpread[slot])
+	{
+		cg_shadowSlotLastPoint[slot] = bestPoint;
+		cg_shadowSlotBobMiscTime[slot] = cg.time;
+		return;
+	}
 
 	ord = 0;
 	for (k = 0; k < n; k++)

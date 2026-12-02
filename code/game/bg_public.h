@@ -125,6 +125,9 @@ extern "C" {
 #define CS_OSP2BE_SUPPORTED                     887
 #define CS_OSP2BE_DISABLED_FEATURES             888
 #define CS_OSP2BE_TOURNEY_RESTRICTIONS          889
+/* CS 890-909 item catalog: "<mode hex>" then '|'-joined segments "abbr/abbr;x,y,z[,side]"
+ * (coords *10). A team pad whose members stand apart appends "@x,y,z" once per abbrev,
+ * in abbrev order; old clients read only the pad coords before '@'. */
 #define CS_OSP2BE_ITEM_CATALOG0                890
 #define CS_OSP2BE_ITEM_CATALOG_COUNT           20
 #define CS_OSP2BE_ITEM_CATALOG_LAST            (CS_OSP2BE_ITEM_CATALOG0 + CS_OSP2BE_ITEM_CATALOG_COUNT - 1)

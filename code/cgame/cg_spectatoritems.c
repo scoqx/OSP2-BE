@@ -312,9 +312,13 @@ static void CG_SpectatorItems_ParseCatalogSegment(char* segment, int* csOrder, i
 	char*       semi;
 	char*       tok;
 	char*       slash;
+	char*       memberCoords;
 	int         ix;
 	int         iy;
 	int         iz;
+	int         mx;
+	int         my;
+	int         mz;
 	int         side;
 	int         type;
 	int         group;
@@ -329,11 +333,14 @@ static void CG_SpectatorItems_ParseCatalogSegment(char* segment, int* csOrder, i
 	side = 0;
 	ix = iy = iz = 0;
 	hasCoords = qfalse;
+	memberCoords = NULL;
 	semi = strchr(segment, ';');
 	if (semi)
 	{
 		*semi = '\0';
 		semi++;
+		/* optional "@x,y,z" per abbrev: team pad members standing apart */
+		memberCoords = strchr(semi, '@');
 		if (Q_sscanf(semi, "%d,%d,%d,%d", &ix, &iy, &iz, &side) == 4)
 		{
 			if (side < 0 || side > 2)
@@ -369,11 +376,25 @@ static void CG_SpectatorItems_ParseCatalogSegment(char* segment, int* csOrder, i
 			*slash = '\0';
 		}
 
+		mx = ix;
+		my = iy;
+		mz = iz;
+		if (memberCoords)
+		{
+			if (Q_sscanf(memberCoords + 1, "%d,%d,%d", &mx, &my, &mz) != 3)
+			{
+				mx = ix;
+				my = iy;
+				mz = iz;
+			}
+			memberCoords = strchr(memberCoords + 1, '@');
+		}
+
 		type = CG_SpectatorItems_PuiTypeFromAbbrev(tok);
 		if (type >= 0 && type < PUI_TYPE_COUNT
 		        && CG_SpectatorItems_PuiTypeToGroup(type, &group)
 		        && CG_SpectatorItems_ApplyTrack(*nextTrackId, group, side, *csOrder,
-		                                        hasCoords, ix, iy, iz))
+		                                        hasCoords, mx, my, mz))
 		{
 			if (!spot)
 			{
