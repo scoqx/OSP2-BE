@@ -1893,6 +1893,32 @@ static void CG_AutoTeamMenuFrame(void)
 
 /*
 =================
+CG_AutoJumpInWater
+
+qtrue when we are the local alive player swimming (waterlevel >= 2, same
+sampling as PM_SetWaterLevel). +autojump then holds plain +moveup.
+=================
+*/
+static qboolean CG_AutoJumpInWater(void)
+{
+	const playerState_t* ps = &cg.predictedPlayerState;
+	vec3_t point;
+
+	if (ps->clientNum != cg.clientNum || ps->pm_type != PM_NORMAL || ps->stats[STAT_HEALTH] <= 0)
+		return qfalse;
+
+	point[0] = ps->origin[0];
+	point[1] = ps->origin[1];
+	point[2] = ps->origin[2] + MINS_Z + 1;
+	if (!(CG_PointContents(point, -1) & MASK_WATER))
+		return qfalse;
+
+	point[2] = ps->origin[2] + MINS_Z + (ps->viewheight - MINS_Z) / 2;
+	return (CG_PointContents(point, -1) & MASK_WATER) ? qtrue : qfalse;
+}
+
+/*
+=================
 CG_DrawActiveFrame
 
 Generates and draws a game scene and status information at the given time.
@@ -2131,10 +2157,11 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 		CG_OSPUpdateUserInfo(qfalse);
 	}
 
-	/* +autojump held: alternate +moveup/-moveup every frame; only when BE feature autojump enabled */
+	/* +autojump held: alternate +moveup/-moveup every frame; only when BE feature autojump enabled.
+	 * Swimming: hold plain +moveup (repeated +moveup is ignored by the client). */
 	if (cg.turboupHeld && CG_BE_FEATURE_ENABLED(CG_BE_AUTOJUMP))
 	{
-		if (cg.clientFrame & 1)
+		if (CG_AutoJumpInWater() || (cg.clientFrame & 1))
 			trap_SendConsoleCommand("+moveup");
 		else
 			trap_SendConsoleCommand("-moveup");

@@ -238,8 +238,9 @@ void CG_ScoresUp_f(void)
 =================
 CG_AutoJumpDown_f / CG_AutoJumpUp_f
 
-+turboup: hold to alternate +moveup/-moveup every frame (turbo jump).
--turboup: release and clear moveup state.
++autojump: hold to alternate +moveup/-moveup every frame (turbo jump);
+while the local alive player swims (waterlevel >= 2) plain +moveup is held.
+-autojump: release and clear moveup state.
 =================
 */
 static void CG_AutoJumpDown_f(void)

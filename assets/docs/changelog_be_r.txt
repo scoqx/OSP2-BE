@@ -1,4 +1,4 @@
-02.12.2026 be v1.11a
+02.12.2026 be v1.11a1
 * UI
   * New menu by default
   * Auto team menu fix
@@ -7,6 +7,7 @@
   * Demo menu: date sort and filter
   * Server browser: visual improvements, History tab
   * Various visual improvements
++ Autojump water fix
 01.12.2026 be v1.10d7
 + cg_exec_weapons fix (after respawn)
 + Favourite servers: player list
