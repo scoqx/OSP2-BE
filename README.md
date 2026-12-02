@@ -1,18 +1,14 @@
 <div align="center">
 
-# OSP2-BE
+<a href="https://osp2.q3a.space/"><img src="docs/readme/header.svg" width="880" alt="OSP2-BE: Quake III Arena mod"></a>
 
-### A Quake III Arena mod for OSP servers and other communities.
+<a href="https://github.com/scoqx/osp2-be/releases/latest/download/zz-osp-pak8be.pk3"><img src="docs/readme/btn-download.svg" height="38" alt="Download .pk3"></a>
+<a href="https://www.moddb.com/mods/osp2-be"><img src="docs/readme/btn-moddb.svg" height="38" alt="ModDB"></a>
+<a href="https://osp2.q3a.space/"><img src="docs/readme/btn-website.svg" height="38" alt="Website"></a>
+<a href="https://t.me/q3_osp2"><img src="docs/readme/btn-telegram.svg" height="38" alt="Telegram"></a>
+<a href="https://discord.gg/wJg9gCc8n9"><img src="docs/readme/btn-discord.svg" height="38" alt="Discord"></a>
 
 A community-driven continuation of the classic arena FPS experience, bringing together game code, virtual machine modules, and assets for players and developers who want to build on OSP-inspired gameplay.
-
-[🌐 Project website](https://osp2.q3a.space/)
-
-<br>
-
-![Quake III Arena](https://img.shields.io/badge/game-Quake%20III%20Arena-222?style=for-the-badge)
-![CMake](https://img.shields.io/badge/CMake-3.25%2B-064F8C?style=for-the-badge&logo=cmake&logoColor=white)
-![Build system](https://img.shields.io/badge/build-Ninja-2E6E3A?style=for-the-badge)
 
 </div>
 
@@ -24,7 +20,7 @@ A community-driven continuation of the classic arena FPS experience, bringing to
 
 This repository is for both **players** curious about the project and **developers** who want to compile, inspect, or work on its game code. It contains the mod's source code and build configuration; it is **not a standalone game**. You will need a compatible Quake III Arena installation and client to play.
 
-> **New here?** Visit the [project website](https://osp2.q3a.space/) for more about OSP2-BE. If you want to build from source, start with the steps below.
+> **New here?** Visit the [project website](https://osp2.q3a.space/) or the [ModDB page](https://www.moddb.com/mods/osp2-be) for more about OSP2-BE. If you want to build from source, start with the steps below.
 
 ## At a glance
 
@@ -99,6 +95,6 @@ Some assets are from [CPMA](https://playmorepromode.com/).
 
 **Built for the arena. Shaped by the community.**
 
-[osp2.q3a.space](https://osp2.q3a.space/)
+[osp2.q3a.space](https://osp2.q3a.space/) · [ModDB](https://www.moddb.com/mods/osp2-be)
 
 </div>
