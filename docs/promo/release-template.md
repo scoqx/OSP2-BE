@@ -8,7 +8,7 @@
 
 **Highlight:** <одно предложение: что игрок теперь может сделать. Пример: "Demos can now be filtered by date: today, yesterday, last 7 or 30 days.">
 
-<GIF или скриншот главного изменения>
+<скриншот главного изменения>
 
 ### New
 - <в меню: где это находится, например "Settings → HUD → Chat window: emoji list font">
@@ -31,5 +31,5 @@ OSP2-BE is a Quake III Arena mod where everything is set up from the menu: no co
 
 1. GitHub Release по шаблону выше.
 2. ModDB: новость, тот же текст.
-3. Discord и Telegram: Highlight, GIF и ссылка.
+3. Discord и Telegram: Highlight, скриншот и ссылка.
 4. Если изменение заметное (новый экран или большая фича): короткий клип в Reddit или X.
