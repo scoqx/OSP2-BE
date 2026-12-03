@@ -1214,9 +1214,10 @@ SuperHUD:
 + Bright weapons/items/flash colors and killcam font in menu settings
 + Changed settings marked with a dot
 
-03.12.2026 be v1.11b
+03.12.2026 be v1.11b1
 + Demo player rewind feature
 * Some default cvars values has been changed
 + Added /black skin for Crash and Doom
 * UI various visual improvements
 + Server respawn camera fix
++ Demoplayer fix

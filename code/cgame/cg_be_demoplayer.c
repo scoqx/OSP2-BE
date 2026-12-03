@@ -60,6 +60,7 @@ void CG_LoadscreenAssets(void);
 #define DP_NAME_W      140.0f   /* the most the name gets */
 #define DP_CAM_W       56.0f    /* camera button: icon, name, arrow */
 #define DP_SCAN_BUDGET 3
+#define DP_HURRY_BUDGET 10   /* ms a frame for the scan while a seek waits for the reading */
 
 static const float dp_speeds[] = { 0.1f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f };
 static const char* const dp_speedNames[] = { "0.1x", "0.25x", "0.5x", "1x", "2x", "4x", "8x" };
@@ -82,6 +83,7 @@ typedef struct
 	float    appliedScale;     /* last timescale we set, < 0 none */
 
 	int      seekTarget;       /* server time, 0 none */
+	int      pendingSeek;      /* server time a seek waits for the background reading to reach, 0 none */
 	int      stepFrom;         /* frame step forward: the snapshot it started on, 0 none */
 	int      stepStart;        /* real time it started */
 	qboolean muted;
@@ -566,7 +568,7 @@ static void DP_ApplyTimescale(void)
 	/* a rewound demo keeps the engine still and plays on its own clock */
 	if (CG_DemoRewind_Active())
 	{
-		CG_DemoRewind_SetSpeed(dp.paused ? 0.0f : dp_speeds[dp.speedIdx]);
+		CG_DemoRewind_SetSpeed(dp.paused || dp.pendingSeek ? 0.0f : dp_speeds[dp.speedIdx]);
 		if (dp.appliedScale != 0.0f)
 		{
 			trap_Cvar_Set("timescale", "0");
@@ -575,7 +577,11 @@ static void DP_ApplyTimescale(void)
 		return;
 	}
 
-	if (dp.stepFrom)
+	if (dp.pendingSeek)
+	{
+		want = 0.0f;
+	}
+	else if (dp.stepFrom)
 	{
 		want = DP_STEP_SCALE;
 	}
@@ -603,11 +609,43 @@ static void DP_ApplyTimescale(void)
 	}
 }
 
+static void DP_CancelPendingSeek(void)
+{
+	if (dp.pendingSeek)
+	{
+		dp.pendingSeek = 0;
+		CG_DemoRewind_Hurry(qfalse);
+	}
+}
+
+/* The background reading has not got to the target yet: wait for it, the demo stands still, instead of
+   restarting the demo (a cgame reload). qfalse: nothing to wait for. */
+static qboolean DP_WaitForReading(int target)
+{
+	if (!dp.path[0] || !CG_DemoRewind_Indexing())
+	{
+		return qfalse;
+	}
+	dp.pendingSeek = target;
+	dp.seekTarget = 0;
+	CG_DemoRewind_Hurry(qtrue);
+	return qtrue;
+}
+
+/* 0..1 of the background reading: the timeline scan, then the index for seeking back */
+static float DP_LoadProgress(void)
+{
+	const float scan = BDS_State() == BDS_RUNNING ? BDS_Progress() : 1.0f;
+
+	return (scan + CG_DemoRewind_IndexProgress()) * 0.5f;
+}
+
 static void DP_SeekTo(int target)
 {
 	int first, last;
 	qboolean exact;
 
+	DP_CancelPendingSeek();
 	DP_Span(&first, &last, &exact);
 	if (target < first)
 	{
@@ -631,7 +669,10 @@ static void DP_SeekTo(int target)
 
 			DP_Mute();
 			dp.seekTarget = 0;
-			CG_DemoRewind_SeekTo(target < engineTime ? target : engineTime);
+			if (!CG_DemoRewind_SeekTo(target < engineTime ? target : engineTime) && target < engineTime && DP_WaitForReading(target))
+			{
+				return;
+			}
 			if (target - engineTime < 300)
 			{
 				DP_SeekDone();
@@ -649,6 +690,10 @@ static void DP_SeekTo(int target)
 	if (CG_DemoRewind_SeekTo(target))
 	{
 		DP_SeekDone();
+		return;
+	}
+	if (DP_WaitForReading(target))
+	{
 		return;
 	}
 
@@ -677,7 +722,7 @@ static void DP_SeekTo(int target)
 static void DP_SeekStep(int dir)
 {
 	const int step = (cg_demoSeekStep.integer > 0 ? cg_demoSeekStep.integer : 10) * 1000;
-	const int from = dp.seekTarget ? dp.seekTarget : cg.time;
+	const int from = dp.pendingSeek ? dp.pendingSeek : dp.seekTarget ? dp.seekTarget : cg.time;
 
 	DP_SeekTo(from + dir * step);
 }
@@ -688,7 +733,7 @@ static void DP_FrameStep(int dir)
 {
 	int interval = 50;
 
-	if (!cg.snap || dp.seekTarget)
+	if (!cg.snap || dp.seekTarget || dp.pendingSeek)
 	{
 		return;
 	}
@@ -1072,6 +1117,7 @@ void CG_DemoPlayer_Frame(void)
 	if (dp.inited && !dp.released && cg.demoPlayback && !cg_demoPanel.integer)
 	{
 		dp.released = qtrue;
+		DP_CancelPendingSeek();
 		dp.cam = DP_CAM_FIRST;
 		dp.pov = -1;
 		/* a rewound demo goes back to where the engine stands */
@@ -1101,7 +1147,7 @@ void CG_DemoPlayer_Frame(void)
 	/* the background scan, until it is done */
 	if (dp.path[0] && BDS_State() == BDS_RUNNING)
 	{
-		BDS_Tick(DP_SCAN_BUDGET);
+		BDS_Tick(dp.pendingSeek ? DP_HURRY_BUDGET : DP_SCAN_BUDGET);
 	}
 	if (!dp.scanOk && dp.path[0] && BDS_Info()->map[0])
 	{
@@ -1122,6 +1168,23 @@ void CG_DemoPlayer_Frame(void)
 	if (dp.path[0] && BDS_State() != BDS_RUNNING)
 	{
 		CG_DemoRewind_IndexTick();
+	}
+	/* a seek waiting for the reading: there now, or the reading has ended without it */
+	if (dp.pendingSeek)
+	{
+		const int target = dp.pendingSeek;
+
+		if (CG_DemoRewind_SeekTo(target))
+		{
+			DP_CancelPendingSeek();
+			DP_SeekDone();
+		}
+		else if (!CG_DemoRewind_Indexing())
+		{
+			DP_CancelPendingSeek();
+			DP_Status("Could not seek there");
+			DP_Unmute();
+		}
 	}
 
 	if (dp.musicPending)
@@ -1645,6 +1708,25 @@ static void DP_DrawTimeline(float x, float y, float w)
 	/* track and progress */
 	Vector4Set(c, 1.0f, 1.0f, 1.0f, 0.14f * dp.alpha);
 	BEL_Pill(tx, ty - 2.0f, tw, 4.0f, c);
+	/* the background reading: how far seeking back is ready, and how much is read */
+	if (dp.path[0] && CG_DemoRewind_Indexing())
+	{
+		const int indexed = CG_DemoRewind_IndexedTime();
+
+		if (indexed > first)
+		{
+			float bx = tx + tw * (float)(indexed - first) / (float)(last - first);
+
+			if (bx > tx + tw)
+			{
+				bx = tx + tw;
+			}
+			Vector4Set(c, 1.0f, 1.0f, 1.0f, 0.18f * dp.alpha);
+			BEL_Pill(tx, ty - 2.0f, bx - tx, 4.0f, c);
+		}
+		DP_Color(c, dp.text, 0.6f);
+		BEL_Text(tx + tw, ty - 9.0f, va("loading %d%%", (int)(DP_LoadProgress() * 100.0f)), BEL_SMALL, c, BEL_RIGHT);
+	}
 	px = tx + tw * (float)(cg.time - first) / (float)(last - first);
 	if (px > tx + tw)
 	{
@@ -2133,7 +2215,7 @@ void CG_DemoPlayer_Draw(void)
 		DP_LoadIcons();
 	}
 
-	visible = !dp.hidden && (cg_demoPanel.integer == 2 || dp.gearOpen || dp.viewOpen || dp.playersOpen || dp.camOpen || dp.seekTarget || dp.overPanel ||
+	visible = !dp.hidden && (cg_demoPanel.integer == 2 || dp.gearOpen || dp.viewOpen || dp.playersOpen || dp.camOpen || dp.seekTarget || dp.pendingSeek || dp.overPanel ||
 	          now - dp.lastActivity < (cg_demoPanelHide.integer > 0 ? cg_demoPanelHide.integer : 3000));
 	target = visible ? 1.0f : 0.0f;
 	if (dp.alpha < target)
@@ -2152,13 +2234,14 @@ void CG_DemoPlayer_Draw(void)
 	}
 
 	/* status line (seek progress, messages) */
-	if (dp.seekTarget || now - dp.statusTime < 3000)
+	if (dp.seekTarget || dp.pendingSeek || now - dp.statusTime < 3000)
 	{
 		int first, last;
 		qboolean exact;
 
 		DP_Span(&first, &last, &exact);
-		label = dp.seekTarget ? va("Seeking to %s ...", DP_Time(dp.seekTarget - first)) : dp.status;
+		label = dp.pendingSeek ? va("Loading the demo %d%% ... then to %s", (int)(DP_LoadProgress() * 100.0f), DP_Time(dp.pendingSeek - first))
+		        : dp.seekTarget ? va("Seeking to %s ...", DP_Time(dp.seekTarget - first)) : dp.status;
 		w = BEL_TextWidth(label, BEL_NORMAL) + 20.0f;
 		Vector4Set(bg, 0.0f, 0.0f, 0.0f, 0.65f);
 		BEL_Pill(320.0f - w * 0.5f, BEL_YMax() - DP_PANEL_H - 40.0f, w, 18.0f, bg);
