@@ -14,7 +14,7 @@
 ===OSP2-BE===
 {{++}} Client mod that moves game and mod settings into the menu (470+ settings with search and descriptions), and adds a server browser, a demo browser and a demo player.
 {{++}} Works on vanilla (baseq3), OSP and A51 servers; nothing is required on the server.
-{{ii}} Recommended with [[#Quake3e|Quake3e]]. Install: put <code>zz-osp-pak8be.pk3</code> into the <code>osp</code> folder and start with <code>+set fs_game osp</code>.
+{{ii}} Recommended with [[#Quake3e|Quake3e]]. Requires the OSP 1.03 resources (original OSP 1.03 or <code>zz-osp-oldres.pk3</code>). Install: put <code>zz-osp-pak8be.pk3</code> and the resources into the <code>osp</code> folder and start with <code>+set fs_game osp</code>.
 {{ii}} Open source: [https://github.com/scoqx/osp2-be GitHub]
 ```
 

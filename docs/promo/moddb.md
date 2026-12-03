@@ -33,7 +33,8 @@ OSP2-BE is a Quake III Arena mod where everything is set up from the menu: no co
 
 [list=1]
 [*]Own Quake III Arena (Steam or GOG). Install Quake3e (recommended).
-[*]Put zz-osp-pak8be.pk3 into the osp folder.
+[*]Download zz-osp-pak8be.pk3 and the OSP 1.03 resources: the original OSP 1.03 or zz-osp-oldres.pk3 (osp2.q3a.space/assets/zz-osp-oldres.pk3).
+[*]Put all the files into the osp folder (efreeze for Q3Retro, unfreeze for FPSClassico).
 [*]Start with +set fs_game osp, then open Settings.
 [/list]
 

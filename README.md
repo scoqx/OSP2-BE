@@ -67,15 +67,19 @@ Full list: [docs/FEATURES_EN.md](docs/FEATURES_EN.md).
 ## Quick start
 
 1. Own Quake III Arena (Steam or GOG) and install the [Quake3e](https://github.com/ec-/Quake3e) client into the game folder (recommended).
-2. Download [`zz-osp-pak8be.pk3`](https://github.com/scoqx/osp2-be/releases/latest/download/zz-osp-pak8be.pk3) and put it into the `osp` folder inside your Quake 3 folder (create the folder if it is not there).
-3. Start the game with `+set fs_game osp`, or choose OSP in the Mods menu. Open **Settings**: everything else is there.
+2. Download [`zz-osp-pak8be.pk3`](https://github.com/scoqx/osp2-be/releases/latest/download/zz-osp-pak8be.pk3).
+3. OSP2-BE needs the original OSP 1.03 resources. If you do not have OSP installed, download either the original [OSP 1.03](https://www.moddb.com/mods/osp/downloads/osp-mod-103a-full) or just the [OSP 1.03 resources](https://osp2.q3a.space/assets/zz-osp-oldres.pk3) (`zz-osp-oldres.pk3`).
+4. Put all the files into the `osp` folder inside your Quake 3 folder (create the folder if it is not there).
+5. Start the game with `+set fs_game osp`, or choose OSP in the Mods menu. Open **Settings**: everything else is there.
+
+For servers running other mods, put the same files into that mod's folder instead: `efreeze` for Q3Retro, `unfreeze` for FPSClassico.
 
 On Windows, the [OSP2-BE Updater](https://osp2.q3a.space/assets/Updater%20OSP2-BE%20%28win%29.zip) checks your version and downloads the latest release for you.
 
 ## FAQ
 
 **How do I play Quake 3 in 2026?**
-Get Quake III Arena on Steam or GOG, install the Quake3e client and add OSP2-BE (see [Quick start](#quick-start)). You get a modern menu, a server browser and demo tools, and you can play on vanilla, OSP and A51 servers.
+Get Quake III Arena on Steam or GOG, install the Quake3e client and add OSP2-BE together with the OSP 1.03 resources (see [Quick start](#quick-start)). You get a modern menu, a server browser and demo tools, and you can play on vanilla, OSP and A51 servers.
 
 **Can I change Quake 3 settings without the console?**
 Yes. That is the main idea of OSP2-BE: more than 470 settings are in the menu, with search and a short description for each.
