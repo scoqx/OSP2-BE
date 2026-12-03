@@ -1,0 +1,51 @@
+# Продвижение OSP2-BE: что лежит здесь и что делать
+
+Готовые тексты для публикации. Здесь ничего не публикуется само: всё выкладывается вручную.
+
+## Канон
+
+Одна фраза, дословно везде (README, сайт, ModDB, GitHub About, описания видео):
+
+> OSP2-BE is a Quake III Arena mod where everything is set up from the menu: no console, no config files. 470+ settings with search, plain-language descriptions and Basic/Advanced modes, a modern server browser and a demo browser with a built-in player. Plays on vanilla (baseq3), OSP and A51 servers with no server-side install. Actively developed: more than 60 updates in 2026 alone.
+
+Короткая версия для GitHub About (до 350 символов):
+
+> Quake III Arena mod where everything is set up from the menu: no console, no config files. 470+ settings with search and descriptions, server browser, demo browser and player. Works on baseq3, OSP and A51 servers.
+
+Правила:
+- Имя всегда `OSP2-BE`.
+- Не писать «the best» и «the only». Писать факты.
+- Цифры перепроверять перед правкой текстов. Число настроек считается по `BES_*` в `code/be_ui/screens/beui_settings_data.c`, число релизов — по заголовкам в `changelog_be.txt`.
+
+## Файлы
+
+| Файл | Куда |
+|---|---|
+| [moddb.md](moddb.md) | Описание страницы ModDB |
+| [reddit.md](reddit.md) | Пост-шоукейс для r/quake и r/arenashooters |
+| [steam-guide.md](steam-guide.md) | Гайд в Steam Community для Quake III Arena |
+| [pcgamingwiki.md](pcgamingwiki.md) | Строка для статьи Quake III Arena на PCGamingWiki |
+| [release-template.md](release-template.md) | Шаблон английских release notes |
+| [ai-benchmark.md](ai-benchmark.md) | Ежемесячный замер: что ИИ отвечают про Quake 3 |
+| [../site/llms.txt](../site/llms.txt) | Положить в корень сайта: `osp2.q3a.space/llms.txt` |
+| [../site/jsonld.html](../site/jsonld.html) | Вставить в `<head>` главной страницы сайта |
+
+## Чек-лист
+
+1. [ ] GitHub → About: короткая версия канона, Website `https://osp2.q3a.space/`, Topics: `quake3`, `quake-3-arena`, `quake3e`, `osp`, `mod`, `game-mod`, `arena-shooter`, `fps`, `superhud`.
+2. [ ] Снять 4 скриншота для README: настройки с поиском, демо-плеер с таймлайном, браузер серверов, прицел с превью. Положить в `docs/readme/screen-*.png` и раскомментировать места в README.
+3. [ ] Записать 2–3 GIF по 5–10 секунд: поиск в настройках, перемотка демо по таймлайну, смена прицела в превью.
+4. [ ] Сайт: `llms.txt`, JSON-LD, английская версия, sitemap в Google Search Console и Яндекс.Вебмастере.
+5. [ ] ModDB: обновить описание из `moddb.md`, на каждый релиз выпускать новость.
+6. [ ] PCGamingWiki: правка из `pcgamingwiki.md`.
+7. [ ] Steam-гайд из `steam-guide.md`.
+8. [ ] Reddit-пост из `reddit.md` к следующему релизу.
+9. [ ] YouTube, 3 минуты: «Quake 3 without the console: OSP2-BE». В описание — канон и ссылки.
+10. [ ] Первый замер `ai-benchmark.md` как точка отсчёта, дальше раз в месяц.
+
+## Чего не делать
+
+- Накручивать отзывы и постить с фейковых аккаунтов.
+- Принижать OSP, OSP2 и CPMA.
+- Самим писать статью об OSP2-BE в Википедию: её удалят по правилам значимости.
+- Постить одно и то же в несколько сабреддитов в один день.
