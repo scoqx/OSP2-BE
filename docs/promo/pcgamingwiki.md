@@ -1,23 +1,28 @@
 # PCGamingWiki: Quake III Arena
 
-Страница: pcgamingwiki.com/wiki/Quake_III_Arena
+Страница: https://www.pcgamingwiki.com/wiki/Quake_III_Arena
 
-Правила вики: тон нейтральный, без рекламы, только факты и ссылка. Правку вносить с личного аккаунта и честно указывать связь с проектом в summary, если спросят. Рекламные правки там откатывают.
+## Можно ли править
+
+Да. Статья не защищена (protection в API пустой), но правки без входа на вики отключены, поэтому нужен свой аккаунт PCGamingWiki. Связь с проектом честно указать в summary правки: тексты от авторов модов там принимают, если они нейтральные.
 
 ## Куда
 
-Раздел **Essential improvements**. Если там уже есть Quake3e, OSP2-BE добавляется рядом отдельным подразделом. Если раздел о модах называется иначе (например, «Mods» или «Other information»), добавлять туда.
+Не в «Essential improvements»: там только патчи и source ports. Нужен раздел **Other information → Modifications**, где уже есть Challenge Promode Arena, Defrag и Q3A Reloaded. Запись ставится рядом с ними: тот же уровень заголовка и тот же формат, что у соседей. Перед правкой открой Edit этого раздела и посмотри разметку CPMA.
 
-## Текст (wiki-разметка)
+## Текст (по образцу записи CPMA)
 
 ```
-===OSP2-BE===
-{{++}} Client mod that moves game and mod settings into the menu (470+ settings with search and descriptions), and adds a server browser, a demo browser and a demo player.
-{{++}} Works on vanilla (baseq3), OSP and A51 servers; nothing is required on the server.
-{{ii}} Recommended with [[#Quake3e|Quake3e]]. Requires the OSP 1.03 resources (original OSP 1.03 or <code>zz-osp-oldres.pk3</code>). Install: put <code>zz-osp-pak8be.pk3</code> and the resources into the <code>osp</code> folder and start with <code>+set fs_game osp</code>.
-{{ii}} Open source: [https://github.com/scoqx/osp2-be GitHub]
+====OSP2-BE====
+{{ii}} OSP2-BE is an open-source client modification based on OSP. It moves game and mod settings into the menu (470+ settings with search and descriptions) and adds a server browser, a demo browser and a demo player. It keeps the vanilla physics and works on vanilla, OSP and A51 servers.
+{{ii}} Requires a source port such as [[#Source ports|Quake3e]] and the OSP 1.03 resources. Download and source: [https://github.com/scoqx/osp2-be GitHub].
 ```
 
-Перед правкой посмотрите, как оформлены соседние пункты на странице, и повторите их шаблоны: `{{++}}` и `{{ii}}` используются на PCGamingWiki, но их вид может отличаться от этого черновика.
+Если у CPMA строка оформлена иначе (например, с `{{mm}}` или ссылкой в заголовке), повторить оформление CPMA.
 
-Summary правки: `Added OSP2-BE to Essential improvements (client mod, open source)`.
+Summary правки: `Added OSP2-BE to Modifications (open-source OSP-based client mod; I am involved in the project)`.
+
+## Чего не делать
+
+- Не писать «best», «modern», «the only». Там такое откатывают.
+- Не добавлять OSP2-BE в Essential improvements и Source ports.
