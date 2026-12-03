@@ -81,7 +81,8 @@ CG_ScoreboardDrawClientPowerups
 
 Non-flag scoreboard powerups. Mode 1/2: colored frames; mode 3: icons.
 Frames: allies only when playing; everyone when local spectator.
-Icons (mode 3): local spectator only, players always keep the id.
+Icons (mode 3): same as frames, but in non-team modes only for a local spectator
+(a player never loses his own id).
 Returns qtrue in mode 3 when a powerup icon was drawn (replaces player id).
 CTF flag models are drawn separately and are not gated here.
 ================
@@ -211,9 +212,9 @@ static qboolean CG_ScoreboardDrawClientPowerups(int frameX, int y, float frameW,
 
 		(void)drawAny;
 	}
-	else if (powerupMode == 3 && CG_IS_LOCAL_CLIENT_SPECTATOR())
+	else if (powerupMode == 3 && (CG_IS_LOCAL_CLIENT_SPECTATOR() || cgs.gametype >= GT_TEAM))
 	{
-		/* icons replace the player id: spectators only */
+		/* icons replace the player id: in non-team modes (FFA, 1v1, SP) only for spectators */
 		if (powerups & (1 << PW_QUAD))
 		{
 			CG_DrawClientPowerupIconOld(iconX, iconY, iconW, iconH, PW_QUAD, clientNum);
