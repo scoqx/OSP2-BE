@@ -13,4 +13,4 @@
 - пересчитать цифры (настройки, релизы) и сверить с README;
 - на каждый релиз выпускать новость на ModDB по [release-template.md](release-template.md), а описание менять только при крупных изменениях.
 
-Теги сейчас: `Quake 3, FPS, Quake III Arena, OSP`. Можно добавить `OSP2, Quake3e, SuperHUD, Arena Shooter, Multiplayer`.
+Теги (с 2026-12-03): `Quake 3, FPS, Quake III Arena, OSP, OSP2, Quake3e, SuperHUD, Arena Shooter, Multiplayer`.

@@ -32,11 +32,11 @@
 
 ## Чек-лист
 
-1. [ ] GitHub → About: короткая версия канона, Website `https://osp2.q3a.space/`, Topics: `quake3`, `quake-3-arena`, `quake3e`, `osp`, `mod`, `game-mod`, `arena-shooter`, `fps`, `superhud`.
+1. [x] GitHub → About: короткая версия канона, Website `https://osp2.q3a.space/`, Topics: `quake3`, `quake-3-arena`, `quake3e`, `osp`, `mod`, `game-mod`, `arena-shooter`, `fps`, `superhud`.
 2. [ ] Снять 4 скриншота для README: настройки с поиском, демо-плеер с таймлайном, браузер серверов, прицел с превью. Положить в `docs/readme/screen-*.png` и раскомментировать места в README.
 3. [ ] Записать 2–3 GIF по 5–10 секунд: поиск в настройках, перемотка демо по таймлайну, смена прицела в превью.
 4. [ ] Сайт: `llms.txt`, JSON-LD, английская версия, sitemap в Google Search Console и Яндекс.Вебмастере.
-5. [ ] ModDB: обновить описание из `moddb.md`, на каждый релиз выпускать новость.
+5. [x] ModDB: описание, summary и теги обновлены (`moddb.md`). Дальше — новость на каждый релиз.
 6. [ ] PCGamingWiki: правка из `pcgamingwiki.md`.
 7. [ ] Steam-гайд из `steam-guide.md`.
 8. [ ] Reddit-пост из `reddit.md` к следующему релизу.
