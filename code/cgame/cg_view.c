@@ -1189,7 +1189,8 @@ void CG_AddBufferedSound(sfxHandle_t sfx)
 	cg.soundBufferIn = (cg.soundBufferIn + 1) % MAX_SOUNDBUFFER;
 	if (cg.soundBufferIn == cg.soundBufferOut)
 	{
-		cg.soundBufferOut++;
+		/* full: the oldest goes (past the end it read outside the buffer) */
+		cg.soundBufferOut = (cg.soundBufferOut + 1) % MAX_SOUNDBUFFER;
 	}
 }
 
@@ -1832,7 +1833,8 @@ CG_AutoTeamMenuFrame
 
 Once per server visit, team modes only: if we are still a spectator a moment
 (0.3 s) after entering the game, open the team selection menu. ui_teamMenuDone
-is set on the first check (whatever the team) and cleared by the main menu, so
+is set on the first check in a team mode (whatever the team) and cleared by the
+main menu (UIMENU_MAIN in ui_atoms.c), so
 later maps and vid_restart do not repeat it.
 =================
 */
@@ -1872,6 +1874,12 @@ static void CG_AutoTeamMenuFrame(void)
 		return;
 	}
 
+	/* a non-team map does not use up the visit: a later team map still gets the menu */
+	if (cgs.gametype < GT_TEAM)
+	{
+		return;
+	}
+
 	/* once per server visit: the ui clears it in the main menu */
 	trap_Cvar_VariableStringBuffer("ui_teamMenuDone", last, sizeof(last));
 	if (atoi(last))
@@ -1880,10 +1888,6 @@ static void CG_AutoTeamMenuFrame(void)
 	}
 	trap_Cvar_Set("ui_teamMenuDone", "1");
 
-	if (cgs.gametype < GT_TEAM)
-	{
-		return;
-	}
 	if (cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR)
 	{
 		return;
@@ -1944,6 +1948,12 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 
 	cg.time = serverTime;
 	cg.demoPlayback = demoPlayback;
+	/* a demo seeked back runs on its own clock while the engine stands still */
+	if (CG_DemoRewind_Active())
+	{
+		serverTime = CG_DemoRewind_Frame(serverTime);
+		cg.time = serverTime;
+	}
 
 	CG_UpdateCvars(0);
 

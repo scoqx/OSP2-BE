@@ -3374,6 +3374,12 @@ void CG_BEChat_Draw(void)
 	{
 		int lineCount;
 
+		/* demo panel, View - Chat off: the passive lines go, the window opened by hand stays */
+		if (CG_DemoPlayer_ChatHidden())
+		{
+			return;
+		}
+
 		historyTextW = CG_BEChat_HistoryTextWidth(&lineCount, qtrue);
 		if (lineCount < 1)
 		{

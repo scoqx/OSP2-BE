@@ -1,10 +1,6 @@
-02.12.2026 be v1.11a1
-* UI
-  * New menu by default
-  * Auto team menu fix
-  * Ingame 'Join Match/Spectate' in FFA/Tourney modes
-  * SuperHUD menu improvements
-  * Demo menu: date sort and filter
-  * Server browser: visual improvements, History tab
-  * Various visual improvements
-+ Autojump water fix
+03.12.2026 be v1.11b
++ Demo player rewind feature
+* Some default cvars values has been changed
++ Added /black skin for Crash and Doom
+* UI various visual improvements
++ Server respawn camera fix

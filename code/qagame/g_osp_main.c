@@ -136,10 +136,9 @@ void OSP_InitGame( void ) {
 	int		i;
 
 	if ( !osp_restart.integer ) {
-		G_Printf( "%s %s\n", "OSP Tourney DM/CA/CTF", OSP_SERVER_VERSION );
-		G_Printf( "%s\n", "02 Mar 03" );
-		G_Printf( "%s\n", "http://www.OrangeSmoothie.org" );
-		G_Printf( "%s\n", "rhea@OrangeSmoothie.org" );
+		G_Printf( "%s %s\n", "OSP2-BE DM/CA/CTF", OSP_SERVER_VERSION );
+		G_Printf( "%s\n", __DATE__ );
+		G_Printf( "%s\n", OSP2BE_SITE );
 
 		osp_matchState = 0;
 		osp_timeoutEndTime = 0;
@@ -1667,7 +1666,7 @@ void OSP_Cmd_AutoRecord( int clientNum, qboolean record, qboolean fClient ) {
 		}
 	} else {
 		if ( !level.clients[clientNum].sess.ospClient ) {
-			trap_SendServerCommand( clientNum, va( "print \"\n\n%s\n\n\"", "OSP Tourney DM/CA/CTF " OSP_SERVER_VERSION ) );
+			trap_SendServerCommand( clientNum, va( "print \"\n\n%s\n\n\"", "OSP2-BE DM/CA/CTF " OSP_SERVER_VERSION ) );
 		}
 		trap_SendServerCommand( clientNum, va( "stuff %s ' %s';\n",
 			( !fClient || !level.clients[clientNum].pers.screenshotJPEG ) ? "screenshot" : "screenshotJPEG", name ) );
@@ -2484,7 +2483,7 @@ void OSP_ClientWelcome( gentity_t *ent ) {
 			} else {
 				gametype = "DM";
 			}
-			trap_SendServerCommand( player - g_entities, va( "cp \"Welcome to ^3OSP Tourney %s %s\n^3http://www.OrangeSmoothie.org\n%s\"", gametype, OSP_SERVER_VERSION, mode ) );
+			trap_SendServerCommand( player - g_entities, va( "cp \"Welcome to ^3OSP2-BE %s %s\n^3" OSP2BE_SITE "\n%s\"", gametype, OSP_SERVER_VERSION, mode ) );
 
 			res = OSP_CheckClientFilters( player->client->pers.netname, player - g_entities, 0 );
 			if ( res != 1 && res != 2 && res != 6 ) {

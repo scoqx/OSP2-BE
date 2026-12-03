@@ -119,7 +119,8 @@ void CG_SHUDElementLastStandingRoutine(void* context)
 		return;
 	}
 
-	if (!element->wasActive)
+	/* a demo seeked back: it appears again from now */
+	if (!element->wasActive || cg.time < element->appearTime)
 	{
 		element->wasActive = qtrue;
 		element->appearTime = cg.time;

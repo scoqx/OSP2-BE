@@ -34,6 +34,7 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/be_ui/shared/be_msg.c
     ${SOURCE_DIR}/be_ui/shared/be_demoscan.c
     ${SOURCE_DIR}/cgame/cg_be_demoplayer.c
+    ${SOURCE_DIR}/cgame/cg_be_demorewind.c
     ${SOURCE_DIR}/cgame/cg_localents.c
     ${SOURCE_DIR}/cgame/cg_players.c
     ${SOURCE_DIR}/cgame/cg_playerstate.c

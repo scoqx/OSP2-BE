@@ -1427,6 +1427,11 @@ void ClientSpawn(gentity_t *ent) {
 
 	trap_GetUsercmd( client - level.clients, &ent->client->pers.cmd );
 	SetClientViewAngle( ent, spawn_angles );
+	// OSP2-BE: the engine has no command from this client yet (lastUsercmd cleared by a
+	// map_restart right after another one): the delta above is made from zero angles, so the
+	// first real command would turn the view by the client's own angles. Set it again then.
+	client->pers.spawnAnglesPending = ( client->pers.cmd.serverTime == 0 ) ? qtrue : qfalse;
+	VectorCopy( spawn_angles, client->pers.spawnAngles );
 
 	if ( is_spectator( client ) ) {
 

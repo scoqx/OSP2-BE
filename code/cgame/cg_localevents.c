@@ -302,7 +302,7 @@ void CG_LocalEventCvarChanged_cg_visualSounds(cvarTable_t* cvart)
 
 void CG_VisualSoundsHint(void)
 {
-	if (s_volume.value <= 0 && !cg_visualSounds.integer)
+	if (s_volume.value <= 0 && !cg_visualSounds.integer && !CG_DemoPlayer_MutesSound())
 	{
 		CG_Printf("^7[^9BE^7] Sound is muted. Try ^3cg_visualSounds 1^7: sound icons around the crosshair.\n");
 	}

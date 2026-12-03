@@ -9,6 +9,57 @@ Items lead to the classic q3_ui screens until they are ported.
 #include "../beui_local.h"
 
 #define BEUI_INGAME_SPACING  29   /* many items: closer than in the main menu */
+#define BEUI_INGAME_FADE_MS  250  /* ESC: the menu and the shade under it fade in */
+#define BEUI_INGAME_FADE_DT  33   /* most one frame may advance the fade */
+
+/*
+The fade runs on real time, frame by frame: on a local server ESC pauses the
+game and the first frames hitch (the engine clamps them to 200 ms), which
+would eat the whole fade in one step. A long frame gives the fade at most
+BEUI_INGAME_FADE_DT, so it always plays through.
+*/
+static qboolean beui_ingameFading;
+static int      beui_ingameFadeMs;
+static int      beui_ingameFadeLast;   /* trap_Milliseconds of the last frame; -1 - none yet */
+
+void BEUI_InGameFadeFrame(void)
+{
+	int now;
+	int dt;
+
+	if (!beui_ingameFading)
+	{
+		return;
+	}
+	now = trap_Milliseconds();
+	if (beui_ingameFadeLast >= 0)
+	{
+		dt = now - beui_ingameFadeLast;
+		if (dt < 0)
+		{
+			dt = 0;
+		}
+		else if (dt > BEUI_INGAME_FADE_DT)
+		{
+			dt = BEUI_INGAME_FADE_DT;
+		}
+		beui_ingameFadeMs += dt;
+		if (beui_ingameFadeMs >= BEUI_INGAME_FADE_MS)
+		{
+			beui_ingameFading = qfalse;
+		}
+	}
+	beui_ingameFadeLast = now;
+}
+
+float BEUI_InGameFade(void)
+{
+	if (!beui_ingameFading)
+	{
+		return 1.0f;
+	}
+	return (float)beui_ingameFadeMs / BEUI_INGAME_FADE_MS;
+}
 
 static void BEUI_InGame_Team(void)
 {
@@ -209,6 +260,7 @@ static void BEUI_InGame_Init(void)
 	beui_ingameList.count = count;
 	beui_ingameList.panel = qtrue;
 	beui_ingameList.spacing = BEUI_INGAME_SPACING;
+	beui_ingameList.fadeIn = qtrue;
 	BEUI_ListReset(&beui_ingameList);
 }
 
@@ -242,5 +294,8 @@ void BEUI_OpenInGameMenu(void)
 	/* same cursor placement as the classic in-game menu */
 	uis.cursorx = 319.0f;
 	uis.cursory = 80.0f;
+	beui_ingameFading = qtrue;
+	beui_ingameFadeMs = 0;
+	beui_ingameFadeLast = -1;
 	UIK_PushScreen(&beui_ingameScreen, qtrue);
 }

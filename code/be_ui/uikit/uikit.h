@@ -562,6 +562,23 @@ void     UIK_CvarSet(const char* name, const char* value);
 void     UIK_CvarSetValue(const char* name, float value);
 /* trap_Cvar_Reset; the hook gets value NULL (reset to the default) */
 void     UIK_CvarReset(const char* name);
+
+/*
+Latched cvars (r_mode, in_joystick, CVAR_LATCH of cgame): the engine keeps the
+old value until a restart, so the row would not change on a click or a reset.
+The hook returns the default of a latched cvar, NULL for the others; a value
+written to such a cvar through UIK_CvarSet / SetValue / Reset is read back by
+UIK_CvarStringBuffer / UIK_CvarValue until the engine has it. Out of uik_core.c
+the trap reads of the menu go through them (macros below).
+*/
+typedef const char* (*uikLatchedHook_t)(const char* name);
+void     UIK_SetLatchedHook(uikLatchedHook_t hook);
+void     UIK_CvarStringBuffer(const char* name, char* buffer, int bufsize);
+float    UIK_CvarValue(const char* name);
+#ifndef UIK_RAW_CVARS
+#define trap_Cvar_VariableStringBuffer UIK_CvarStringBuffer
+#define trap_Cvar_VariableValue        UIK_CvarValue
+#endif
 /* key bindings of the bind rows: trap_Key_SetBinding and then the hook (command "" - unbound) */
 typedef void (*uikBindHook_t)(int key, const char* command);
 void     UIK_SetBindHook(uikBindHook_t hook);

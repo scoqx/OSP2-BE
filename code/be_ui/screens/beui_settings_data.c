@@ -535,7 +535,7 @@ const beuiSetting_t beui_settings[] =
 	BES_KEY("Chat - attacker", "messagemode4", 0, BES_F_ADV),
 	BES_ACT("Reset all key bindings", "Reset", BEUI_Act_ResetBinds, 0),
 	BES_GRP("Joystick"),
-	BES_CHK("Use joystick", "in_joystick", BES_F_ADV),
+	BES_CHK("Use joystick", "in_joystick", UIK_CVF_LATCH | BES_F_ADV),
 	BES_SLD("Joystick threshold", "joy_threshold", 0.05f, 0.75f, 0.05f, BES_F_ADV),
 
 	BES_CAT("Game"),

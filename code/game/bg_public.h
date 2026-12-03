@@ -36,6 +36,9 @@ extern "C" {
 #define GAME_VERSION        "baseq3-1"
 
 #define DEFAULT_GRAVITY     800
+
+/* model / headmodel of a player who never chose one (the engine registers "sarge") */
+#define DEFAULT_PLAYER_MODEL "doom/black"
 #define GIB_HEALTH          -40
 #define ARMOR_PROTECTION    0.66
 

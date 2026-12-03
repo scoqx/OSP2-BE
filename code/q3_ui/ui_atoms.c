@@ -1764,6 +1764,8 @@ void UI_SetActiveMenu(uiMenuCommand_t menu)
 			UI_ForceMenuOff();
 			return;
 		case UIMENU_MAIN:
+			/* not connected: the next server visit gets the auto team menu again */
+			trap_Cvar_Set("ui_teamMenuDone", "0");
 			UI_MainMenu();
 			return;
 		case UIMENU_NEED_CD:
@@ -2747,8 +2749,9 @@ void UI_Refresh(int realtime)
 			trap_GetClientState(&cstate);
 			if (cstate.connState == CA_ACTIVE && !BEUI_ActiveScreenNoBlur())
 			{
-				static const vec4_t shade = { 0.0f, 0.0f, 0.0f, 0.25f };
+				vec4_t shade = { 0.0f, 0.0f, 0.0f, 0.25f };
 
+				shade[3] *= BEUI_InGameFade();
 				trap_R_SetColor(shade);
 				trap_R_DrawStretchPic(0, 0, (float)uis.glconfig.vidWidth, (float)uis.glconfig.vidHeight, 0, 0, 1, 1, uis.whiteShader);
 				trap_R_SetColor(NULL);
@@ -2764,7 +2767,7 @@ void UI_Refresh(int realtime)
 				float r = ui_menuBlur.value;
 				if (r > 64.0f)
 					r = 64.0f;
-				UI_DrawBlur(0.0f, 0.0f, (float)uis.glconfig.vidWidth, (float)uis.glconfig.vidHeight, 0.0f, 0.0f, 1.0f, 1.0f, 0, r, 1.0f);
+				UI_DrawBlur(0.0f, 0.0f, (float)uis.glconfig.vidWidth, (float)uis.glconfig.vidHeight, 0.0f, 0.0f, 1.0f, 1.0f, 0, r, BEUI_InGameFade());
 			}
 		}
 

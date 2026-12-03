@@ -7,9 +7,9 @@ equ	trap_Cvar_Register					-4
 equ	trap_Cvar_Update					-5
 equ	trap_Cvar_Set						-6
 equ trap_Cvar_VariableStringBuffer		-7
-equ	trap_Argc							-8
-equ	trap_Argv							-9
-equ	trap_Args							-10
+equ	cg_engineArgc							-8
+equ	cg_engineArgv							-9
+equ	cg_engineArgs							-10
 equ	trap_FS_FOpenFile					-11
 equ	trap_FS_Read						-12
 equ	trap_FS_Write						-13 

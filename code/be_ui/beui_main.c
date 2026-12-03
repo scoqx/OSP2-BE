@@ -50,10 +50,51 @@ static void BEUI_CheckModDescription(void)
 	}
 }
 
+/*
+The engine registers model / headmodel "sarge" before the mod runs, so the
+default of the mod does not reach them by itself. Once per config: a model
+still at the engine default becomes DEFAULT_PLAYER_MODEL. The flag is also kept
+in beconfigs/menu.cfg when autoexec.cfg exists, as autoexec.cfg may write a
+q3config.cfg without it (and then a chosen sarge would turn into doom again).
+*/
+#define BEUI_DEFAULT_MODEL_SET "ui_defaultModelSet"
+
+static void BEUI_DefaultPlayerModel(void)
+{
+	static const char* const cvars[] = { "model", "headmodel" };
+	char        value[MAX_QPATH];
+	const char* kept = BEUI_OverridesKept(BEUI_DEFAULT_MODEL_SET);
+	int         i;
+
+	trap_Cvar_Register(NULL, BEUI_DEFAULT_MODEL_SET, "0", CVAR_ARCHIVE);
+	if (trap_Cvar_VariableValue(BEUI_DEFAULT_MODEL_SET) || (kept && atoi(kept)))
+	{
+		if (!kept)
+		{
+			BEUI_OverridesKeep(BEUI_DEFAULT_MODEL_SET, "1");   /* set before autoexec.cfg appeared */
+		}
+		trap_Cvar_Set(BEUI_DEFAULT_MODEL_SET, "1");
+		return;
+	}
+	trap_Cvar_Set(BEUI_DEFAULT_MODEL_SET, "1");
+	BEUI_OverridesKeep(BEUI_DEFAULT_MODEL_SET, "1");
+
+	for (i = 0; i < (int)ARRAY_LEN(cvars); i++)
+	{
+		trap_Cvar_VariableStringBuffer(cvars[i], value, sizeof(value));
+		if (!value[0] || !Q_stricmp(value, "sarge"))
+		{
+			trap_Cvar_Set(cvars[i], DEFAULT_PLAYER_MODEL);
+		}
+	}
+}
+
 void BEUI_Init(void)
 {
 	beui_active = be_newMenu.integer ? qtrue : qfalse;
 	BEUI_CheckModDescription();
+	BEUI_DefaultPlayerModel();
+	UIK_SetLatchedHook(BEUI_CvarLatchedDefault);
 	UIK_Shutdown();   /* clear the screen pool */
 	if (beui_active)
 	{
@@ -105,6 +146,7 @@ qboolean BEUI_Dispatch(int command, int arg0, int arg1, int* result)
 		case UI_REFRESH:
 			BEUI_OverridesFrame();
 			BeinfoCfg_Frame();
+			BEUI_InGameFadeFrame();
 			if (BEUI_ConnectSkipRefresh())
 			{
 				*result = 0;

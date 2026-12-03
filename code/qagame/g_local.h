@@ -34,6 +34,13 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // OSP server version: OSP 1.03a restored (xq3osp), built in OSP2-BE with the letter "be"
 #define	OSP_SERVER_VERSION	"v(1.03be)"
 #define	OSP_SERVER_GAMEVERSION	"OSP v1.03be"
+// the last original OSP (the "rhea" easter egg)
+#define	OSP_ORIGINAL_VERSION	"v1.03a"
+// OSP2-BE mod version ("v1.11a2"), from the last changelog_be.txt entry (basegame.cmake)
+#ifndef OSP2BE_VERSION
+#define	OSP2BE_VERSION	"dev"
+#endif
+#define	OSP2BE_SITE	"https://osp2.q3a.space"
 
 #define BODY_QUEUE_SIZE		8
 
@@ -364,6 +371,10 @@ typedef struct {
 	int			damagePlums;		// cg_damagePlums of an OSP2-BE client, 0 for the others
 	int			damagePlumsWeapons;	// cg_damagePlumsWeapons bitmask; default 511
 	int			beInfo[BE_INFO_NUM];	// "beinfo" arguments of an OSP2-BE client (G_BE_Cmd_Beinfo_f)
+	// spawned with no usercmd yet (a map_restart right after another one): the view angle is set
+	// again on the first real command, the delta made from an empty one turns the view (ClientThink)
+	qboolean	spawnAnglesPending;
+	vec3_t		spawnAngles;
 } clientPersistant_t;
 
 
@@ -1417,7 +1428,7 @@ void	trap_SnapVector( float *v );
 #define	CS_OSP_MAXPACKETSMAX	811	// server_maxpacketsmax, at most 125
 #define	CS_OSP_TIMENUDGEMIN		812	// server_timenudgemin, at least -200
 #define	CS_OSP_TIMENUDGEMAX		813	// server_timenudgemax, at most 200
-#define	CS_OSP_VERSION			814	// "OSP Tourney DM/CA/CTF v(1.03be)"
+#define	CS_OSP_VERSION			814	// "OSP2-BE DM/CA/CTF v(1.03be)"
 #define	CS_OSP_CUSTOMMODE		815	// 1 when z_m_current is 2
 #define	CS_OSP_AUTH				872	// server_ospauth
 #define	CS_OSP_FREEZETAG		873	// server_freezetag: 0, 1 or 2

@@ -4,6 +4,7 @@ uik_core.c - UIKit frame, input, ids, focus, clip, animation
 ===========================================================================
 */
 
+#define UIK_RAW_CVARS   /* the latched reads below call the real traps */
 #include "uik_private.h"
 
 static void uik_DrawTooltip(void);
@@ -1677,9 +1678,125 @@ void UIK_SetCvarHook(uikCvarHook_t hook)
 	uik_cvarHook = hook;
 }
 
+/* --------------------------------------------------------------------- */
+/* latched cvars: the value written, until the engine has it             */
+/* --------------------------------------------------------------------- */
+
+#define UIK_LATCHED_MAX 32
+
+typedef struct
+{
+	char name[64];
+	char value[MAX_CVAR_VALUE_STRING];
+} uikLatched_t;
+
+static uikLatchedHook_t uik_latchedHook;
+static uikLatched_t     uik_latched[UIK_LATCHED_MAX];
+static int              uik_latchedCount;
+
+void UIK_SetLatchedHook(uikLatchedHook_t hook)
+{
+	uik_latchedHook = hook;
+}
+
+static int uik_LatchedFind(const char* name)
+{
+	int i;
+
+	for (i = 0; i < uik_latchedCount; i++)
+	{
+		if (!Q_stricmp(uik_latched[i].name, name))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+static void uik_LatchedDrop(int i)
+{
+	uik_latchedCount--;
+	if (i < uik_latchedCount)
+	{
+		uik_latched[i] = uik_latched[uik_latchedCount];
+	}
+}
+
+/* value NULL: reset to the default */
+static void uik_LatchedNote(const char* name, const char* value)
+{
+	char        current[MAX_CVAR_VALUE_STRING];
+	const char* def;
+	int         i;
+
+	if (!uik_latchedHook || !name || !name[0] || strlen(name) >= sizeof(uik_latched[0].name))
+	{
+		return;
+	}
+	def = uik_latchedHook(name);
+	if (!def)
+	{
+		return;
+	}
+	if (!value)
+	{
+		value = def;
+	}
+	trap_Cvar_VariableStringBuffer(name, current, sizeof(current));
+	i = uik_LatchedFind(name);
+	if (!Q_stricmp(current, value))
+	{
+		if (i >= 0)
+		{
+			uik_LatchedDrop(i);
+		}
+		return;
+	}
+	if (i < 0)
+	{
+		if (uik_latchedCount == UIK_LATCHED_MAX)
+		{
+			return;
+		}
+		i = uik_latchedCount++;
+		Q_strncpyz(uik_latched[i].name, name, sizeof(uik_latched[i].name));
+	}
+	Q_strncpyz(uik_latched[i].value, value, sizeof(uik_latched[i].value));
+}
+
+void UIK_CvarStringBuffer(const char* name, char* buffer, int bufsize)
+{
+	int i;
+
+	trap_Cvar_VariableStringBuffer(name, buffer, bufsize);
+	if (!uik_latchedCount || (i = uik_LatchedFind(name)) < 0)
+	{
+		return;
+	}
+	if (!Q_stricmp(buffer, uik_latched[i].value))
+	{
+		uik_LatchedDrop(i);   /* restarted: the engine has it */
+		return;
+	}
+	Q_strncpyz(buffer, uik_latched[i].value, bufsize);
+}
+
+float UIK_CvarValue(const char* name)
+{
+	char value[MAX_CVAR_VALUE_STRING];
+
+	if (!uik_latchedCount || uik_LatchedFind(name) < 0)
+	{
+		return trap_Cvar_VariableValue(name);
+	}
+	UIK_CvarStringBuffer(name, value, sizeof(value));
+	return (float)atof(value);
+}
+
 void UIK_CvarSet(const char* name, const char* value)
 {
 	trap_Cvar_Set(name, value);
+	uik_LatchedNote(name, value);
 	if (uik_cvarHook && name && name[0])
 	{
 		uik_cvarHook(name, value);
@@ -1705,6 +1822,7 @@ void UIK_KeySetBinding(int key, const char* command)
 void UIK_CvarReset(const char* name)
 {
 	trap_Cvar_Reset(name);
+	uik_LatchedNote(name, NULL);
 	if (uik_cvarHook && name && name[0])
 	{
 		uik_cvarHook(name, NULL);
@@ -1717,7 +1835,7 @@ void UIK_CvarSetValue(const char* name, float value)
 	char* end;
 
 	trap_Cvar_SetValue(name, value);
-	if (!uik_cvarHook || !name || !name[0])
+	if (!name || !name[0])
 	{
 		return;
 	}
@@ -1739,5 +1857,9 @@ void UIK_CvarSetValue(const char* name, float value)
 			*end = 0;
 		}
 	}
-	uik_cvarHook(name, buf);
+	uik_LatchedNote(name, buf);
+	if (uik_cvarHook)
+	{
+		uik_cvarHook(name, buf);
+	}
 }

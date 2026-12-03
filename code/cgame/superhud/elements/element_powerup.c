@@ -273,7 +273,7 @@ void CG_SHUDElementPwRoutine(void* context)
 	struct superhudPowerupsCache_t* pw = &superhudGlobalContext.powerupsCache;
 	struct superhudPowerupElement_t* pwElement;
 
-	if (cg.time - pw->lastUpdateTime > SUPERHUD_UPDATE_TIME)
+	if (cg.time - pw->lastUpdateTime > SUPERHUD_UPDATE_TIME || cg.time < pw->lastUpdateTime)
 	{
 		CG_SHUDElementPwUpdateState(pw);
 		pw->lastUpdateTime = cg.time;

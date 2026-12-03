@@ -44,8 +44,11 @@ static qboolean   bov_dirty;
 static int        bov_changeTime;
 static int        bov_fileMode;    /* be_menuOverrides the file was written with, -1 none */
 static qboolean   bov_dropped;     /* the file had a cvar BOV_Skip keeps out: write it again */
+static qboolean   bov_asked;       /* the autoexec.cfg question was answered (BEUI_OverridesHint) */
 
 #define BOV_MODE_TAG    "// be_menuOverrides "
+#define BOV_ASKED_TAG   "// be_menuAsked"
+#define BOV_KEEP_FLAG   "ui_defaultModelSet"   /* kept by BEUI_OverridesKeep, not asked about */
 
 /* written by the menu, but not a setting of the player.
    be_newMenu: the classic menu switches it too and does not write the file, so a kept value
@@ -201,6 +204,7 @@ static void BOV_Load(void)
 	bov_bindCount = 0;
 	bov_fileMode = -1;
 	bov_dropped = qfalse;
+	bov_asked = qfalse;
 
 	len = trap_FS_FOpenFile(BOV_FILE, &f, FS_READ);
 	if (!f)
@@ -222,6 +226,7 @@ static void BOV_Load(void)
 	{
 		bov_fileMode = atoi(p + strlen(BOV_MODE_TAG)) ? 1 : 0;
 	}
+	bov_asked = strstr(buf, BOV_ASKED_TAG) ? qtrue : qfalse;
 
 	p = buf;
 	for (;;)
@@ -298,6 +303,12 @@ static void BOV_Write(void)
 	trap_FS_Write(line, (int)strlen(line), f);
 	line = "// OSP2-BE extended menu config: settings changed in the menu, executed after autoexec.cfg\n";
 	trap_FS_Write(line, (int)strlen(line), f);
+	if (bov_asked || bov_fileMode)
+	{
+		bov_asked = qtrue;
+		line = BOV_ASKED_TAG "\n";
+		trap_FS_Write(line, (int)strlen(line), f);
+	}
 	for (i = 0; i < bov_count; i++)
 	{
 		if (bov_entries[i].reset)
@@ -422,9 +433,15 @@ int BEUI_OverridesCount(void)
 /* forget all of them; cvars and binds keep their values until autoexec.cfg runs again */
 void BEUI_OverridesReset(void)
 {
+	qboolean keepFlag = BEUI_OverridesKept(BOV_KEEP_FLAG) ? qtrue : qfalse;
+
 	bov_loaded = qtrue;
 	bov_count = 0;
 	bov_bindCount = 0;
+	if (keepFlag)
+	{
+		BOV_Put(BOV_KEEP_FLAG, "1");
+	}
 	BOV_Write();
 }
 
@@ -443,6 +460,7 @@ static void BOV_HintAnswer(qboolean yes)
 	{
 		BOV_Load();
 	}
+	bov_asked = qtrue;
 	BOV_Write();
 }
 
@@ -467,9 +485,51 @@ void BEUI_OverridesHint(void)
 	{
 		return;
 	}
-	if (BOV_FileLength(BOV_FILE) >= 0 || BOV_FileLength("autoexec.cfg") <= 0)
+	if (BOV_FileLength("autoexec.cfg") <= 0)
+	{
+		return;
+	}
+	/* a file written only for BEUI_OverridesKeep does not answer the question;
+	   an older file without the tag does */
+	if (BOV_FileLength(BOV_FILE) >= 0 && (bov_asked || !BEUI_OverridesKept(BOV_KEEP_FLAG)))
 	{
 		return;
 	}
 	UIK_ConfirmOpen("autoexec.cfg overwrites menu settings on every start.\nSave menu changes?", BOV_HintAnswer);
+}
+
+const char* BEUI_OverridesKept(const char* name)
+{
+	int i;
+
+	if (!bov_loaded)
+	{
+		BOV_Load();
+	}
+	for (i = 0; i < bov_count; i++)
+	{
+		if (!Q_stricmp(bov_entries[i].name, name))
+		{
+			return bov_entries[i].reset ? NULL : bov_entries[i].value;
+		}
+	}
+	return NULL;
+}
+
+/*
+A cvar autoexec.cfg must not take back, kept whatever be_menuOverrides is.
+Read back with BEUI_OverridesKept: without be_menuOverrides the file is not executed.
+*/
+void BEUI_OverridesKeep(const char* name, const char* value)
+{
+	if (BOV_FileLength("autoexec.cfg") <= 0)
+	{
+		return;
+	}
+	if (!bov_loaded)
+	{
+		BOV_Load();
+	}
+	BOV_Put(name, value);
+	BOV_Write();
 }

@@ -3,8 +3,10 @@
 cg_be_demoplayer.c - control panel while a demo is played (cg_demoPanel)
 
   [timeline: time, frags / deaths / match marks, playhead, duration]
-  [|<] [-10] [||] [+10]  [-] 1x [+]  [Rec] [<] name [>]  [1st][3rd][Orbit][Free]   [View][...][Hide][Menu][Exit]
-  (a narrow screen: the camera buttons are one that cycles them)
+  [Rec][<] name [>][cam 1st ^]     [|<<][-10][|<][||][>|][+10] [-] 1x [+]     [view][gear][hide][menu][x]
+  Play / pause is on the center of the bar. Icons with a tip over them (tools/make_demo_icons.py). The
+  camera button opens the list of cameras, the name the list of players; the name takes the room that is
+  left before the transport. Chat is in View.
 
 Drawn with the BEL_* primitives of the BE loading screen and the menu theme
 (ui writes it to BEL_CVAR_THEME before "demo"), so it looks like the menu.
@@ -14,9 +16,11 @@ Drawn with the BEL_* primitives of the BE loading screen and the menu theme
   Esc leaves the demo as usual, H hides and shows the panel,
   "demopanel" gives the keys back to the binds until it is typed again.
 - Time: "timescale" (Quake3e pauses a demo at 0). Seeking forward plays fast
-  and muted up to the target. Seeking back restarts the demo (ui_beDemo,
-  written by the DEMOS menu) and plays fast from the start; what has to
-  survive the restart goes through the cg_demoSeek* cvars.
+  and muted up to the target. Seeking back is cgame's own reading of the
+  demo file from a keyframe (cg_be_demorewind.c), the engine stays where it
+  is. Until that index has the place, or for another demo, it restarts the
+  demo (ui_beDemo, written by the DEMOS menu) and plays fast from the start;
+  what has to survive the restart goes through the cg_demoSeek* cvars.
 - Timeline: the demo file is read in the background (be_demoscan.c,
   BDS_EVENTS) for the duration and the obituaries.
 - View: first / third person of the recorded player, chase or eyes of
@@ -50,7 +54,11 @@ void CG_LoadscreenAssets(void);
 
 #define DP_PANEL_H     58.0f
 #define DP_BTN_H       16.0f
-#define DP_RIGHT_W     190.0f   /* the right group: margin, Exit, Menu, Hide, ..., View and the gaps */
+#define DP_ICON_W      22.0f    /* an icon button */
+#define DP_ICON_GAP    3.0f
+#define DP_RIGHT_W     (10.0f + DP_ICON_W * 5.0f + DP_ICON_GAP * 4.0f)   /* margin, Exit .. View */
+#define DP_NAME_W      140.0f   /* the most the name gets */
+#define DP_CAM_W       56.0f    /* camera button: icon, name, arrow */
 #define DP_SCAN_BUDGET 3
 
 static const float dp_speeds[] = { 0.1f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f };
@@ -74,8 +82,11 @@ typedef struct
 	float    appliedScale;     /* last timescale we set, < 0 none */
 
 	int      seekTarget;       /* server time, 0 none */
+	int      stepFrom;         /* frame step forward: the snapshot it started on, 0 none */
+	int      stepStart;        /* real time it started */
 	qboolean muted;
 	char     volume[32];       /* s_volume before muting */
+	int      unmuteTime;       /* real time s_volume was given back */
 
 	int      pov;              /* client, -1 the recorded player */
 	int      cam;
@@ -91,6 +102,7 @@ typedef struct
 	qboolean overPanel;
 	qboolean hidden;           /* H: the panel is not drawn, its keys still work */
 	qboolean viewOpen;         /* View popup */
+	qboolean camOpen;          /* camera popup */
 
 	/* free camera */
 	vec3_t   freeOrg;
@@ -169,6 +181,10 @@ typedef struct
 #define DP_VIEW_XRAY       3
 #define DP_VIEW_INDICATOR  4
 #define DP_VIEW_COUNT      5
+/* the sign after the cvar options: chat. No cvar, the chat is dropped where it comes in and drawn
+   (CG_DemoPlayer_ChatHidden): chat window, console and team chat, SuperHUD chat */
+#define DP_VIEW_CHAT       DP_VIEW_COUNT
+#define DP_VIEW_SIGNS      (DP_VIEW_COUNT + 1)
 
 /* Only 4-byte fields here. q3asm puts initialized char data into the lit segment and 32-bit data into
    the data segment (HackToSegment), so a char array in this initializer would split the table and move
@@ -257,15 +273,22 @@ static void DP_ApplyView(void)
 /* a click on an option: the opposite of what is shown now, kept for the demos */
 static void DP_ViewToggle(int opt)
 {
-	char signs[DP_VIEW_COUNT + 1];
+	char signs[DP_VIEW_SIGNS + 1];
 	int  i;
 
-	for (i = 0; i < DP_VIEW_COUNT; i++)
+	for (i = 0; i < DP_VIEW_SIGNS; i++)
 	{
 		signs[i] = DP_ViewSign(i);
 	}
-	signs[DP_VIEW_COUNT] = 0;
-	signs[opt] = DP_ViewValue(opt) ? '0' : '1';
+	signs[DP_VIEW_SIGNS] = 0;
+	if (opt == DP_VIEW_CHAT)
+	{
+		signs[opt] = signs[opt] == '0' ? '-' : '0';
+	}
+	else
+	{
+		signs[opt] = DP_ViewValue(opt) ? '0' : '1';
+	}
 	trap_Cvar_Set("cg_demoView", signs);
 	/* the copy of cg_demoView is updated a frame later: put it in now, the button answers at once */
 	Q_strncpyz(cg_demoView.string, signs, sizeof(cg_demoView.string));
@@ -299,8 +322,14 @@ static void DP_RestoreView(void)
 
 static void DP_ViewReset(void)
 {
-	trap_Cvar_Set("cg_demoView", "-----");
-	Q_strncpyz(cg_demoView.string, "-----", sizeof(cg_demoView.string));
+	trap_Cvar_Set("cg_demoView", "------");
+	Q_strncpyz(cg_demoView.string, "------", sizeof(cg_demoView.string));
+}
+
+/* chat turned off in the View popup while a demo is watched with the panel */
+qboolean CG_DemoPlayer_ChatHidden(void)
+{
+	return DP_Enabled() && DP_ViewSign(DP_VIEW_CHAT) == '0' ? qtrue : qfalse;
 }
 
 static void DP_Color(vec4_t out, const vec4_t base, float a)
@@ -439,7 +468,27 @@ static void DP_Unmute(void)
 	{
 		trap_Cvar_Set("s_volume", dp.volume[0] ? dp.volume : "0.8");
 		dp.muted = qfalse;
+		dp.unmuteTime = trap_Milliseconds();
 	}
+}
+
+/* s_volume 0 is the panel's own while it seeks (or a seek restarts the demo, or the volume is on its way
+   back): not the player's choice, no hint about cg_visualSounds */
+qboolean CG_DemoPlayer_MutesSound(void)
+{
+	char buf[8];
+
+	/* the restart of a seek back: cgame starts again, the demo is muted by the first half */
+	trap_Cvar_VariableStringBuffer("cg_demoSeekActive", buf, sizeof(buf));
+	if (atoi(buf) != 0)
+	{
+		return qtrue;
+	}
+	if (!cg.demoPlayback)
+	{
+		return qfalse;
+	}
+	return dp.muted || (dp.unmuteTime && trap_Milliseconds() - dp.unmuteTime < 1000) ? qtrue : qfalse;
 }
 
 /* The seek is there: what piled up while flying over the demo goes, the view starts clean from this frame.
@@ -448,10 +497,13 @@ static void DP_Unmute(void)
 static void DP_SeekDone(void)
 {
 	dp.seekTarget = 0;
+	/* the engine's fast play drops the commands it goes past: configstrings and scores from the index */
+	CG_DemoRewind_SyncAfterSeek();
 	if (dp.muted)
 	{
 		trap_SendConsoleCommand(va("s_stop\nset s_volume %s\n", dp.volume[0] ? dp.volume : "0.8"));
 		dp.muted = qfalse;
+		dp.unmuteTime = trap_Milliseconds();
 	}
 	else
 	{
@@ -505,11 +557,29 @@ static float DP_SeekScale(void)
 	return scale < 1.0f ? 1.0f : scale;
 }
 
+#define DP_STEP_SCALE 0.25f   /* a frame step forward plays this slow, so it stops close to the snapshot */
+
 static void DP_ApplyTimescale(void)
 {
 	float want;
 
-	if (dp.seekTarget)
+	/* a rewound demo keeps the engine still and plays on its own clock */
+	if (CG_DemoRewind_Active())
+	{
+		CG_DemoRewind_SetSpeed(dp.paused ? 0.0f : dp_speeds[dp.speedIdx]);
+		if (dp.appliedScale != 0.0f)
+		{
+			trap_Cvar_Set("timescale", "0");
+			dp.appliedScale = 0.0f;
+		}
+		return;
+	}
+
+	if (dp.stepFrom)
+	{
+		want = DP_STEP_SCALE;
+	}
+	else if (dp.seekTarget)
 	{
 		want = DP_SeekScale();
 		/* every frame it changes: only when it is worth a cvar set */
@@ -550,23 +620,45 @@ static void DP_SeekTo(int target)
 
 	if (target >= cg.time - 100)
 	{
-		/* forward: play fast and muted up to it */
 		if (target - cg.time < 300)
 		{
 			return;
 		}
+		/* forward in a rewound demo: to the place there, or back to the engine first */
+		if (CG_DemoRewind_Active())
+		{
+			const int engineTime = CG_DemoRewind_EngineTime();
+
+			DP_Mute();
+			dp.seekTarget = 0;
+			CG_DemoRewind_SeekTo(target < engineTime ? target : engineTime);
+			if (target - engineTime < 300)
+			{
+				DP_SeekDone();
+				return;
+			}
+		}
+		/* forward: play fast and muted up to it */
 		dp.seekTarget = target;
 		DP_Mute();
 		return;
 	}
 
-	/* back: restart the demo and play fast from the start */
+	/* back: from cgame's own reading of the demo, the engine stops where it is */
+	DP_Mute();
+	if (CG_DemoRewind_SeekTo(target))
+	{
+		DP_SeekDone();
+		return;
+	}
+
+	/* or restart the demo and play fast from the start */
 	if (!dp.demo[0])
 	{
+		DP_Unmute();
 		DP_Status("Seeking back works for demos started from the DEMOS menu");
 		return;
 	}
-	DP_Mute();
 	trap_Cvar_Set("cg_demoSeekActive", "1");
 	trap_Cvar_Set("cg_demoSeekTarget", va("%d", target));
 	trap_Cvar_Set("cg_demoSeekSpeedIdx", va("%d", dp.speedIdx));
@@ -588,6 +680,73 @@ static void DP_SeekStep(int dir)
 	const int from = dp.seekTarget ? dp.seekTarget : cg.time;
 
 	DP_SeekTo(from + dir * step);
+}
+
+/* One snapshot back or forward, paused after it. Back - from cgame's own reading of the demo; forward in a
+   rewound demo - the same, otherwise the engine plays slowly until the next snapshot comes. */
+static void DP_FrameStep(int dir)
+{
+	int interval = 50;
+
+	if (!cg.snap || dp.seekTarget)
+	{
+		return;
+	}
+	dp.paused = qtrue;
+	dp.stepFrom = 0;
+	if (cg.nextSnap && cg.nextSnap->serverTime > cg.snap->serverTime)
+	{
+		interval = cg.nextSnap->serverTime - cg.snap->serverTime;
+	}
+	interval = interval < 8 ? 8 : interval > 200 ? 200 : interval;
+
+	if (dir < 0)
+	{
+		/* The seek stops on the first snapshot at or after its target. Between two snapshots: back to the one
+		   shown. On it: a snapshot interval before it, more if the demo skipped snapshots there. */
+		const int from = cg.snap->serverTime;
+		int first, last, i;
+		qboolean exact;
+
+		DP_Span(&first, &last, &exact);
+		if (cg.time > from + 2)
+		{
+			if (!CG_DemoRewind_SeekTo(from))
+			{
+				DP_Status("Frame back: the demo is not indexed that far yet");
+			}
+			return;
+		}
+		for (i = 1; i <= 4; i++)
+		{
+			const int target = from - interval * i;
+
+			if (target < first)
+			{
+				return;
+			}
+			if (!CG_DemoRewind_SeekTo(target))
+			{
+				DP_Status("Frame back: the demo is not indexed that far yet");
+				return;
+			}
+			if (!cg.snap || cg.snap->serverTime < from)
+			{
+				return;
+			}
+		}
+		return;
+	}
+
+	if (CG_DemoRewind_Active())
+	{
+		const int target = cg.nextSnap && cg.nextSnap->serverTime > cg.time ? cg.nextSnap->serverTime : cg.time + 1;
+
+		CG_DemoRewind_SeekTo(target);
+		return;
+	}
+	dp.stepFrom  = cg.snap->serverTime;
+	dp.stepStart = trap_Milliseconds();
 }
 
 static void DP_SetSpeed(int idx)
@@ -653,6 +812,7 @@ static void DP_OpenMenu(void)
 {
 	dp.gearOpen = qfalse;
 	dp.viewOpen = qfalse;
+	dp.camOpen = qfalse;
 	dp.playersOpen = qfalse;
 	dp.rmb = qfalse;
 	dp.moveKeys = 0;
@@ -859,6 +1019,10 @@ static void DP_Init(void)
 		{
 			dp.path[0] = 0;
 		}
+		else
+		{
+			CG_DemoRewind_Begin(dp.path);   /* the keyframes for seeking back */
+		}
 	}
 
 	/* the second half of a seek back */
@@ -910,6 +1074,11 @@ void CG_DemoPlayer_Frame(void)
 		dp.released = qtrue;
 		dp.cam = DP_CAM_FIRST;
 		dp.pov = -1;
+		/* a rewound demo goes back to where the engine stands */
+		if (CG_DemoRewind_Active())
+		{
+			CG_DemoRewind_SeekTo(CG_DemoRewind_EngineTime());
+		}
 		trap_Key_SetCatcher(trap_Key_GetCatcher() & ~KEYCATCH_CGAME);
 		trap_Cvar_Set("timescale", "1");
 		dp.appliedScale = 1.0f;
@@ -944,9 +1113,15 @@ void CG_DemoPlayer_Frame(void)
 		else
 		{
 			BDS_Stop();
+			CG_DemoRewind_Stop();
 			dp.path[0] = 0;
 			dp.demo[0] = 0;
 		}
+	}
+	/* after the timeline scan: they read the same file */
+	if (dp.path[0] && BDS_State() != BDS_RUNNING)
+	{
+		CG_DemoRewind_IndexTick();
 	}
 
 	if (dp.musicPending)
@@ -958,6 +1133,11 @@ void CG_DemoPlayer_Frame(void)
 	if (dp.seekTarget && cg.time >= dp.seekTarget)
 	{
 		DP_SeekDone();
+	}
+	/* frame step forward: the next snapshot is on, or nothing comes (the end of the demo) */
+	if (dp.stepFrom && (!dp.paused || !cg.snap || cg.snap->serverTime != dp.stepFrom || trap_Milliseconds() - dp.stepStart > 1000))
+	{
+		dp.stepFrom = 0;
 	}
 	if (dp.released)
 	{
@@ -975,6 +1155,7 @@ void CG_DemoPlayer_Frame(void)
 		dp.rmb = qfalse;
 		dp.gearOpen = qfalse;
 		dp.viewOpen = qfalse;
+		dp.camOpen = qfalse;
 		dp.playersOpen = qfalse;
 	}
 	DP_FreeMove();
@@ -1000,6 +1181,7 @@ void CG_DemoPlayer_Shutdown(void)
 		return;
 	}
 	BDS_Stop();
+	CG_DemoRewind_Stop();
 	if (!dp.restarting)
 	{
 		trap_Cvar_Set("timescale", "1");
@@ -1014,6 +1196,7 @@ static void DP_SetHidden(qboolean hidden)
 {
 	dp.hidden = hidden;
 	dp.viewOpen = qfalse;
+	dp.camOpen = qfalse;
 	dp.gearOpen = qfalse;
 	dp.playersOpen = qfalse;
 	dp.click = qfalse;
@@ -1188,12 +1371,18 @@ void CG_DemoPlayer_KeyEvent(int key, qboolean down)
 		case K_SPACE:
 		case 'p':
 			dp.paused = !dp.paused;
+			dp.stepFrom = 0;
 			break;
 		case K_LEFTARROW:
-			DP_SeekStep(-1);
-			break;
 		case K_RIGHTARROW:
-			DP_SeekStep(1);
+			if (trap_Key_IsDown(K_CTRL))
+			{
+				DP_FrameStep(key == K_RIGHTARROW ? 1 : -1);
+			}
+			else
+			{
+				DP_SeekStep(key == K_RIGHTARROW ? 1 : -1);
+			}
 			break;
 		case K_UPARROW:
 			DP_SetSpeed(dp.speedIdx + 1);
@@ -1355,6 +1544,75 @@ static qboolean DP_Button(float x, float y, float w, const char* label, qboolean
 	BEL_Pill(x, y, w, DP_BTN_H, bg);
 	DP_Color(fg, on || hot ? dp.title : dp.text, 1.0f);
 	DP_TextCenter(x + w * 0.5f, y + DP_BTN_H * 0.5f, label, BEL_NORMAL, fg);
+	return DP_TakeClick(x, y, w, DP_BTN_H);
+}
+
+/* icons of the panel (tools/make_demo_icons.py), registered on the first draw */
+typedef enum
+{
+	DP_ICON_START,
+	DP_ICON_FRAME_BACK,
+	DP_ICON_PLAY,
+	DP_ICON_PAUSE,
+	DP_ICON_FRAME_FWD,
+	DP_ICON_CAMERA,
+	DP_ICON_VIEW,
+	DP_ICON_GEAR,
+	DP_ICON_HIDE,
+	DP_ICON_MENU,
+	DP_ICON_EXIT,
+	DP_ICON_ARROW,
+	DP_NUM_ICONS
+} dpIcon_t;
+
+static qhandle_t dp_icons[DP_NUM_ICONS];
+static qboolean  dp_iconsLoaded;
+
+static void DP_LoadIcons(void)
+{
+	static const char* const names[DP_NUM_ICONS] =
+	{
+		"gfx/be_ui/demo/start", "gfx/be_ui/demo/frame_back", "gfx/be_ui/demo/play", "gfx/be_ui/demo/pause",
+		"gfx/be_ui/demo/frame_fwd", "gfx/be_ui/demo/camera",
+		"gfx/be_ui/demo/view", "gfx/be_ui/demo/gear", "gfx/be_ui/demo/hide", "gfx/be_ui/demo/menu",
+		"gfx/be_ui/demo/exit", "menu/be/chevron_up"
+	};
+	int i;
+
+	for (i = 0; i < DP_NUM_ICONS; i++)
+	{
+		dp_icons[i] = trap_R_RegisterShaderNoMip(names[i]);
+	}
+	dp_iconsLoaded = qtrue;
+}
+
+static void DP_Icon(dpIcon_t icon, float cx, float cy, float size, const float* color)
+{
+	BEL_Image(dp_icons[icon], cx - size * 0.5f, cy - size * 0.5f, size, size, color);
+	trap_R_SetColor(NULL);
+}
+
+/* a button with an icon, its tip over it while the cursor is on it */
+static qboolean DP_IconButton(float x, float y, float w, dpIcon_t icon, qboolean on, const char* tip)
+{
+	const qboolean hot = DP_Hover(x, y, w, DP_BTN_H);
+	vec4_t bg, fg;
+
+	if (on)
+	{
+		DP_Color(bg, dp.accent, hot ? 0.85f : 0.65f);
+	}
+	else
+	{
+		DP_Color(bg, dp.accent, hot ? 0.40f : 0.18f);
+	}
+	BEL_Pill(x, y, w, DP_BTN_H, bg);
+	DP_Color(fg, on || hot ? dp.title : dp.text, 1.0f);
+	DP_Icon(icon, x + w * 0.5f, y + DP_BTN_H * 0.5f, 12.0f, fg);
+	if (hot && tip)
+	{
+		DP_Tip(x + w * 0.5f, y - 8.0f, tip);
+	}
 	return DP_TakeClick(x, y, w, DP_BTN_H);
 }
 
@@ -1522,7 +1780,7 @@ static void DP_DrawView(float right, float bottom)
 {
 	static const char hint[] = "Only for demos, your game settings stay";
 	const float rowH = 16.0f;
-	const float h = (rowH + 2.0f) * (DP_VIEW_COUNT + 1) + 4.0f + 26.0f;
+	const float h = (rowH + 2.0f) * (DP_VIEW_SIGNS + 1) + 4.0f + 26.0f;
 	float w = BEL_TextWidth(hint, BEL_SMALL) + 20.0f;
 	float x, y, ry;
 	vec4_t c;
@@ -1545,6 +1803,15 @@ static void DP_DrawView(float right, float bottom)
 		if (DP_Button(x + 6.0f, ry, w - 12.0f, label, on))
 		{
 			DP_ViewToggle(i);
+		}
+		ry += rowH + 2.0f;
+	}
+	{
+		const qboolean on = DP_ViewSign(DP_VIEW_CHAT) != '0';
+
+		if (DP_Button(x + 6.0f, ry, w - 12.0f, on ? "Chat: on (game)" : "Chat: off", on))
+		{
+			DP_ViewToggle(DP_VIEW_CHAT);
 		}
 		ry += rowH + 2.0f;
 	}
@@ -1599,6 +1866,33 @@ static void DP_DrawGear(float right, float bottom)
 	ry += rowH + 4.0f;
 	DP_Color(c, dp.text, 0.55f);
 	BEL_Text(x + 10.0f, ry + 6.0f, hint, BEL_SMALL, c, BEL_LEFT);
+}
+
+/* cx: center over the camera button, bottom: lower edge of the popup */
+static void DP_DrawCams(float cx, float bottom)
+{
+	static const char* const names[4] = { "1st person", "3rd person", "Free", "Orbit" };
+	static const int order[4] = { DP_CAM_FIRST, DP_CAM_THIRD, DP_CAM_ORBIT, DP_CAM_FREE };
+	const float rowH = 16.0f;
+	const float w = 96.0f;
+	const float h = (rowH + 2.0f) * 4.0f + 10.0f;
+	const float x = Com_Clamp(BEL_XMin() + 4.0f, BEL_XMax() - 4.0f - w, cx - w * 0.5f);
+	float y = bottom - h;
+	int i;
+
+	DP_PopupBack(x, y, w, h);
+	y += 6.0f;
+	for (i = 0; i < 4; i++)
+	{
+		const int cam = order[i];
+
+		if (DP_Button(x + 6.0f, y, w - 12.0f, va("^3%d^7 %s", i + 1, names[cam]), dp.cam == cam))
+		{
+			DP_SetCam(cam);
+			dp.camOpen = qfalse;
+		}
+		y += rowH + 2.0f;
+	}
 }
 
 /* --------------------------------------------------------------------- */
@@ -1824,8 +2118,7 @@ void CG_DemoPlayer_Draw(void)
 {
 	const int now = trap_Milliseconds();
 	float x0, x1, y, x, w, target;
-	float panelTop, nameCx = 0.0f, gearRight = 0.0f, viewRight = 0.0f, nameW = 104.0f;
-	qboolean camsCompact = qfalse;
+	float panelTop, nameW, cx, transportLeft, nameCx = 0.0f, camCx = 0.0f, gearRight = 0.0f, viewRight = 0.0f;
 	qboolean clickUsed;
 	vec4_t bg, border, c;
 	qboolean visible;
@@ -1835,8 +2128,12 @@ void CG_DemoPlayer_Draw(void)
 	{
 		return;
 	}
+	if (!dp_iconsLoaded)
+	{
+		DP_LoadIcons();
+	}
 
-	visible = !dp.hidden && (cg_demoPanel.integer == 2 || dp.gearOpen || dp.viewOpen || dp.playersOpen || dp.seekTarget || dp.overPanel ||
+	visible = !dp.hidden && (cg_demoPanel.integer == 2 || dp.gearOpen || dp.viewOpen || dp.playersOpen || dp.camOpen || dp.seekTarget || dp.overPanel ||
 	          now - dp.lastActivity < (cg_demoPanelHide.integer > 0 ? cg_demoPanelHide.integer : 3000));
 	target = visible ? 1.0f : 0.0f;
 	if (dp.alpha < target)
@@ -1881,35 +2178,48 @@ void CG_DemoPlayer_Draw(void)
 	Vector4Set(bg, 0.0f, 0.0f, 0.0f, Com_Clamp(0.0f, 1.0f, cg_demoPanelAlpha.value) * dp.alpha);
 	DP_Color(border, dp.accent, 0.35f);
 	BEL_Panel(x0, y, x1 - x0, DP_PANEL_H, bg, border);
-	panelTop = y;
 	dp.overPanel = DP_Hover(x0, y - 16.0f, x1 - x0, DP_PANEL_H + 16.0f);
 
 	/* timeline */
 	DP_DrawTimeline(x0 + 10.0f, y + 6.0f, x1 - x0 - 20.0f);
 
-	/* transport */
-	x = x0 + 10.0f;
+	/* transport in the middle, play / pause on the center of the bar */
+	panelTop = y;
 	y += 32.0f;
-	if (DP_Button(x, y, 24.0f, "|<", qfalse))
+	cx = (x0 + x1) * 0.5f;
+	x = cx - 13.0f - 2.0f - DP_ICON_W - 2.0f - 32.0f - 2.0f - DP_ICON_W;
+	transportLeft = x;
+	if (DP_IconButton(x, y, DP_ICON_W, DP_ICON_START, qfalse, "To the start (^3Home^7)"))
 	{
 		DP_SeekTo(0);
 	}
-	x += 27.0f;
-	if (DP_Button(x, y, 34.0f, va("-%d", cg_demoSeekStep.integer > 0 ? cg_demoSeekStep.integer : 10), qfalse))
+	x += DP_ICON_W + 2.0f;
+	if (DP_Button(x, y, 32.0f, va("-%d", cg_demoSeekStep.integer > 0 ? cg_demoSeekStep.integer : 10), qfalse))
 	{
 		DP_SeekStep(-1);
 	}
-	x += 37.0f;
-	if (DP_Button(x, y, 30.0f, dp.paused ? ">" : "||", dp.paused))
+	x += 34.0f;
+	if (DP_IconButton(x, y, DP_ICON_W, DP_ICON_FRAME_BACK, qfalse, "One frame back (^3Ctrl+Left^7)"))
+	{
+		DP_FrameStep(-1);
+	}
+	x = cx - 13.0f;
+	if (DP_IconButton(x, y, 26.0f, dp.paused ? DP_ICON_PLAY : DP_ICON_PAUSE, dp.paused, dp.paused ? "Play (^3Space^7)" : "Pause (^3Space^7)"))
 	{
 		dp.paused = !dp.paused;
+		dp.stepFrom = 0;
 	}
-	x += 33.0f;
-	if (DP_Button(x, y, 34.0f, va("+%d", cg_demoSeekStep.integer > 0 ? cg_demoSeekStep.integer : 10), qfalse))
+	x += 28.0f;
+	if (DP_IconButton(x, y, DP_ICON_W, DP_ICON_FRAME_FWD, qfalse, "One frame forward (^3Ctrl+Right^7)"))
+	{
+		DP_FrameStep(1);
+	}
+	x += DP_ICON_W + 2.0f;
+	if (DP_Button(x, y, 32.0f, va("+%d", cg_demoSeekStep.integer > 0 ? cg_demoSeekStep.integer : 10), qfalse))
 	{
 		DP_SeekStep(1);
 	}
-	x += 42.0f;
+	x += 32.0f + 8.0f;
 
 	/* speed */
 	if (DP_Button(x, y, 18.0f, "-", qfalse))
@@ -1931,20 +2241,13 @@ void CG_DemoPlayer_Draw(void)
 	{
 		DP_SetSpeed(dp.speedIdx + 1);
 	}
-	x += 26.0f;
 
-	/* The name takes what is left between the two groups. On a narrow screen (4:3) the camera buttons
-	   become one that cycles them. */
+	/* left: player and camera, the name takes what is left before the transport */
+	x = x0 + 10.0f;
 	{
-		const float rightW = DP_RIGHT_W;
-		const float leftRest = 30.0f + 18.0f + 2.0f + 24.0f;   /* Rec, <, after the name, > */
-		const float camsFull = 32.0f + 2.0f + 32.0f + 2.0f + 40.0f + 2.0f + 34.0f;
-		const float camsShort = 44.0f;
-		float room = x1 - x - leftRest - rightW - 8.0f;
+		const float rest = 30.0f + 18.0f + 2.0f + 22.0f + DP_CAM_W;   /* Rec, <, after the name, >, camera */
 
-		camsCompact = room - camsFull < 60.0f;
-		nameW = room - (camsCompact ? camsShort : camsFull);
-		nameW = Com_Clamp(32.0f, 104.0f, nameW);
+		nameW = Com_Clamp(32.0f, DP_NAME_W, transportLeft - 10.0f - x - rest);
 	}
 
 	/* player: back to the recorder's own view, lit while it is not his */
@@ -1968,13 +2271,12 @@ void CG_DemoPlayer_Draw(void)
 		{
 			clipped[len - 1] = 0;
 		}
+		if (DP_Hover(x, y, nameW, DP_BTN_H) || dp.playersOpen)
 		{
-			const qboolean hot = DP_Hover(x, y, nameW, DP_BTN_H);
-			if (hot || dp.playersOpen)
-			{
-				DP_Color(bg, dp.accent, dp.playersOpen ? 0.55f : 0.25f);
-				BEL_Pill(x, y, nameW, DP_BTN_H, bg);
-			}
+			vec4_t hb;
+
+			DP_Color(hb, dp.accent, dp.playersOpen ? 0.55f : 0.25f);
+			BEL_Pill(x, y, nameW, DP_BTN_H, hb);
 		}
 		DP_Color(c, dp.pov >= 0 ? dp.select : dp.text, 1.0f);
 		DP_TextCenter(x + nameW * 0.5f, y + DP_BTN_H * 0.5f, clipped, BEL_NORMAL, c);
@@ -1984,6 +2286,7 @@ void CG_DemoPlayer_Draw(void)
 			dp.playersOpen = !dp.playersOpen;
 			dp.gearOpen = qfalse;
 			dp.viewOpen = qfalse;
+			dp.camOpen = qfalse;
 		}
 		x += nameW + 2.0f;
 	}
@@ -1991,77 +2294,69 @@ void CG_DemoPlayer_Draw(void)
 	{
 		DP_CyclePov(1);
 	}
-	x += 24.0f;
+	x += 22.0f;
 
-	/* camera */
-	if (camsCompact)
+	/* camera: one button, the popup has them all */
 	{
-		static const char* const camNames[] = { "1st", "3rd", "Orbit", "Free" };
+		static const char* const camNames[] = { "1st", "3rd", "Free", "Orbit" };
+		const qboolean hot = DP_Hover(x, y, DP_CAM_W, DP_BTN_H);
+		vec4_t hb, fg;
 
-		if (DP_Button(x, y, 44.0f, camNames[dp.cam], qtrue))
+		DP_Color(hb, dp.accent, dp.camOpen ? (hot ? 0.85f : 0.65f) : (hot ? 0.40f : 0.18f));
+		BEL_Pill(x, y, DP_CAM_W, DP_BTN_H, hb);
+		DP_Color(fg, dp.camOpen || hot ? dp.title : dp.text, 1.0f);
+		DP_Icon(DP_ICON_CAMERA, x + 9.0f, y + DP_BTN_H * 0.5f, 12.0f, fg);
+		/* the name in the middle between the icon and the arrow */
+		DP_TextCenter(x + (16.0f + DP_CAM_W - 14.0f) * 0.5f, y + DP_BTN_H * 0.5f, camNames[dp.cam], BEL_NORMAL, fg);
+		DP_Icon(DP_ICON_ARROW, x + DP_CAM_W - 8.0f, y + DP_BTN_H * 0.5f, 8.0f, fg);
+		camCx = x + DP_CAM_W * 0.5f;
+		if (hot)
 		{
-			DP_SetCam((dp.cam + 1) % 4);
+			DP_Tip(camCx, y - 8.0f, "Camera (^31^7 - ^34^7)");
 		}
-	}
-	else
-	{
-		if (DP_Button(x, y, 32.0f, "1st", dp.cam == DP_CAM_FIRST))
+		if (DP_TakeClick(x, y, DP_CAM_W, DP_BTN_H))
 		{
-			DP_SetCam(DP_CAM_FIRST);
-		}
-		x += 34.0f;
-		if (DP_Button(x, y, 32.0f, "3rd", dp.cam == DP_CAM_THIRD))
-		{
-			DP_SetCam(DP_CAM_THIRD);
-		}
-		x += 34.0f;
-		if (DP_Button(x, y, 40.0f, "Orbit", dp.cam == DP_CAM_ORBIT))
-		{
-			DP_SetCam(DP_CAM_ORBIT);
-		}
-		x += 42.0f;
-		if (DP_Button(x, y, 34.0f, "Free", dp.cam == DP_CAM_FREE))
-		{
-			DP_SetCam(DP_CAM_FREE);
+			dp.camOpen = !dp.camOpen;
+			dp.playersOpen = qfalse;
+			dp.gearOpen = qfalse;
+			dp.viewOpen = qfalse;
 		}
 	}
 
-	/* right side, from the right: Exit, Menu, Hide, ..., View (DP_RIGHT_W in all) */
-	x = x1 - 10.0f - 34.0f;
-	if (DP_Button(x, y, 34.0f, "Exit", qfalse))
+	/* right group, from the right: Exit, Menu, Hide, Settings, View (DP_RIGHT_W in all); chat is in View */
+	x = x1 - 10.0f - DP_ICON_W;
+	if (DP_IconButton(x, y, DP_ICON_W, DP_ICON_EXIT, qfalse, "Leave the demo"))
 	{
 		trap_SendConsoleCommand("disconnect\n");
 	}
-	x -= 4.0f + 38.0f;
-	if (DP_Button(x, y, 38.0f, "Menu", qfalse))
+	x -= DP_ICON_GAP + DP_ICON_W;
+	if (DP_IconButton(x, y, DP_ICON_W, DP_ICON_MENU, qfalse, "Menu"))
 	{
 		DP_OpenMenu();
 	}
-	x -= 4.0f + 36.0f;
-	if (DP_Button(x, y, 36.0f, "Hide", qfalse))
+	x -= DP_ICON_GAP + DP_ICON_W;
+	if (DP_IconButton(x, y, DP_ICON_W, DP_ICON_HIDE, qfalse, "Hide the panel (^3H^7)"))
 	{
 		DP_SetHidden(qtrue);
 	}
-	if (DP_Hover(x, y, 36.0f, DP_BTN_H))
-	{
-		DP_Tip(x + 18.0f, y - 8.0f, "^3H^7 hides and shows the panel");
-	}
-	x -= 4.0f + 26.0f;
-	if (DP_Button(x, y, 26.0f, "...", dp.gearOpen))
+	x -= DP_ICON_GAP + DP_ICON_W;
+	if (DP_IconButton(x, y, DP_ICON_W, DP_ICON_GEAR, dp.gearOpen, "Panel settings"))
 	{
 		dp.gearOpen = !dp.gearOpen;
 		dp.playersOpen = qfalse;
 		dp.viewOpen = qfalse;
+		dp.camOpen = qfalse;
 	}
-	gearRight = x + 26.0f;
-	x -= 4.0f + 38.0f;
-	if (DP_Button(x, y, 38.0f, "View", dp.viewOpen))
+	gearRight = x + DP_ICON_W;
+	x -= DP_ICON_GAP + DP_ICON_W;
+	if (DP_IconButton(x, y, DP_ICON_W, DP_ICON_VIEW, dp.viewOpen, "View: HUD, chat and more in demos"))
 	{
 		dp.viewOpen = !dp.viewOpen;
 		dp.gearOpen = qfalse;
 		dp.playersOpen = qfalse;
+		dp.camOpen = qfalse;
 	}
-	viewRight = x + 38.0f;
+	viewRight = x + DP_ICON_W;
 
 	/* popups over everything; the buttons that open them took their click already */
 	clickUsed = !dp.click;
@@ -2078,12 +2373,17 @@ void CG_DemoPlayer_Draw(void)
 	{
 		DP_DrawPlayers(nameCx, panelTop - 4.0f);
 	}
+	if (dp.camOpen)
+	{
+		DP_DrawCams(camCx, panelTop - 4.0f);
+	}
 	/* a click that nothing took closes them */
 	if (!clickUsed && dp.click && !dp_overPopup)
 	{
 		dp.gearOpen = qfalse;
 		dp.viewOpen = qfalse;
 		dp.playersOpen = qfalse;
+		dp.camOpen = qfalse;
 	}
 
 	/* camera hints */

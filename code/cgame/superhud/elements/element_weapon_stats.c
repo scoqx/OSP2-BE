@@ -134,7 +134,7 @@ void CG_SHUDElementWeaponStatsRoutine(void* context)
 	        (ps->weaponstate == WEAPON_FIRING || // firing
 	         ps->persistant[PERS_HITS] != lastHits || // hit
 	         becameSpectator || clientChanged) && // client changed or free float
-	        (cg.time - lastUpdateTime >= updateInterval)) // 1 or 1.5 sec
+	        (cg.time - lastUpdateTime >= updateInterval || cg.time < lastUpdateTime)) // 1 or 1.5 sec
 	{
 		lastUpdateTime = cg.time;
 		lastHits = ps->persistant[PERS_HITS];

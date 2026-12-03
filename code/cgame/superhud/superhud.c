@@ -1298,6 +1298,62 @@ void CG_SHUDEventFrag(const char* message)
 	}
 }
 
+/*
+The demo went back in time (cg_be_demorewind.c): what the HUD remembers from later goes. The lists are in
+time order, so the newest lines go and the index steps back over them: the lines left keep their places.
+*/
+static void CG_SHUDChatIndexSave(int index);
+
+#define SHUD_DROP_FUTURE_LINES(list, count)                                    \
+	do                                                                         \
+	{                                                                          \
+		int k_;                                                                \
+		while ((list).index > 0 && (list).line[((list).index - 1) % (count)].time > now) \
+		{                                                                      \
+			(list).line[((list).index - 1) % (count)].time = 0;                \
+			(list).index--;                                                    \
+		}                                                                      \
+		for (k_ = 0; k_ < (count); k_++)                                       \
+		{                                                                      \
+			if ((list).line[k_].time > now)                                    \
+			{                                                                  \
+				(list).line[k_].time = 0;                                      \
+			}                                                                  \
+		}                                                                      \
+	} while (0)
+
+void CG_SHUDTimeWentBack(void)
+{
+	superhudGlobalContext_t* ctx = &superhudGlobalContext;
+	const int now = cg.time;
+	const unsigned int chatIndex = ctx->chat.index;
+
+	SHUD_DROP_FUTURE_LINES(ctx->obituaries, SHUD_MAX_OBITUARIES_LINES);
+	SHUD_DROP_FUTURE_LINES(ctx->chat, SHUD_MAX_CHAT_LINES);
+	SHUD_DROP_FUTURE_LINES(ctx->teamTasks, SHUD_MAX_TEAMTASKS_LINES);
+	SHUD_DROP_FUTURE_LINES(ctx->spectatorItemPickups, SHUD_MAX_SPECTATOR_ITEM_PICKUP_LINES);
+	if (ctx->chat.index != chatIndex)
+	{
+		CG_SHUDChatIndexSave(ctx->chat.index);
+	}
+
+	if (ctx->fragmessage.time > now)
+	{
+		ctx->fragmessage.time = 0;
+	}
+	if (ctx->killconfirm.time > now)
+	{
+		ctx->killconfirm.time = 0;
+	}
+	if (ctx->rankmessage.time > now)
+	{
+		ctx->rankmessage.time = 0;
+	}
+	ctx->powerupsCache.lastUpdateTime = 0;
+}
+
+#undef SHUD_DROP_FUTURE_LINES
+
 void CG_SHUDEventKillConfirm(qboolean confirmed)
 {
 	superhudGlobalContext_t* ctx = &superhudGlobalContext;

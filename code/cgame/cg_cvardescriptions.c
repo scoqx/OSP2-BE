@@ -526,7 +526,7 @@ static cvarDescriptionTable_t cvarDescriptionTable[] =
 	{ "cg_demoSeekSpeed", "Demo panel: the most a seek speeds the demo up. It goes faster the farther it has to go and slows down near the target. With no limit a long seek takes about a second.\n  ^20^7 - no limit\n  ^2N^7 - at most N times faster" },
 	{ "cg_demoMarkers", "Demo panel: marks on the timeline for the watched player. Bit mask:\n  ^21^7 - frags\n  ^22^7 - deaths\n  ^24^7 - match start and end" },
 	{ "cg_demoPanelAlpha", "Demo panel: background opacity.\n  ^20.0^7 - ^21.0^7" },
-	{ "cg_demoView", "Demo panel, View button: what is shown while watching a demo, without changing your game settings. One sign for each of HUD, items as sprites, hitboxes, silhouettes through walls, player indicator.\n  ^2-^7 - as in your game settings\n  ^20^7 - off\n  ^21^7 - on" },
+	{ "cg_demoView", "Demo panel, View button: what is shown while watching a demo, without changing your game settings. One sign for each of HUD, items as sprites, hitboxes, silhouettes through walls, player indicator, chat (0 - no chat window, console and SuperHUD chat).\n  ^2-^7 - as in your game settings\n  ^20^7 - off\n  ^21^7 - on" },
 };
 
 

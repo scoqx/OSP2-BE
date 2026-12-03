@@ -157,6 +157,38 @@ void CG_BEChat_AddLine(const char* text, int senderClientNum, int msgKind)
 		/* pinned to bottom */
 	}
 }
+/*
+The demo went back in time (cg_be_demorewind.c): the lines added later go, they would stay on screen until
+then. They are the newest ones; the history from before the demo has its start time and stays.
+*/
+void CG_BEChat_TimeWentBack(void)
+{
+	beChatHistory_t* history = &cgs.beChatHistory;
+	const int lineMax = CG_BEChat_HistoryLineMax();
+	qboolean dropped = qfalse;
+
+	while (history->count > 0 && history->writeIndex > 0)
+	{
+		int index = (history->writeIndex - 1) % lineMax;
+		if (history->lines[index].addTime <= cg.time)
+		{
+			break;
+		}
+		memset(&history->lines[index], 0, sizeof(history->lines[index]));
+		history->writeIndex--;
+		history->count--;
+		dropped = qtrue;
+	}
+
+	beChatRowsCacheExpireTime = 0;
+	CG_BEChat_InvalidateRowsCache();
+	if (dropped)
+	{
+		beChatWindow.historyScroll = 0;
+		CG_BEChat_SaveHistoryToCvars();
+	}
+}
+
 int CG_BEChat_HistorySenderClientNum(int linesBack)
 {
 	beChatHistory_t* history;

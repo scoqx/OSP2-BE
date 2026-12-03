@@ -79,6 +79,7 @@ int vmMain(int command, int arg0, int arg1, int arg2, int arg3, int arg4, int ar
 
 cg_t                cg;
 cgs_t               cgs;
+byte                cg_sharedBuffer[CG_SHARED_BUFFER_BYTES];
 crosshairData_t     crosshairData;
 centity_t           cg_entities[MAX_GENTITIES];
 weaponInfo_t        cg_weapons[MAX_WEAPONS];
@@ -674,7 +675,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_xName, "x_name", "", CVAR_USERINFO | CVAR_ARCHIVE },
 	{ &osp_hidden, "osp_print_issues", "0", CVAR_ARCHIVE },
 	{ &osp_debug, "osp_debug", "0", CVAR_ARCHIVE },
-	{ &cg_autoswitch, "cg_autoswitch", "0", CVAR_ARCHIVE },
+	{ &cg_autoswitch, "cg_autoswitch", "1", CVAR_ARCHIVE },
 	{ &cg_drawGun, "cg_drawGun", "1", CVAR_ARCHIVE },
 	{ &cg_zoomFov, "cg_zoomfov", "22.5", CVAR_ARCHIVE },
 	{ &cg_zoomTime,  "cg_zoomTime", "150",  CVAR_ARCHIVE, NULL},
@@ -787,9 +788,9 @@ cvarTable_t cvarTable[] =
 	{ &cg_shud, "cg_shud", "1", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_shud},
 	{ &cg_enableBreath, "cg_enableBreath", "1",  CVAR_ARCHIVE},
 	{ &cg_enemyColors, "cg_enemyColors", "0", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_enemyColors},
-	{ &cg_enemyModel, "cg_enemyModel", "", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_enemyModel},
+	{ &cg_enemyModel, "cg_enemyModel", "/pm", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_enemyModel},
 	{ &cg_teamColors, "cg_teamColors", "0", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamColors},
-	{ &cg_teamModel, "cg_teamModel", "", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamModel},
+	{ &cg_teamModel, "cg_teamModel", "crash/pm", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamModel},
 	{ &cg_execVstr, "cg_execVstr", "", CVAR_ARCHIVE },
 	{ &cg_fallKick, "cg_fallKick", "0", CVAR_ARCHIVE },
 	{ &cg_followkiller, "cg_followkiller", "0", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_followkiller},
@@ -874,7 +875,7 @@ cvarTable_t cvarTable[] =
 	{ &cf_AmmoStatusbar, "cf_AmmoStatusbar", "8x8", CVAR_ARCHIVE },
 	{ &cf_timer, "cf_timer", "16x16", CVAR_ARCHIVE },
 	{ &s_ambient, "s_ambient", "1", CVAR_ARCHIVE, CG_LocalEventCvarChanged_s_ambient},
-	{ &cl_maxpackets, "cl_maxpackets", "30", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cl_maxpackets},
+	{ &cl_maxpackets, "cl_maxpackets", "125", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cl_maxpackets},
 	{ &cl_timenudge, "cl_timenudge", "0", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cl_timenudge},
 	{ &snaps, "snaps", "40", CVAR_ARCHIVE, CG_LocalEventCvarChanged_snaps},
 	{ &r_shownormals, "r_shownormals", "0", CVAR_LATCH | CVAR_CHEAT, CG_LocalEventCvarChanged_r_shownormals},
@@ -905,13 +906,13 @@ cvarTable_t cvarTable[] =
 	{ &cg_playerModelColors, "cg_playerModelColors", "", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_playerModelColors},
 	{ &cg_playerRailColors,  "cg_playerRailColors", "",  CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_playerRailColors},
 	{ &cg_playerFrozenColor, "cg_playerFrozenColor", "", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_playerFrozenColor},
-	{ &cg_teamModelColors,   "cg_teamModelColors", "",   CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamModelColors},
+	{ &cg_teamModelColors,   "cg_teamModelColors", "000", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamModelColors},
 	{ &cg_teamRailColors,    "cg_teamRailColors", "",    CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamRailColors},
 	{ &cg_teamFrozenColor,   "cg_teamFrozenColor", "",   CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamFrozenColor},
-	{ &cg_enemyModelColors,  "cg_enemyModelColors", "",  CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_enemyModelColors},
+	{ &cg_enemyModelColors,  "cg_enemyModelColors", "iii", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_enemyModelColors},
 	{ &cg_enemyRailColors,   "cg_enemyRailColors", "",   CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_enemyRailColors},
 	{ &cg_enemyFrozenColor,  "cg_enemyFrozenColor", "",  CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_enemyFrozenColor},
-	{ &cg_enemyModelColorsUnique, "cg_enemyModelColorsUnique", "1", CVAR_ARCHIVE, NULL},
+	{ &cg_enemyModelColorsUnique, "cg_enemyModelColorsUnique", "0", CVAR_ARCHIVE, NULL},
 	{ &cg_teamFrozenFoe,   "cg_teamFrozenFoe", "1",   CVAR_ARCHIVE },
 
 	{ &cg_chatEnable, "cg_chatEnable", "3", CVAR_ARCHIVE},
@@ -991,16 +992,16 @@ cvarTable_t cvarTable[] =
 	{ &cg_altShadowColor, "cg_altShadowColor", "White", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_altShadowColor },
 	{ &cg_scoreboardShowId, "cg_scoreboardShowId", "0", CVAR_ARCHIVE },
 	{ &cg_drawFriend, "cg_drawFriend", "1", CVAR_ARCHIVE, CG_LocalEventBeFeaturesChanged },
-	{ &cg_teamIndicator, "cg_teamIndicator", "10", CVAR_ARCHIVE, CG_LocalEventBeFeaturesChanged },
+	{ &cg_teamIndicator, "cg_teamIndicator", "14", CVAR_ARCHIVE, CG_LocalEventBeFeaturesChanged },
 	{ &cg_teamIndicatorAdjust, "cg_teamIndicatorAdjust", "0.9", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorAdjust },
 	{ &cg_teamIndicatorColor, "cg_teamIndicatorColor", "White", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorColor },
 	{ &cg_teamIndicatorOpaque, "cg_teamIndicatorOpaque", "1", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorOpaque },
 	{ &cg_teamIndicatorBgColor, "cg_teamIndicatorBgColor", "000000", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorBgColor },
-	{ &cg_teamIndicatorBgOpaque, "cg_teamIndicatorBgOpaque", "0.2", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorBgOpaque },
+	{ &cg_teamIndicatorBgOpaque, "cg_teamIndicatorBgOpaque", "0.8", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorBgOpaque },
 	{ &cg_teamIndicatorOffset, "cg_teamIndicatorOffset", "12", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorOffset },
 	{ &cg_teamIndicatorMaxLength, "cg_teamIndicatorMaxLength", "13", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorMaxLength },
 	{ &cg_teamIndicatorFont, "cg_teamIndicatorfont", "19", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorFont, },
-	{ &cg_scoreboardBE, "cg_scoreboardBE", "0", CVAR_ARCHIVE, },
+	{ &cg_scoreboardBE, "cg_scoreboardBE", "1", CVAR_ARCHIVE, },
 	{ &cg_scoreboardFont, "cg_scoreboardfont", "19", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_scoreboardFont },
 	{ &cg_centerMessagesFont, "cg_centerMessagesFont", "19", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_centerMessagesFont },
 	{ &cg_drawCrosshairNames, "cg_drawCrosshairNames", "1", CVAR_ARCHIVE },
@@ -1088,7 +1089,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_exec_ca, "cg_exec_ca", "", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_exec_gametype },
 	{ &cg_exec_ctf, "cg_exec_ctf", "", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_exec_gametype },
 	{ &cg_exec_freeze, "cg_exec_freeze", "", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_exec_gametype },
-	{ &cg_damagePlums, "cg_damagePlums", "1", CVAR_ARCHIVE | CVAR_USERINFO },
+	{ &cg_damagePlums, "cg_damagePlums", "2", CVAR_ARCHIVE | CVAR_USERINFO },
 	{ &cg_damagePlumSize, "cg_damagePlumSize", "8.0", CVAR_ARCHIVE },
 	{ &cg_damagePlumsWeapons, "cg_damagePlumsWeapons", "511", CVAR_ARCHIVE | CVAR_USERINFO },
 	{ &cg_damagePlumsColor, "cg_damagePlumsColor", "White", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_damagePlumsColor },
@@ -1118,7 +1119,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_printui_template, "cg_printui_template", "640 20 18x24 hR font 2 time 2000", CVAR_ARCHIVE },
 	{ &cg_printui_template2, "cg_printui_template2", "320 100 22x30 hC font 4 time 2000", CVAR_ARCHIVE },
 	{ &cg_snow, "cg_snow", "2", CVAR_ARCHIVE | CVAR_LATCH },
-	{ &cg_teamIndicatorFontSize, "cg_teamIndicatorFontSize", "8 10", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorFontSize },
+	{ &cg_teamIndicatorFontSize, "cg_teamIndicatorFontSize", "6 9", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorFontSize },
 	{ &cg_exec_intermission, "cg_exec_intermission", "", CVAR_ARCHIVE },
 	{ &cg_exec_warmupEnded, "cg_exec_warmupEnded", "", CVAR_ARCHIVE },
 	{ &cg_exec_joinGame, "cg_exec_joinGame", "", CVAR_ARCHIVE },
@@ -1176,7 +1177,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_fragEffect, "cg_fragEffect", "1", CVAR_ARCHIVE },
 	{ &cg_drawUniqueColors, "cg_drawUniqueColors", "0", CVAR_ARCHIVE },
 	{ &cg_killerGhost, "cg_killerGhost", "1", CVAR_ARCHIVE },
-	{ &cg_numbersSet, "cg_numbersSet", "1", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_numbersSet },
+	{ &cg_numbersSet, "cg_numbersSet", "5", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_numbersSet },
 	{ &cg_oldFlags, "cg_oldFlags", "0", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_oldFlags },
 	{ &cg_drawBrightItems, "cg_drawBrightItems", "0", CVAR_ARCHIVE, CG_LocalEventBeFeaturesChanged },
 	{ &cg_brightItemsOpaque, "cg_brightItemsOpaque", "0.8", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_brightItemsOpaque },
@@ -1232,8 +1233,8 @@ cvarTable_t cvarTable[] =
 	{ &cg_demoSeekStep, "cg_demoSeekStep", "10", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_demoSeekSpeed, "cg_demoSeekSpeed", "0", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_demoMarkers, "cg_demoMarkers", "7", CVAR_ARCHIVE | CVAR_NEW },
-	{ &cg_demoPanelAlpha, "cg_demoPanelAlpha", "0.6", CVAR_ARCHIVE | CVAR_NEW },
-	{ &cg_demoView, "cg_demoView", "-----", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_demoPanelAlpha, "cg_demoPanelAlpha", "0.7", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_demoView, "cg_demoView", "------", CVAR_ARCHIVE | CVAR_NEW },
 };
 
 // temp cvars
@@ -1439,8 +1440,8 @@ void CG_RegisterCvars(void)
 	trap_Cvar_Set("ui_recordSPDemo", ch_recordMessage.integer > 0 ? "0" : "1");
 	//forceModelModificationCount = cg_forceModel.modificationCount;
 
-	trap_Cvar_Register(NULL, "model", DEFAULT_MODEL, CVAR_USERINFO | CVAR_ARCHIVE);
-	trap_Cvar_Register(NULL, "headmodel", DEFAULT_MODEL, CVAR_USERINFO | CVAR_ARCHIVE);
+	trap_Cvar_Register(NULL, "model", DEFAULT_PLAYER_MODEL, CVAR_USERINFO | CVAR_ARCHIVE);
+	trap_Cvar_Register(NULL, "headmodel", DEFAULT_PLAYER_MODEL, CVAR_USERINFO | CVAR_ARCHIVE);
 	trap_Cvar_Register(NULL, "team_model", DEFAULT_TEAM_MODEL, CVAR_USERINFO | CVAR_ARCHIVE);
 	trap_Cvar_Register(NULL, "team_headmodel", DEFAULT_TEAM_HEAD, CVAR_USERINFO | CVAR_ARCHIVE);
 	trap_Cvar_Register(&sensitivity, "sensitivity", "5.0", CVAR_ARCHIVE);

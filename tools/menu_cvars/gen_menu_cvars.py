@@ -220,7 +220,12 @@ FLAG_VALUES = {"CVAR_ARCHIVE": 1, "CVAR_USERINFO": 2, "CVAR_LATCH": 32, "CVAR_TE
                "CVAR_ARCHIVE_ND": 0x4001, "CVAR_NOTABCOMPLETE": 0x20000, "CVAR_NOTABCOMPL": 0x20000, "0": 0}
 UNSAFE = ("CVAR_ROM", "CVAR_INIT", "CVAR_SYSTEMINFO", "CVAR_SERVERINFO", "CVAR_CHEAT")
 
+# cgame cvars Quake3e registers itself (CL_Init) before the mod runs: the
+# default of cg_main.c never reaches them, the engine one does
+ENGINE_FIRST = {"cg_autoswitch": "1", "cl_maxpackets": "125", "cg_predictitems": "1", "cg_viewsize": "100"}
+
 defaults = []
+latched = []
 for c in data:
     if c["module"] != "cgame":
         continue
@@ -236,7 +241,15 @@ for c in data:
         value |= FLAG_VALUES[t]
     if not ok:
         continue
-    defaults.append("\t{ %s, %s, 0x%x }," % (cstr(c["name"]), cstr(c["default"]), value))
+    default = c["default"]
+    engine = ENGINE_FIRST.get(c["name"].lower())
+    if engine is not None and engine != default:
+        # the engine registers it first: its default is the real one (trap_Cvar_Reset gives it)
+        print("WARNING: %s - cg_main.c default %r, the engine registers %r first" % (c["name"], default, engine))
+        default = engine
+    defaults.append("\t{ %s, %s, 0x%x }," % (cstr(c["name"]), cstr(default), value))
+    if value & FLAG_VALUES["CVAR_LATCH"]:
+        latched.append(c["name"])
 
 # engine cvars of the settings rows: Quake3e defaults (client, renderer,
 # renderervk; Windows / Linux), for the "changed" mark of the settings screen
@@ -251,6 +264,11 @@ ENGINE_DEFAULTS = [
     ("s_musicVolume", "0.25"), ("sensitivity", "5"),
 ]
 engine_defaults = ["\t{ %s, %s, 0 }," % (cstr(n), cstr(v)) for n, v in ENGINE_DEFAULTS]
+
+# engine cvars of the settings rows that Quake3e registers with CVAR_LATCH
+ENGINE_LATCHED = ["in_joystick", "r_colorbits", "r_fullscreen", "r_mode", "r_picmip",
+                  "r_swapInterval", "r_texturebits", "r_vertexLight", "s_khz"]
+latched_names = ["\t%s," % cstr(n) for n in sorted(set(latched) | set(ENGINE_LATCHED), key=str.lower)]
 
 desc_c += r'''
 /*
@@ -307,6 +325,29 @@ const char* BEUI_CvarDefault(const char* cvar)
 		}
 	}
 	return UI_CvarDefault(cvar);
+}
+
+/* latched cvars: CVAR_LATCH of cgame and of the engine settings rows */
+static const char* const beui_latchedCvars[] =
+{
+''' + "\n".join(latched_names) + r'''
+};
+
+/* UIK latched hook: the default of a latched cvar, NULL for the others */
+const char* BEUI_CvarLatchedDefault(const char* cvar)
+{
+	const char* def;
+	int         i;
+
+	for (i = 0; i < (int)ARRAY_LEN(beui_latchedCvars); i++)
+	{
+		if (!Q_stricmp(beui_latchedCvars[i], cvar))
+		{
+			def = BEUI_CvarDefault(cvar);
+			return def ? def : "";
+		}
+	}
+	return NULL;
 }
 '''
 

@@ -1726,7 +1726,7 @@ static float CG_OSPDrawTeamInfo(float y)
 	float chatY;
 	int chatYOffset;
 
-	if (cg_teamChatHeight.integer <= 0)
+	if (cg_teamChatHeight.integer <= 0 || CG_DemoPlayer_ChatHidden())
 	{
 		return y;
 	}

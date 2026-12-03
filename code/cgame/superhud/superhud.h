@@ -17,6 +17,7 @@ void CG_SHUDEventKillConfirm(qboolean confirmed);
 void CG_SHUDEventChat(const char* message, int senderClientNum);
 void CG_SHUDEventTeamChat(const char* message, int senderClientNum);
 void CG_SHUDEventObituaries(int attacker, int target, int mod, qboolean unfrozen);
+void CG_SHUDTimeWentBack(void);
 void CG_SHUDEventTeamTask(int sender, int taskType, qboolean isPickup);
 void CG_SHUDRefreshSpectatorItemSpawnsTeamTables(void);
 qboolean CG_SHUDHasSpectatorItemSpawnsElements(void);

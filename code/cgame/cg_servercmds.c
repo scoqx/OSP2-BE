@@ -718,21 +718,54 @@ CG_ConfigStringModified
 
 ================
 */
+static void CG_ConfigStringApply(int num);
+
 static void CG_ConfigStringModified(void)
 {
-	const char*  str;
-	int     num;
-
-	num = atoi(CG_Argv(1));
+	const int num = atoi(CG_Argv(1));
 
 	// get the gamestate from the client system, which will have the
-	// new configstring already integrated
-	trap_GetGameState(&cgs.gameState);
+	// new configstring already integrated (in demos only this string, see cg_be_demorewind.c)
+	CG_DemoRewind_ConfigStringModified(num);
+
+	CG_ConfigStringApply(num);
+}
+
+/*
+================
+CG_ApplyGameState
+
+A whole new gamestate (the demo rewind): each configstring that differs from the old one is
+handled as if it had come in a "cs" of its own.
+================
+*/
+void CG_ApplyGameState(const gameState_t* old, const gameState_t* gs)
+{
+	int i;
+
+	cgs.gameState = *gs;
+	for (i = 0; i < MAX_CONFIGSTRINGS; i++)
+	{
+		if (strcmp(old->stringData + old->stringOffsets[i], gs->stringData + gs->stringOffsets[i]))
+		{
+			CG_ConfigStringApply(i);
+		}
+	}
+}
+
+static void CG_ConfigStringApply(int num)
+{
+	const char*  str;
+
+	if (num < 0 || num >= MAX_CONFIGSTRINGS)
+	{
+		return;
+	}
 
 	// look up the individual string that was modified
 	str = CG_ConfigString(num);
 
-	// do something with it if necessary
+	// do something with it if necessary	// do something with it if necessary
 	switch (num)
 	{
 		case CS_MUSIC:
@@ -986,13 +1019,18 @@ static void CG_ConfigStringModified(void)
 					CG_MapCatalog_OnConfigStringChanged();
 				}
 			}
+			/* an empty one is a demo seeked back to before the server took the index: the handle it has
+			   stays (registering "" gives 0, the default beep, and "NULL sound") */
 			else if (num >= CS_MODELS && num < CS_MODELS + MAX_MODELS)
 			{
-				cgs.gameModels[num - CS_MODELS] = trap_R_RegisterModel(str);
+				if (str[0])
+				{
+					cgs.gameModels[num - CS_MODELS] = trap_R_RegisterModel(str);
+				}
 			}
 			else if (num >= CS_SOUNDS && num < CS_SOUNDS + MAX_MODELS)
 			{
-				if (str[0] != '*')       /* player specific sounds don't register here */
+				if (str[0] && str[0] != '*')       /* player specific sounds don't register here */
 				{
 					cgs.gameSounds[num - CS_SOUNDS] = trap_S_RegisterSound(str, qfalse);
 				}
@@ -3235,6 +3273,11 @@ void CG_ServerCommand(void)
 				int senderClientNum;
 				char rawChat[MAX_STRING_CHARS];
 
+				/* demo panel, View - Chat off: no line, no beep anywhere */
+				if (CG_DemoPlayer_ChatHidden())
+				{
+					return;
+				}
 				Q_strncpyz(rawChat, CG_Argv(1), sizeof(rawChat));
 				Q_strncpyz(text, rawChat, 1024);
 
@@ -3375,6 +3418,11 @@ void CG_ServerCommand(void)
 				int senderClientNum;
 				char rawChat[MAX_STRING_CHARS];
 
+				/* demo panel, View - Chat off: no line, no beep anywhere */
+				if (CG_DemoPlayer_ChatHidden())
+				{
+					return;
+				}
 				Q_strncpyz(rawChat, CG_Argv(1), sizeof(rawChat));
 				Q_strncpyz(text, rawChat, 1024);
 				ma = CG_ChatCheckMessageAllowed(text);
@@ -3730,6 +3778,11 @@ with this this snapshot.
 */
 void CG_ExecuteNewServerCommands(int latestSequence)
 {
+	if (CG_DemoRewind_Active())
+	{
+		CG_DemoRewind_ExecuteCommands(latestSequence);
+		return;
+	}
 	while (cgs.serverCommandSequence < latestSequence)
 	{
 		if (trap_GetServerCommand(++cgs.serverCommandSequence))

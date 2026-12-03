@@ -134,7 +134,7 @@ void CG_SHUDElementPlayerStatsRoutine(void* context)
 	if ((cg.time - cg.damageTime <= 100 ||              // damage recieved
 	        cg.time - cgs.osp.lastHitTime <= 100 ||         // damage dealt
 	        clientChanged || becameSpectator) &&            // client changed or free float
-	        (cg.time - lastUpdateTime >= updateInterval))   // 2 sec interval
+	        (cg.time - lastUpdateTime >= updateInterval || cg.time < lastUpdateTime))   // 2 sec interval
 	{
 		lastUpdateTime = cg.time;
 		CG_TrySendStatsRequest();

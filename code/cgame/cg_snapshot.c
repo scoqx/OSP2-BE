@@ -416,6 +416,12 @@ static snapshot_t* CG_ReadNextSnapshot(void)
 {
 	snapshot_t* dest = (cg.snap == &cg.activeSnapshots[0]) ? &cg.activeSnapshots[1] : &cg.activeSnapshots[0];
 
+	/* a demo seeked back: its own reading, the engine stands still */
+	if (CG_DemoRewind_Active())
+	{
+		return CG_DemoRewind_ReadSnapshot(dest) ? dest : NULL;
+	}
+
 	if (cg_killcamRingRead)
 	{
 		if (CG_KillcamReadRing(dest))
@@ -467,11 +473,15 @@ void CG_ProcessSnapshots(void)
 	static int      last_spect_player = -1;
 
 	// see what the latest snapshot the client system has is
-	trap_GetCurrentSnapshotNumber(&n, &cg.latestSnapshotTime);
-	if (n < cg.latestSnapshotNum)
-		CG_Error("CG_ProcessSnapshots: n < cg.latestSnapshotNum");
-	if (n != cg.latestSnapshotNum)
-		cg.latestSnapshotNum = n;
+	// (the demo rewind numbers its own, the demo's message numbers like the engine)
+	if (!CG_DemoRewind_Active())
+	{
+		trap_GetCurrentSnapshotNumber(&n, &cg.latestSnapshotTime);
+		if (n < cg.latestSnapshotNum)
+			CG_Error("CG_ProcessSnapshots: n < cg.latestSnapshotNum");
+		if (n != cg.latestSnapshotNum)
+			cg.latestSnapshotNum = n;
+	}
 
 	// If we have yet to receive a snapshot, check for it.
 	// Once we have gotten the first snapshot, cg.snap will

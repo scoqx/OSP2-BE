@@ -117,7 +117,7 @@ void CG_SHUDElementChatRoutine(void* context)
 
 	entry = &element->gctx->chat.line[index];
 
-	if (entry->message[0] == 0)
+	if (entry->message[0] == 0 || CG_DemoPlayer_ChatHidden())
 	{
 		return;
 	}

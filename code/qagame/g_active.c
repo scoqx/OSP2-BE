@@ -596,7 +596,7 @@ void SpectatorThink( gentity_t *ent, usercmd_t *ucmd ) {
 			char	buf[256];
 
 			client->pers.osp_unk_2bc = level.time / 1000;
-			trap_SendServerCommand( ent - g_entities, "cp \" \n \nMulti-view demo created with\nOSP client version >= 0.99v\n \n^3http://www.OrangeSmoothie.org/\n\"" );
+			trap_SendServerCommand( ent - g_entities, "cp \" \n \nMulti-view demo created with\nOSP client version >= 0.99v\n \n^3" OSP2BE_SITE "\n\"" );
 			strcpy( buf, va( "viewlist %d", client->pers.mvCount ) );
 			for ( i = 0 ; i < client->pers.mvCount ; i++ ) {
 				strcat( buf, va( " %d", client->pers.mvClients[i] ) );
@@ -1281,6 +1281,12 @@ void ClientThink( int clientNum ) {
 
 	ent = g_entities + clientNum;
 	trap_GetUsercmd( clientNum, &ent->client->pers.cmd );
+
+	// OSP2-BE: spawned before the client sent a command, the view angle now from the real one
+	if ( ent->client->pers.spawnAnglesPending && ent->client->pers.cmd.serverTime ) {
+		ent->client->pers.spawnAnglesPending = qfalse;
+		SetClientViewAngle( ent, ent->client->pers.spawnAngles );
+	}
 
 	// mark the time we got info, so we can display the
 	// phone jack if they don't get any for a while

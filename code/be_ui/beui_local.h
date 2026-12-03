@@ -32,6 +32,7 @@ typedef struct
 	int                   top;       /* first item y; 0 - centered vertically */
 	int                   spacing;   /* from item to item; 0 - as in the main menu */
 	qboolean              alignLeft; /* qfalse - centered on x */
+	qboolean              fadeIn;    /* panel and items take BEUI_InGameFade() */
 } beuiList_t;
 
 void     BEUI_ListReset(beuiList_t* list);
@@ -133,6 +134,8 @@ void     BEUI_OverridesFlush(void);
 int      BEUI_OverridesCount(void);
 void     BEUI_OverridesReset(void);
 void     BEUI_OverridesHint(void);       /* asks once when autoexec.cfg exists and beconfigs/menu.cfg does not */
+const char* BEUI_OverridesKept(const char* name);   /* value of the cvar in beconfigs/menu.cfg, NULL - none */
+void     BEUI_OverridesKeep(const char* name, const char* value);   /* into beconfigs/menu.cfg when autoexec.cfg exists */
 void     BEUI_GroupTitleColor(vec4_t out);
 void     BEUI_DrawGroupTitle(const char* label, const uikRect_t* r);   /* group titles: darker theme color */
 
@@ -142,6 +145,7 @@ const char* BEUI_CvarDescription(const char* cvar);
 void        BEUI_RegisterCgameDefaults(void);
 /* default of a cvar: cgame ones, engine ones of the settings rows (Quake3e), ui ones; NULL - not known */
 const char* BEUI_CvarDefault(const char* cvar);
+const char* BEUI_CvarLatchedDefault(const char* cvar);   /* UIK latched hook */
 
 /* beui_crosshair.c: crosshair preview with simulated hits; row height
    BEUI_XHAIR_PREVIEW_H, returns qtrue when the PIN / UNPIN button is clicked */

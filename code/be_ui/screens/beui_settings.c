@@ -1062,6 +1062,7 @@ static void BES_DrawMouseAccelAmount(const beuiSetting_t* s, const uikRect_t* r)
 
 #define BES_DOT_D       4.0f    /* dot diameter */
 #define BES_DOT_GAP     7.0f    /* dot center: this far left of the control */
+#define BES_TAG_GAP     (BES_DOT_GAP + BES_DOT_D + 5.0f)   /* "adv" / cvar name end: left of the dot */
 
 /* defaults of the rows, looked up once: 0 not yet, 1 known, -1 none */
 static const char* bes_default[BES_MAX_SETTINGS];
@@ -1789,15 +1790,17 @@ static void BES_DrawSearchResults(void)
 			BES_DrawItem(s, &r, i);
 			if (BES_MatchesCvar(s, bes.search))
 			{
-				/* found by the cvar: its name */
-				UIK_Text(r.x + r.w * UIK_LABEL_FRAC - 8.0f, r.y + r.h * 0.5f, BES_CvarOf(s), UIK_TEXT_SMALL,
+				/* found by the cvar: its name, left of "adv" when there is one */
+				float tagEnd = BES_TAG_GAP + (BES_Hidden(s) ? UIK_TextWidth("adv", UIK_TEXT_SMALL) + 6.0f : 0.0f);
+
+				UIK_Text(r.x + r.w * UIK_LABEL_FRAC - tagEnd, r.y + r.h * 0.5f, BES_CvarOf(s), UIK_TEXT_SMALL,
 				         uik_theme.textDim, UIK_ALIGN_RIGHT | UIK_VCENTER | UIK_MATCH);
 			}
 			UIK_SetMatch(NULL);
 			if (BES_Hidden(s))
 			{
 				/* a row of the Advanced mode */
-				UIK_Text(r.x + r.w * UIK_LABEL_FRAC - 8.0f, r.y + r.h * 0.5f, "adv", UIK_TEXT_SMALL,
+				UIK_Text(r.x + r.w * UIK_LABEL_FRAC - BES_TAG_GAP, r.y + r.h * 0.5f, "adv", UIK_TEXT_SMALL,
 				         uik_theme.textDim, UIK_ALIGN_RIGHT | UIK_VCENTER);
 			}
 		}

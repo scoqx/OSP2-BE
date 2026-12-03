@@ -27,6 +27,8 @@ qboolean BEUI_Dispatch(int command, int arg0, int arg1, int* result);
 /* Top-level screens; replace UI_MainMenu / UI_InGameMenu when active. */
 void     BEUI_OpenMainMenu(void);
 void     BEUI_OpenInGameMenu(void);
+float    BEUI_InGameFade(void);
+void     BEUI_InGameFadeFrame(void);   /* once per UI_REFRESH: advances the fade */   /* 0..1: fade-in of the in-game menu after ESC */
 void     BEUI_OpenTeamAuto(void);   /* "ui_teammenu": team selection on join */
 
 /* "levelselect" after a single player match: main menu with SOLO (Campaign) over it */

@@ -58,7 +58,14 @@ typedef struct
 	uikPanel_t    listPanel;
 	uikPanel_t    skinPanel;
 	beuiPreview_t preview;
+	qboolean      listActive;  /* the model list was clicked or has the keyboard focus: letters go to it */
+	char          type[32];    /* letters typed to find a model, as in a Windows list */
+	int           typeLen;
+	int           typeTime;    /* of the last letter */
+	qboolean      typeNew;     /* letters came since the last frame */
 } beuiModelPicker_t;
+
+#define BMD_TYPE_MS      1000   /* letters typed within this time make one word */
 
 static beuiModelPicker_t bmd;
 static int               bmd_reloadAt;   /* rebuild the list at this time, 0 none */
@@ -245,7 +252,82 @@ static qboolean BMD_Key(int key, qboolean down)
 		BMD_Leave();
 		return qtrue;
 	}
+	/* letters while a model row has the focus: go to a model by its name */
+	if (down && bmd.listActive && key > K_SPACE && key < 127 && key != '`' && key != '~' &&
+	        !trap_Key_IsDown(K_CTRL) && !trap_Key_IsDown(K_ALT))
+	{
+		if (uis.realtime - bmd.typeTime >= BMD_TYPE_MS)
+		{
+			bmd.typeLen = 0;   /* too late to go on: a new search */
+		}
+		bmd.typeTime = uis.realtime;
+		if (bmd.typeLen < (int)sizeof(bmd.type) - 1)
+		{
+			bmd.type[bmd.typeLen++] = (char)key;
+			bmd.typeNew = qtrue;
+		}
+		return qtrue;
+	}
 	return qfalse;
+}
+
+/* model that starts with len typed letters, going round from start; -1 none */
+static int BMD_Find(int start, int len)
+{
+	int i;
+
+	for (i = 0; i < bmd.numModels; i++)
+	{
+		int k = (start + i) % bmd.numModels;
+
+		if (!Q_stricmpn(bmd.models[k].name, bmd.type, len))
+		{
+			return k;
+		}
+	}
+	return -1;
+}
+
+/*
+Typed letters: "d" goes to the next model on d (again: to the one after it),
+"do" to doom. After BMD_TYPE_MS without a letter the search starts anew.
+*/
+static void BMD_TypeFind(void)
+{
+	qboolean same = qtrue;
+	int      k = -1;
+	int      i;
+
+	bmd.typeNew = qfalse;
+	for (i = 1; i < bmd.typeLen; i++)
+	{
+		if (tolower(bmd.type[i]) != tolower(bmd.type[0]))
+		{
+			same = qfalse;
+		}
+	}
+	if (bmd.typeLen > 1)
+	{
+		k = BMD_Find(bmd.model, bmd.typeLen);
+	}
+	if (k < 0 && same)
+	{
+		k = BMD_Find(bmd.model + 1, 1);
+	}
+	if (k < 0 || k == bmd.model)
+	{
+		return;
+	}
+	bmd.model = k;
+	bmd.skin = bmd.models[k].defaultSkin;
+	bmd.skinPanel.scroll = bmd.skinPanel.target = 0.0f;
+	trap_S_StartLocalSound(menu_move_sound, CHAN_LOCAL_SOUND);
+	UIK_NavSetFocus(UIK_Id(bmd.models[k].name));   /* inside the "models" id scope */
+	/* the row may be far out of view, where it is not drawn: scroll to it here */
+	if (k * BMD_ROW_H < bmd.listPanel.target || (k + 1) * BMD_ROW_H > bmd.listPanel.target + BMD_HEIGHT)
+	{
+		UIK_PanelScrollTo(&bmd.listPanel, k * BMD_ROW_H - (BMD_HEIGHT - BMD_ROW_H) * 0.5f);
+	}
 }
 
 /* --------------------------------------------------------------------- */
@@ -257,8 +339,20 @@ static void BMD_DrawModels(void)
 	int       i;
 
 	UIK_RoundRect(UIK_RR_PANEL, BMD_LIST_X - 4.0f, BMD_TOP - 4.0f, BMD_LIST_W + 8.0f, BMD_HEIGHT + 8.0f, uik_theme.panelBg, NULL);
+	if (UIK_MousePressed(0) || UIK_MousePressed(1))
+	{
+		r.x = BMD_LIST_X - 4.0f;
+		r.y = BMD_TOP - 4.0f;
+		r.w = BMD_LIST_W + 8.0f;
+		r.h = BMD_HEIGHT + 8.0f;
+		bmd.listActive = UIK_MouseIn(&r);
+	}
 	UIK_BeginPanel(&bmd.listPanel, "models", BMD_LIST_X, BMD_TOP, BMD_LIST_W, BMD_HEIGHT);
 	UIK_PushId("models");
+	if (bmd.typeNew)
+	{
+		BMD_TypeFind();
+	}
 	for (i = 0; i < bmd.numModels; i++)
 	{
 		const bmdModel_t* m = &bmd.models[i];
@@ -307,6 +401,17 @@ static void BMD_DrawModels(void)
 			UIK_Text(r.x + r.w - 4.0f, r.y + r.h * 0.5f, va("%d", m->numSkins), UIK_TEXT_SMALL,
 			         uik_theme.textDim, UIK_ALIGN_RIGHT | UIK_VCENTER);
 		}
+	}
+	/* the keyboard focus selects, so it is on the list when it is on the selected
+	   row (that row may be scrolled out of view, where it is not drawn); a click
+	   ends keyboard navigation, so the list itself remembers being clicked */
+	if (bmd.numModels && UIK_NavFocused(UIK_Id(bmd.models[bmd.model].name)))
+	{
+		bmd.listActive = qtrue;
+	}
+	else if (UIK_NavActive())
+	{
+		bmd.listActive = qfalse;   /* Tab / arrows went elsewhere */
 	}
 	UIK_PopId();
 	UIK_EndPanel(&bmd.listPanel);
@@ -517,6 +622,9 @@ static void BMD_Init(void)
 	BEUI_PreviewReset(&bmd.preview);
 	memset(&bmd.listPanel, 0, sizeof(bmd.listPanel));
 	memset(&bmd.skinPanel, 0, sizeof(bmd.skinPanel));
+	bmd.listActive = qtrue;   /* letters find a model until something else is clicked */
+	bmd.typeLen = 0;
+	bmd.typeNew = qfalse;
 	BMD_BuildList();
 	BMD_SelectCurrent();
 	/* show the selected model in the list */

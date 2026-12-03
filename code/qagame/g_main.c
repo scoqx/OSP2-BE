@@ -257,9 +257,9 @@ cvarTable_t		gameCvarTable[] = {	// OSP: not static (OSP_Cmd_Settings_f)
 	{ &server_maxpacketsmin, "server_maxpacketsmin", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &server_maxpacketsmax, "server_maxpacketsmax", "0", 0, 0, qfalse, qfalse, qfalse },
 	{ &server_motdfile, "server_motdfile", "none", 0, 0, qfalse, qfalse, qfalse },
-	{ &server_motd1, "server_motd1", " ^B^3*** Welcome to OSP Tourney DM/CA/CTF " OSP_SERVER_VERSION " *** ", 0, 0, qfalse, qfalse, qfalse },
+	{ &server_motd1, "server_motd1", " ^B^3*** Welcome to OSP2-BE DM/CA/CTF " OSP_SERVER_VERSION " *** ", 0, 0, qfalse, qfalse, qfalse },
 	{ &server_motd2, "server_motd2", "  ", 0, 0, qfalse, qfalse, qfalse },
-	{ &server_motd3, "server_motd3", "           http://www.OrangeSmoothie.org", 0, 0, qfalse, qfalse, qfalse },
+	{ &server_motd3, "server_motd3", "               ^5" OSP2BE_SITE, 0, 0, qfalse, qfalse, qfalse },
 	{ &server_motd4, "server_motd4", "", 0, 0, qfalse, qfalse, qfalse },
 	{ &server_motd5, "server_motd5", "", 0, 0, qfalse, qfalse, qfalse },
 	{ &server_motd6, "server_motd6", "", 0, 0, qfalse, qfalse, qfalse },
@@ -690,7 +690,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	G_InitMemory();
 
 	// OSP: version and client settings for the OSP cgame
-	trap_SetConfigstring( CS_OSP_VERSION, "OSP Tourney DM/CA/CTF " OSP_SERVER_VERSION );
+	trap_SetConfigstring( CS_OSP_VERSION, "OSP2-BE DM/CA/CTF " OSP_SERVER_VERSION );
 	G_BE_SetSupportedConfigstring();
 	G_TeamProxy_Init();
 	trap_SetConfigstring( CS_OSP_PMOVEFIXED, va( "%d", pmove_fixed.integer ) );

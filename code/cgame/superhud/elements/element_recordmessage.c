@@ -58,7 +58,7 @@ void CG_SHUDElementRecordMessageRoutine(void* context)
 	static int nextUpdateTime = 0;
 	static qboolean isRecordingDemo = qfalse;
 
-	if (cg.time >= nextUpdateTime)
+	if (cg.time >= nextUpdateTime || nextUpdateTime - cg.time > 1000)
 	{
 		isRecordingDemo = CG_IsRecordingDemo();
 		nextUpdateTime = cg.time + 1000;

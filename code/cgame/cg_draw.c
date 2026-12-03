@@ -1769,6 +1769,11 @@ static void CG_DrawTeamInfo(void)
 #define CHATLOC_Y 420 // bottom end
 #define CHATLOC_X 0
 
+	if (CG_DemoPlayer_ChatHidden())
+	{
+		return;
+	}
+
 	if (cg_teamChatHeight.integer < TEAMCHAT_HEIGHT)
 		chatHeight = cg_teamChatHeight.integer;
 	else

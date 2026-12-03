@@ -339,10 +339,11 @@ static int uik_HandleKeys(char* buf, int size)
 			continue;
 		}
 
+		/* keypad keys are not edit keys: with NumLock they also send a digit
+		   (7 = Home sent the cursor to the start), so only the digit counts */
 		switch (e->key)
 		{
 			case K_LEFTARROW:
-			case K_KP_LEFTARROW:
 				if (uik_HasSelection() && !e->shift)
 				{
 					int a, b;
@@ -356,7 +357,6 @@ static int uik_HandleKeys(char* buf, int size)
 				break;
 
 			case K_RIGHTARROW:
-			case K_KP_RIGHTARROW:
 				if (uik_HasSelection() && !e->shift)
 				{
 					int a, b;
@@ -370,12 +370,10 @@ static int uik_HandleKeys(char* buf, int size)
 				break;
 
 			case K_HOME:
-			case K_KP_HOME:
 				uik_MoveCursor(0, e->shift);
 				break;
 
 			case K_END:
-			case K_KP_END:
 				uik_MoveCursor(len, e->shift);
 				break;
 
@@ -393,7 +391,6 @@ static int uik_HandleKeys(char* buf, int size)
 				break;
 
 			case K_DEL:
-			case K_KP_DEL:
 				if (uik_DeleteSelection(buf))
 				{
 					result |= UIK_EDIT_CHANGED;
@@ -407,7 +404,6 @@ static int uik_HandleKeys(char* buf, int size)
 				break;
 
 			case K_INS:
-			case K_KP_INS:
 				if (e->shift)
 				{
 					result |= uik_DoAction(UIK_ACT_PASTE, buf, size);

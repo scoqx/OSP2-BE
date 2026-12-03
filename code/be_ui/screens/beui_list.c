@@ -118,7 +118,9 @@ void BEUI_ListReset(beuiList_t* list)
 
 void BEUI_ListDraw(beuiList_t* list)
 {
-	static vec4_t panelColor = { 0.0f, 0.0f, 0.0f, 0.6f };
+	vec4_t panelColor = { 0.0f, 0.0f, 0.0f, 0.6f };
+	vec4_t border;
+	float  fade = list->fadeIn ? BEUI_InGameFade() : 1.0f;
 	int  i;
 	int  y;
 	int  hit;
@@ -151,8 +153,11 @@ void BEUI_ListDraw(beuiList_t* list)
 			top -= PROP_HEIGHT + BEUI_LIST_PAD;
 		}
 		/* rounded glass: stronger blur only inside the panel shape (ui_menuBlur * 2) */
-		UIK_RoundBlur(UIK_RR_PANEL, list->x - w / 2, top, w, h, ui_menuBlur.value * 2.0f, 1.0f);
-		UIK_RoundRect(UIK_RR_PANEL, list->x - w / 2, top, w, h, panelColor, uik_theme.panelBorder);
+		Vector4Copy(uik_theme.panelBorder, border);
+		panelColor[3] *= fade;
+		border[3] *= fade;
+		UIK_RoundBlur(UIK_RR_PANEL, list->x - w / 2, top, w, h, ui_menuBlur.value * 2.0f, fade);
+		UIK_RoundRect(UIK_RR_PANEL, list->x - w / 2, top, w, h, panelColor, border);
 	}
 
 	if (list->title)
@@ -168,6 +173,7 @@ void BEUI_ListDraw(beuiList_t* list)
 		vec4_t c;
 
 		UIK_FadeColor(UIK_Id(list->items[i].label), i == list->cursor, uik_theme.title, uik_theme.highlight, c);
+		c[3] *= fade;
 		UIK_Text((float)list->x, y + PROP_HEIGHT * 0.5f, list->items[i].label, UIK_TEXT_MENU, c, style);
 	}
 	BEUI_ListFontEnd();

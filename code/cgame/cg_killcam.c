@@ -22,7 +22,7 @@ is not in the history, and the camera then stays on the victim.
 #define KC_POSTROLL_MS      2000    /* replayed after the death */
 #define KC_FADE_MS          250     /* to black and back, on each switch of the view */
 
-#define KC_RING_BYTES       (4 * 1024 * 1024)
+#define KC_RING_BYTES       (4 * 1024 * 1024)   /* the head of cg_sharedBuffer */
 #define KC_MAX_RECORDS      1024
 #define KC_MAX_SEEN_OBITS   16
 
@@ -62,7 +62,7 @@ int      cg_killcamEyesClient = -1;
 qboolean cg_killcamRingRead;
 
 /* Only the entities a snapshot really holds are stored, not all 256 slots */
-static byte        kc_ring[KC_RING_BYTES];
+#define kc_ring cg_sharedBuffer
 static kcRecord_t  kc_records[KC_MAX_RECORDS];
 static int         kc_first;        /* oldest record, counted from the start, not wrapped */
 static int         kc_next;         /* the record to be written next */
@@ -349,6 +349,7 @@ void CG_KillcamReplayObituary(const entityState_t* es)
 		}
 	}
 }
+
 
 void CG_KillcamMapRestart(void)
 {

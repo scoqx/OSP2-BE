@@ -120,7 +120,8 @@ static qboolean CG_SHUDElementRoundWarmupFightActive(const shudElementRoundWarmu
 		return qfalse;
 	}
 	duration = CG_SHUDElementRoundWarmupFightDurationMs(element);
-	return (cg.time - element->fightStartTime <= duration) ? qtrue : qfalse;
+	/* not before its start either: a demo seeked back would show it until then */
+	return (cg.time >= element->fightStartTime && cg.time - element->fightStartTime <= duration) ? qtrue : qfalse;
 }
 
 static qboolean CG_SHUDElementRoundWarmupVisible(shudElementRoundWarmup_t* element)

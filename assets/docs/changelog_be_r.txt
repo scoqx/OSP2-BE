@@ -1,4 +1,10 @@
-02.12.2026 be v1.11a1
+03.12.2026 be v1.11b
++ Demo player rewind feature
+* Some default cvars values has been changed
++ Added /black skin for Crash and Doom
+* UI various visual improvements
++ Server respawn camera fix
+03.12.2026 be v1.11a2
 * UI
   * New menu by default
   * Auto team menu fix
@@ -8,6 +14,9 @@
   * Server browser: visual improvements, History tab
   * Various visual improvements
 + Autojump water fix
++ Bright weapons/items/flash colors and killcam font in menu settings
++ Changed settings marked with a dot
+
 01.12.2026 be v1.10d7
 + cg_exec_weapons fix (after respawn)
 + Favourite servers: player list

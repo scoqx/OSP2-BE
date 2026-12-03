@@ -50,6 +50,11 @@ typedef struct {
 static vsCue_t vsCues[VS_MAX_CUES];
 static int vsIconsLoaded;     /* the cg_visualSounds value the icons are for */
 
+/* the time went back (demo rewind): the cues heard later would hold until it is there again */
+void CG_VisualSounds_Clear( void ) {
+	memset( vsCues, 0, sizeof( vsCues ) );
+}
+
 static float CG_HeightToWidth( float h ) {
 	return ( h * cgs.screenYScale_Old ) / cgs.screenXScale_Old;
 }

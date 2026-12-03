@@ -149,7 +149,7 @@ static const beuiCvarDesc_t beui_cvarDescs[] =
 	{ "cg_demoPanelHide", "Demo panel: how long it stays after the mouse stops, in milliseconds." },
 	{ "cg_demoSeekSpeed", "Demo panel: the most a seek speeds the demo up. It goes faster the farther it has to go and slows down near the target. With no limit a long seek takes about a second. ^2N^7 - at most N times faster" },
 	{ "cg_demoSeekStep", "Demo panel: seconds the arrow keys and the step buttons jump back or forward." },
-	{ "cg_demoView", "Demo panel, View button: what is shown while watching a demo, without changing your game settings. One sign for each of HUD, items as sprites, hitboxes, silhouettes through walls, player indicator. ^2-^7 - as in your game settings" },
+	{ "cg_demoView", "Demo panel, View button: what is shown while watching a demo, without changing your game settings. One sign for each of HUD, items as sprites, hitboxes, silhouettes through walls, player indicator, chat (0 - no chat window, console and SuperHUD chat). ^2-^7 - as in your game settings" },
 	{ "cg_disableTextEffects", "Disable text effects." },
 	{ "cg_dlightBFG", "Set the dynamic light color for BFG. Also colors its muzzle flash." },
 	{ "cg_dlightGauntlet", "Set the dynamic light color for Gauntlet. Also colors its muzzle flash." },
@@ -558,16 +558,16 @@ static const beuiCvarDesc_t beui_cvarDescs[] =
 	{ "ui_beStatusBorderColor", "Border color for the main menu BE status bar and changelog panel. Clear cvar to hide borders." },
 	{ "ui_beStatusFont", "Font for the main menu BE status bar and changelog panel. Font index; use ^3/fonts^7 to list available fonts." },
 	{ "ui_demoCard", "New menu, DEMOS: card of the selected demo (levelshot, mode, duration, players and scores)." },
-	{ "ui_demoDateFilter", "New menu, DEMOS: show only the demos of a period (all, today, yesterday, last 7 or 30 days), by the date in the demo name." },
+	{ "ui_demoDateFilter", "New menu, DEMOS: show only the demos of a period, by the date in the demo name." },
 	{ "ui_demoScan", "New menu, DEMOS: read the selected demo in the background to fill its card." },
-	{ "ui_demoSort", "DEMOS: sort of the demo list: newest or oldest first (by the date in the demo name, split by day), by name or unsorted." },
+	{ "ui_demoSort", "DEMOS: sort of the demo list. By date the demos are split by day; the date is taken from the demo name as XQ3E writes it." },
 	{ "ui_favouriteServerBgColor", "Background color for the main menu favourite server panel. Clear cvar to disable background." },
 	{ "ui_favouriteServerBgOpaque", "Background opacity for the main menu favourite server panel. Requires ^3ui_favouriteServerBgColor^7." },
 	{ "ui_favouriteServerFont", "Font for the main menu favourite server panel. Font index; use ^3/fonts^7 to list available fonts." },
 	{ "ui_forceGamma", "Force ^3r_gamma^7 to ^21^7 while in menus." },
 	{ "ui_framesFullscreen", "Menu frame layout." },
 	{ "ui_layoutHidden", "HUD windows hidden in the new menu layout editor, bit mask: ^21^7 BE Stats, ^22^7 chat window. ^20^7 - all shown" },
-	{ "ui_menuBgStyle", "Main menu picture everywhere, or only in the main menu." },
+	{ "ui_menuBgStyle", "Menu background." },
 	{ "ui_menuBlur", "Blur game background behind in-game menu. ^20^7 - off, ^21^7..^264^7 - blur radius in pixels (needs Quake3e with blur support and \\r_fbo 1)" },
 	{ "ui_menuDarken", "Darken menu background overlay. ^20^7 - none, up to ^21^7 - fully dark" },
 	{ "ui_pallete_type", "Color picker palette mode index. Set from the in-menu color picker." },
@@ -664,7 +664,7 @@ static const beuiCvarDefault_t beui_cgameDefaults[] =
 	{ "cg_autoAction", "0", 0x1 },
 	{ "cg_autoFollow", "0", 0x1 },
 	{ "cg_autoHop", "1", 0x3 },
-	{ "cg_autoswitch", "0", 0x1 },
+	{ "cg_autoswitch", "1", 0x1 },
 	{ "cg_battleSuitColor", "", 0x1 },
 	{ "cg_beLastTellSender", "", 0x20500 },
 	{ "cg_bestats_autoaction", "1", 0x1 },
@@ -718,7 +718,7 @@ static const beuiCvarDefault_t beui_cgameDefaults[] =
 	{ "cg_damageIndicatorOpaque", "0", 0x1 },
 	{ "cg_damageIndicatorScale", "1.0", 0x1 },
 	{ "cg_damageKick", "0", 0x1 },
-	{ "cg_damagePlums", "1", 0x3 },
+	{ "cg_damagePlums", "2", 0x3 },
 	{ "cg_damagePlumsColor", "White", 0x1 },
 	{ "cg_damagePlumSize", "8.0", 0x1 },
 	{ "cg_damagePlumsTimeout", "750", 0x1 },
@@ -734,11 +734,11 @@ static const beuiCvarDefault_t beui_cgameDefaults[] =
 	{ "cg_delag", "0", 0x1 },
 	{ "cg_demoMarkers", "7", 0x801 },
 	{ "cg_demoPanel", "1", 0x801 },
-	{ "cg_demoPanelAlpha", "0.6", 0x801 },
+	{ "cg_demoPanelAlpha", "0.7", 0x801 },
 	{ "cg_demoPanelHide", "3000", 0x801 },
 	{ "cg_demoSeekSpeed", "0", 0x801 },
 	{ "cg_demoSeekStep", "10", 0x801 },
-	{ "cg_demoView", "-----", 0x801 },
+	{ "cg_demoView", "------", 0x801 },
 	{ "cg_disableTextEffects", "0", 0x1 },
 	{ "cg_dlightBFG", "", 0x1 },
 	{ "cg_dlightGauntlet", "", 0x1 },
@@ -800,9 +800,9 @@ static const beuiCvarDefault_t beui_cgameDefaults[] =
 	{ "cg_enemyFrozenColor", "", 0x1 },
 	{ "cg_enemyGrenadesColor", "2", 0x1 },
 	{ "cg_enemyLightningColor", "", 0x1 },
-	{ "cg_enemyModel", "", 0x1 },
-	{ "cg_enemyModelColors", "", 0x1 },
-	{ "cg_enemyModelColorsUnique", "1", 0x1 },
+	{ "cg_enemyModel", "/pm", 0x1 },
+	{ "cg_enemyModelColors", "iii", 0x1 },
+	{ "cg_enemyModelColorsUnique", "0", 0x1 },
 	{ "cg_enemyOutlineColor", "00FF00", 0x1 },
 	{ "cg_enemyOutlineColorUnique", "0", 0x1 },
 	{ "cg_enemyOutlineSize", "1", 0x21 },
@@ -916,7 +916,7 @@ static const beuiCvarDefault_t beui_cgameDefaults[] =
 	{ "cg_noTaunt", "0", 0x1 },
 	{ "cg_noTeamChatBeep", "0", 0x1 },
 	{ "cg_noVoteBeep", "0", 0x1 },
-	{ "cg_numbersSet", "1", 0x1 },
+	{ "cg_numbersSet", "5", 0x1 },
 	{ "cg_oldBlood", "0", 0x801 },
 	{ "cg_oldFlags", "0", 0x1 },
 	{ "cg_oldFloatSprites", "0", 0x21 },
@@ -962,7 +962,7 @@ static const beuiCvarDefault_t beui_cgameDefaults[] =
 	{ "cg_roundStats_widthCutoff", "0", 0x1 },
 	{ "cg_runpitch", "0.000", 0x1 },
 	{ "cg_runroll", "0.000", 0x1 },
-	{ "cg_scoreboardBE", "0", 0x1 },
+	{ "cg_scoreboardBE", "1", 0x1 },
 	{ "cg_scoreboardBtColors", "", 0x1 },
 	{ "cg_scoreboardDrawPowerUps", "3", 0x1 },
 	{ "cg_scoreboardfont", "19", 0x1 },
@@ -1014,21 +1014,21 @@ static const beuiCvarDefault_t beui_cgameDefaults[] =
 	{ "cg_teamFrozenColor", "", 0x1 },
 	{ "cg_teamFrozenFoe", "1", 0x1 },
 	{ "cg_teamHealthBar", "0", 0x1 },
-	{ "cg_teamIndicator", "10", 0x1 },
+	{ "cg_teamIndicator", "14", 0x1 },
 	{ "cg_teamIndicatorAdjust", "0.9", 0x1 },
 	{ "cg_teamIndicatorBgColor", "000000", 0x1 },
-	{ "cg_teamIndicatorBgOpaque", "0.2", 0x1 },
+	{ "cg_teamIndicatorBgOpaque", "0.8", 0x1 },
 	{ "cg_teamIndicatorColor", "White", 0x1 },
 	{ "cg_teamIndicatorFade", "1", 0x1 },
 	{ "cg_teamIndicatorFadeRadius", "256", 0x1 },
 	{ "cg_teamIndicatorfont", "19", 0x1 },
-	{ "cg_teamIndicatorFontSize", "8 10", 0x1 },
+	{ "cg_teamIndicatorFontSize", "6 9", 0x1 },
 	{ "cg_teamIndicatorMaxLength", "13", 0x1 },
 	{ "cg_teamIndicatorOffset", "12", 0x1 },
 	{ "cg_teamIndicatorOpaque", "1", 0x1 },
 	{ "cg_teamLightningColor", "", 0x1 },
-	{ "cg_teamModel", "", 0x1 },
-	{ "cg_teamModelColors", "", 0x1 },
+	{ "cg_teamModel", "crash/pm", 0x1 },
+	{ "cg_teamModelColors", "000", 0x1 },
 	{ "cg_teamModelFilter", "0", 0x801 },
 	{ "cg_teamOutlineColor", "FFFFFF", 0x1 },
 	{ "cg_teamOutlineSize", "1", 0x21 },
@@ -1119,7 +1119,7 @@ static const beuiCvarDefault_t beui_cgameDefaults[] =
 	{ "ch_weaponListDrawAll", "0", 0x1 },
 	{ "ch_weaponListFlash", "1", 0x1 },
 	{ "ch_Weaponswitch", "4", 0x1 },
-	{ "cl_maxpackets", "30", 0x1 },
+	{ "cl_maxpackets", "125", 0x1 },
 	{ "cl_reconnectArgs", "", 0x24401 },
 	{ "cl_timenudge", "0", 0x1 },
 	{ "com_blood", "1", 0x1 },
@@ -1206,4 +1206,50 @@ const char* BEUI_CvarDefault(const char* cvar)
 		}
 	}
 	return UI_CvarDefault(cvar);
+}
+
+/* latched cvars: CVAR_LATCH of cgame and of the engine settings rows */
+static const char* const beui_latchedCvars[] =
+{
+	"cg_customLoc",
+	"cg_drawDecals",
+	"cg_enemyOutlineSize",
+	"cg_enemySound",
+	"cg_footsteps",
+	"cg_hitSoundsQC",
+	"cg_mySound",
+	"cg_oldFloatSprites",
+	"cg_smokeNew",
+	"cg_snow",
+	"cg_teamOutlineSize",
+	"cg_teamSound",
+	"in_joystick",
+	"r_colorbits",
+	"r_fullbright",
+	"r_fullscreen",
+	"r_lodCurveError",
+	"r_mode",
+	"r_picmip",
+	"r_subdivisions",
+	"r_swapInterval",
+	"r_texturebits",
+	"r_vertexLight",
+	"s_khz",
+};
+
+/* UIK latched hook: the default of a latched cvar, NULL for the others */
+const char* BEUI_CvarLatchedDefault(const char* cvar)
+{
+	const char* def;
+	int         i;
+
+	for (i = 0; i < (int)ARRAY_LEN(beui_latchedCvars); i++)
+	{
+		if (!Q_stricmp(beui_latchedCvars[i], cvar))
+		{
+			def = BEUI_CvarDefault(cvar);
+			return def ? def : "";
+		}
+	}
+	return NULL;
 }

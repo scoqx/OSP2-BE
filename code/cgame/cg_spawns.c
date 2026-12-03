@@ -181,7 +181,7 @@ static void CG_MapSpawns_TickPlasmaPulse(int mode)
 	int i;
 	int idx;
 
-	if (cg.time < cg_spawnPlasmaNextPulseTime)
+	if (cg.time < cg_spawnPlasmaNextPulseTime && cg_spawnPlasmaNextPulseTime - cg.time <= CG_SPAWN_PLASMA_PERIOD_MS)
 	{
 		return;
 	}

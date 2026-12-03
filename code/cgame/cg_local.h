@@ -3459,6 +3459,12 @@ void CG_TransitionEntity(centity_t* cent);
 qboolean CG_ReadEngineSnapshot(snapshot_t* dest);
 void CG_ResyncSnapshot(snapshot_t* snap);
 
+/* One buffer for the killcam ring (live play only) and the demo rewind keyframes (demo only):
+   they never run together. cgame data+bss must stay under 32 MB, or the VM rounds up to 64 MB
+   and the hunk runs out on map load. */
+#define CG_SHARED_BUFFER_BYTES (12 * 1024 * 1024)
+extern byte cg_sharedBuffer[CG_SHARED_BUFFER_BYTES];
+
 //
 // cg_killcam.c
 //
@@ -3519,6 +3525,24 @@ void     CG_DemoPlayer_KeyEvent(int key, qboolean down);
 void     CG_DemoPlayer_MouseEvent(int dx, int dy);
 void     CG_DemoPlayer_EscapeEvent(void);
 qboolean CG_DemoPlayer_Following(void);
+qboolean CG_DemoPlayer_ChatHidden(void);
+qboolean CG_DemoPlayer_MutesSound(void);
+
+/* cg_be_demorewind.c: seeking back from cgame's own reading of the demo */
+extern qboolean cg_demoRewindArgs;   /* CG_Argv reads the rewind's command line */
+void     CG_DemoRewind_Begin(const char* path);
+void     CG_DemoRewind_IndexTick(void);
+void     CG_DemoRewind_Stop(void);
+qboolean CG_DemoRewind_CanSeek(int serverTime);
+qboolean CG_DemoRewind_SeekTo(int target);
+qboolean CG_DemoRewind_Active(void);
+int      CG_DemoRewind_EngineTime(void);
+void     CG_DemoRewind_SetSpeed(float speed);
+int      CG_DemoRewind_Frame(int serverTime);
+qboolean CG_DemoRewind_ReadSnapshot(snapshot_t* dest);
+void     CG_DemoRewind_ExecuteCommands(int latestSequence);
+void     CG_DemoRewind_ConfigStringModified(int num);
+void     CG_DemoRewind_SyncAfterSeek(void);
 int      CG_DemoPlayer_FollowClient(void);
 const char* CG_DemoPlayer_FollowText(void);
 extern int cg_demoEyesClient;    /* the player whose eyes the demo panel looks through, or -1 */
@@ -3642,6 +3666,8 @@ void CG_RoundStatsUp_f(void);
 #define CG_CHAT_COMMMON_ENABLED 1
 #define CG_CHAT_TEAM_ENABLED 2
 void CG_ExecuteNewServerCommands(int latestSequence);
+void CG_ApplyGameState(const gameState_t* old, const gameState_t* gs);
+void CG_ServerCommand(void);
 void CG_ParseServerinfo(void);
 void CG_ParseSysteminfo(void);
 void CG_SetConfigValues(void);
@@ -3890,6 +3916,10 @@ void        trap_Cvar_VariableStringBuffer(const char* var_name, char* buffer, i
 int         trap_Argc(void);
 void        trap_Argv(int n, char* buffer, int bufferLength);
 void        trap_Args(char* buffer, int bufferLength);
+/* the engine's tokens (cg_syscalls); the trap_ ones above give the demo rewind's while it runs a command */
+int         cg_engineArgc(void);
+void        cg_engineArgv(int n, char* buffer, int bufferLength);
+void        cg_engineArgs(char* buffer, int bufferLength);
 
 // filesystem access
 // returns length of file
@@ -3950,6 +3980,7 @@ void        trap_S_AddLoopingSound(int entityNum, const vec3_t origin, const vec
 void CG_VisualSounds_Note(const vec3_t origin, int entityNum, sfxHandle_t sfx, qboolean looping);
 void CG_VisualSounds_NoteExplosion(const vec3_t origin, int clientNum, int weapon);
 void CG_DrawVisualSounds(void);
+void CG_VisualSounds_Clear(void);
 void CG_WrappedStartSound(vec3_t origin, int entityNum, int entchannel, sfxHandle_t sfx);
 void CG_WrappedAddLoopingSound(int entityNum, const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx);
 #ifndef CG_SKIP_SOUND_WRAP
@@ -4234,6 +4265,7 @@ void CG_BEChat_OpenHistoryView(void);
 void CG_BEChat_CloseHistoryView(void);
 void CG_BEChat_Close(void);
 void CG_BEChat_AddLine(const char* text, int senderClientNum, int msgKind);
+void CG_BEChat_TimeWentBack(void);
 int CG_BEChat_HistorySenderClientNum(int linesBack);
 void CG_BEChat_KeyEvent(int key, qboolean down);
 void CG_BEChat_MouseEvent(int dx, int dy);

@@ -112,17 +112,18 @@ void trap_Cvar_VariableStringBuffer(const char* var_name, char* buffer, int bufs
 	syscall(CG_CVAR_VARIABLESTRINGBUFFER, var_name, buffer, bufsize);
 }
 
-int     trap_Argc(void)
+/* the engine's own; trap_Argc/Argv/Args are in cg_be_demorewind.c (also for the QVM) */
+int     cg_engineArgc(void)
 {
 	return syscall(CG_ARGC);
 }
 
-void    trap_Argv(int n, char* buffer, int bufferLength)
+void    cg_engineArgv(int n, char* buffer, int bufferLength)
 {
 	syscall(CG_ARGV, n, buffer, bufferLength);
 }
 
-void    trap_Args(char* buffer, int bufferLength)
+void    cg_engineArgs(char* buffer, int bufferLength)
 {
 	syscall(CG_ARGS, buffer, bufferLength);
 }

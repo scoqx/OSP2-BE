@@ -3584,6 +3584,13 @@ void CG_FireWeapon(centity_t* cent)
 	if (cent->currentState.number == cg.predictedPlayerState.clientNum)
 	{
 		int addTime = 0;
+		/* the time went back (demo rewind): the elapsed time would come out negative and the guard
+		   would grow by the whole jump, dropping every own shot until the old place */
+		if (cg.time < cg_doubleShootLastTime)
+		{
+			cg_doubleShootTime = 0;
+			cg_doubleShootLastTime = cg.time;
+		}
 		if (cg_doubleShootTime > 0)
 		{
 			cg_doubleShootTime -= (cg.time - cg_doubleShootLastTime);
