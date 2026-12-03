@@ -174,6 +174,14 @@ OSP2-BE predicts movement and shots the way the server computes them, so the gam
 - Join Match / Spectate from the in-game menu in FFA and Tournament.
 - Regular performance work in hot code paths.
 
+## Classic when you want it
+
+OSP2-BE keeps the vanilla Quake 3 physics and gameplay; everything it adds is optional.
+
+- **One switch for all extras:** Settings → Game → General → BE features turns off every OSP2-BE extension.
+- **Classic pieces one by one:** classic HUD (SuperHUD off), classic medals, classic CTF flags, old blood, old smoke, 3D items, default railgun, lightning, plasma and grenade effects.
+- **Classic menu** is still there: Settings → Menu → New menu off, or Restart → Classic setup menu.
+
 ## Also in OSP2-BE
 
 - **Player setup** with a live preview of model, skin and colors.

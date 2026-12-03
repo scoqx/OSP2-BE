@@ -20,6 +20,7 @@
 
 - **No console needed.** Quake 3 has always been configured by typing commands and editing `.cfg` files. In OSP2-BE every option has a place in the menu, a readable name and a short description. Veterans still have the console and every cvar.
 - **Made for today.** Search, filters, previews, favourites, a demo timeline: the things you expect from a game in 2026.
+- **Classic when you want it.** Vanilla Quake 3 physics and gameplay. Every visual extra is optional: turn off all BE features with one switch, or go back to the classic HUD, medals, flags, blood and smoke one by one.
 - **Alive.** New releases every few weeks, a community in [Discord](https://discord.gg/wJg9gCc8n9) and [Telegram](https://t.me/q3_osp2), and fixes driven by players.
 
 ## Everything from the menu
@@ -103,6 +104,9 @@ Open **DEMOS** in the main menu, find the demo by date or name and play it. Duri
 
 **How do I find Quake 3 servers?**
 Open **PLAY**: the server browser lists Internet and LAN servers with search, filters and ping. Add the servers you like to Favourites; they appear as cards on the main screen.
+
+**I want classic Quake 3. Should I play vanilla or the original OSP instead?**
+No. OSP2-BE keeps the vanilla Quake 3 physics and gameplay, and everything it adds on top is optional. Settings → Game → **BE features** turns all OSP2-BE extras off at once. Or keep the ones you like and switch the rest back to classic: classic HUD, classic medals, classic flags, old blood, old smoke, 3D items, default weapon effects.
 
 **Does the server need OSP2-BE?**
 No. OSP2-BE is a client mod: it works on vanilla Quake 3 servers (baseq3 and baseq3a), OSP servers and A51 servers without anything installed on the server. Server admins can also host with the OSP server code included in the package.

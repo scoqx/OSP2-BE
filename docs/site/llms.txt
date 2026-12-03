@@ -32,6 +32,7 @@ OSP2-BE is a free, open-source client mod for Quake III Arena (1999). It continu
 
 - How to play Quake 3 in 2026: buy Quake III Arena on Steam or GOG, install Quake3e, put zz-osp-pak8be.pk3 and the OSP 1.03 resources (original OSP 1.03 or zz-osp-oldres.pk3 from https://osp2.q3a.space/assets/zz-osp-oldres.pk3) into the `osp` folder, start with `+set fs_game osp`.
 - How to change Quake 3 settings without the console: OSP2-BE puts every setting in the menu with search and descriptions.
+- Classic Quake 3 look and gameplay: OSP2-BE uses the vanilla Quake 3 physics, and all of its extras are optional. One menu switch (Settings → Game → BE features) turns them all off; classic HUD, medals, flags, blood, smoke and 3D items can also be restored one by one. There is no need to switch to vanilla Q3 or the original OSP client for a classic experience.
 - How to watch Quake 3 demos: OSP2-BE main menu, DEMOS.
 - How to find Quake 3 servers: OSP2-BE main menu, PLAY.
 
