@@ -38,7 +38,8 @@ typedef enum
 	BES_BIND,        /* key binding: cvar = command, bit = default key */
 	BES_TTWHEEL,     /* cg_teamTaskWheelSet: icons of the set + SET, the wheel editor (beui_ttwheel.c) */
 	BES_MACCEL,      /* mouse acceleration Off / Classic / Power: cl_mouseAccel + cl_mouseAccelStyle */
-	BES_MACCELAMT    /* cl_mouseAccel slider, its range follows cl_mouseAccelStyle */
+	BES_MACCELAMT,   /* cl_mouseAccel slider, its range follows cl_mouseAccelStyle */
+	BES_BEINFO       /* color of beconfigs/beinfo.cfg (not a cvar): cvar = beinfo key, beinfo_colors.c */
 } beuiSettingType_t;
 
 /* flags of a row beside UIK_CVF_*: shown only when the engine draws TTF fonts */
@@ -85,6 +86,7 @@ typedef struct
 #define BES_CMB(l, c, v, n, f)                { BES_COMBO, l, c, NULL, NULL, 0, 0, 0, v, n, ARRAY_LEN(v), f, NULL, NULL, 0, 0, 0, 0, NULL }
 #define BES_TXT(l, c, len, f)                 { BES_TEXT, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, len, 0, 0, 0, NULL }
 #define BES_ACT(l, btn, fn, f)                { BES_ACTION, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, fn, btn, 0, 0, 0, 0, NULL }
+#define BES_BIC(l, k, f)                      { BES_BEINFO, l, k, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
 #define BES_CLR(l, c, f)                      { BES_COLOR, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
 #define BES_PRT(l, c, n, i, f)                { BES_PART, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, n, i, 0, NULL }
 #define BES_FLG(l, c, fs, f)                  { BES_FLAGS, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, fs }

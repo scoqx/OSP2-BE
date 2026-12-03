@@ -27,6 +27,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../game/bg_public.h"
 #include "../game/bg_pmove_ql.h"
 #include "cg_public.h"
+#include "../qcommon/beinfo_colors.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -2108,6 +2109,7 @@ typedef struct
 	float           beBrightWeaponsBeinfoOpaque[WP_NUM_WEAPONS];
 	vec4_t          beBrightItemsColor[MAX_ITEMS];
 	qboolean        beBrightItemsBeinfoSet[MAX_ITEMS];
+	qboolean        beBrightItemsBeinfoAlphaSet[MAX_ITEMS];   /* beinfo color had an alpha: it wins over cg_brightItemsOpaque */
 	team_t          beMyTeam;
 	int             beServerEnableBreath;
 	int             killConfirmMode;      /* g_killConfirm from CS_SERVERINFO */
@@ -3365,21 +3367,10 @@ void CG_BeinfoApplyBrightColor(const char* classname, float r, float g, float b,
 void CG_BeinfoApplyFlashColor(const char* classname, float r, float g, float b, float a);
 qhandle_t CG_SelectBrightWeaponsShader(void);
 void CG_ApplyBrightBrassIfNeeded(localEntity_t* le);
-/* icons/dye/colors.cfg — default powerup / classic flag tints (0.0–1.0) */
-#define CG_DEFAULT_QUAD_DAMAGE_R    0.0f
-#define CG_DEFAULT_QUAD_DAMAGE_G    (227.0f / 255.0f)
-#define CG_DEFAULT_QUAD_DAMAGE_B    (241.0f / 255.0f)
-#define CG_DEFAULT_BATTLE_SUIT_R    1.0f
-#define CG_DEFAULT_BATTLE_SUIT_G    (166.0f / 255.0f)
-#define CG_DEFAULT_BATTLE_SUIT_B    (1.0f / 255.0f)
-#define CG_DEFAULT_FLAG_RED_R       1.0f
-#define CG_DEFAULT_FLAG_RED_G       0.0f
-#define CG_DEFAULT_FLAG_RED_B       0.0f
-#define CG_DEFAULT_FLAG_BLUE_R      0.0f
-#define CG_DEFAULT_FLAG_BLUE_G      (34.0f / 255.0f)
-#define CG_DEFAULT_FLAG_BLUE_B      1.0f
+/* CG_DEFAULT_QUAD_DAMAGE_* / BATTLE_SUIT_* / FLAG_*: qcommon/beinfo_colors.h */
 
 void CG_InitBrightItemsColors(void);
+void CG_ReloadBeinfoColors(void);
 void CG_UpdateBrightItemsDynamicColors(void);
 void CG_GetDefaultQuadDamageColor(vec4_t out);
 void CG_GetDefaultBattleSuitColor(vec4_t out);

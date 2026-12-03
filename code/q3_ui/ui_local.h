@@ -303,6 +303,7 @@ extern void UI_InitThemeColors(void);
 extern qboolean UI_ParseColorStr(const char* str, vec4_t out);
 extern qboolean Osp2Be_ColorFromChar(char code, vec4_t out);
 extern void UI_RegisterCvars(void);
+const char* UI_CvarDefault(const char* name);
 extern void UI_UpdateCvars(void);
 
 //

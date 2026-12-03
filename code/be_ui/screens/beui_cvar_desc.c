@@ -510,7 +510,7 @@ static const beuiCvarDesc_t beui_cvarDescs[] =
 	{ "ch_InverseTeamChat", "Display team chat messages in reverse order." },
 	{ "ch_Obituaries", "Kill feed messages." },
 	{ "ch_Pickupitem", "Display recently picked-up item icon and name on screen." },
-	{ "ch_recordMessage", "Show demo-record message." },
+	{ "ch_recordMessage", "The RECORDING message at the top of the screen while a demo is recorded. Applies from the next recording." },
 	{ "ch_StatusbarFormat", "OSP HUD Status bar format. Requires ^3cg_enableOSPhud^7 ^21^7" },
 	{ "ch_statusbarStyle", "^2Not working^7" },
 	{ "ch_TeamBackground", "Draw teambackground color in statusbar, teamchat." },
@@ -519,6 +519,7 @@ static const beuiCvarDesc_t beui_cvarDescs[] =
 	{ "ch_Teamoverlay", "Defines the layout of the team overlay line. ^2n^7 - Player name (optionally prefixed with a number for width, e.g. ^212n^7). ^2p^7 - Powerup icon ^2h^7 - Health ^2a^7 - Armor ^2w^7 - Ammo icon ^2l^7 - Location" },
 	{ "ch_Weaponswitch", "Select weapon switch style." },
 	{ "cl_allowdownload", "Download missing maps and models from servers." },
+	{ "cl_autoRecordDemo", "Record a demo of every game you start or join." },
 	{ "cl_freelook", "Look up and down with the mouse." },
 	{ "cl_mouseAccel", "Strength of the mouse acceleration, ^20^7 - off. Classic: added to the sensitivity per unit of mouse speed; the higher the mouse DPI, the smaller the value you need. Power: the exponent of the curve, ^22^7 - in a line. ^3cl_showMouseRate 1^7 prints the speed of your moves." },
 	{ "cl_mouseAccelOffset", "Power acceleration only: mouse speed (counts per ms) where the acceleration doubles the movement at 1000 fps; at lower fps it does less. Smaller values - stronger acceleration." },
@@ -1153,4 +1154,56 @@ void BEUI_RegisterCgameDefaults(void)
 	{
 		trap_Cvar_Register(&dummy, beui_cgameDefaults[i].name, beui_cgameDefaults[i].value, beui_cgameDefaults[i].flags);
 	}
+}
+
+/* engine cvars of the settings rows with their Quake3e defaults */
+static const beuiCvarDefault_t beui_engineDefaults[] =
+{
+	{ "cl_allowDownload", "1", 0 },
+	{ "cl_freelook", "1", 0 },
+	{ "cl_mouseAccel", "0", 0 },
+	{ "cl_mouseAccelOffset", "5", 0 },
+	{ "cl_mouseAccelStyle", "0", 0 },
+	{ "cl_run", "1", 0 },
+	{ "cl_autoRecordDemo", "0", 0 },
+	{ "in_joystick", "0", 0 },
+	{ "joy_threshold", "0.15", 0 },
+	{ "m_filter", "0", 0 },
+	{ "r_colorbits", "0", 0 },
+	{ "r_dynamiclight", "1", 0 },
+	{ "r_fastsky", "0", 0 },
+	{ "r_fullscreen", "1", 0 },
+	{ "r_gamma", "1", 0 },
+	{ "r_lodBias", "-2", 0 },
+	{ "r_mode", "-2", 0 },
+	{ "r_picmip", "0", 0 },
+	{ "r_swapInterval", "0", 0 },
+	{ "r_textureMode", "GL_LINEAR_MIPMAP_NEAREST", 0 },
+	{ "r_texturebits", "0", 0 },
+	{ "r_vertexLight", "0", 0 },
+	{ "rate", "25000", 0 },
+	{ "s_khz", "22", 0 },
+	{ "s_musicVolume", "0.25", 0 },
+	{ "sensitivity", "5", 0 },
+};
+
+const char* BEUI_CvarDefault(const char* cvar)
+{
+	int i;
+
+	for (i = 0; i < (int)ARRAY_LEN(beui_cgameDefaults); i++)
+	{
+		if (!Q_stricmp(beui_cgameDefaults[i].name, cvar))
+		{
+			return beui_cgameDefaults[i].value;
+		}
+	}
+	for (i = 0; i < (int)ARRAY_LEN(beui_engineDefaults); i++)
+	{
+		if (!Q_stricmp(beui_engineDefaults[i].name, cvar))
+		{
+			return beui_engineDefaults[i].value;
+		}
+	}
+	return UI_CvarDefault(cvar);
 }

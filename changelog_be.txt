@@ -1201,7 +1201,7 @@ SuperHUD:
 + ui_menuBgStyle fix in the new menu
 + SuperHUD: Mirage: +bloodstrike.cfg, *configs updated
 
-02.12.2026 be v1.11a1
+03.12.2026 be v1.11a2
 * UI
   * New menu by default
   * Auto team menu fix
@@ -1211,3 +1211,5 @@ SuperHUD:
   * Server browser: visual improvements, History tab
   * Various visual improvements
 + Autojump water fix
++ Bright weapons/items/flash colors and killcam font in menu settings
++ Changed settings marked with a dot

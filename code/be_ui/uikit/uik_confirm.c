@@ -6,6 +6,8 @@ A modal box over the current UIKit screen (like the color picker): the
 screen stays visible, shaded. YES / Enter / Y answer yes, NO / Escape / N /
 a click outside answer no; the callback gets the answer after the box closed.
 "Detail\nQuestion": the part before \n is a line of normal text under the question.
+UIK_ConfirmOpenEx: own button labels; cancelable - Escape / a click outside
+only close the box, the callback is not called (you stay where you were).
 ===========================================================================
 */
 
@@ -18,20 +20,32 @@ typedef struct
 {
 	qboolean active;
 	char     question[160];
+	char     yesLabel[32];
+	char     noLabel[32];
+	qboolean cancelable;
 	void     (*action)(qboolean yes);
 	int      openTime;
 } uikConfirm_t;
 
 static uikConfirm_t ucf;
 
-void UIK_ConfirmOpen(const char* question, void (*action)(qboolean yes))
+void UIK_ConfirmOpenEx(const char* question, const char* yesLabel, const char* noLabel,
+                       void (*action)(qboolean yes), qboolean cancelable)
 {
 	memset(&ucf, 0, sizeof(ucf));
 	ucf.active = qtrue;
 	Q_strncpyz(ucf.question, question ? question : "Are you sure?", sizeof(ucf.question));
+	Q_strncpyz(ucf.yesLabel, yesLabel ? yesLabel : "YES", sizeof(ucf.yesLabel));
+	Q_strncpyz(ucf.noLabel, noLabel ? noLabel : "NO", sizeof(ucf.noLabel));
+	ucf.cancelable = cancelable;
 	ucf.action = action;
 	ucf.openTime = uis.realtime;
 	UIK_SetFocus(0);
+}
+
+void UIK_ConfirmOpen(const char* question, void (*action)(qboolean yes))
+{
+	UIK_ConfirmOpenEx(question, NULL, NULL, action, qfalse);
 }
 
 qboolean UIK_ConfirmActive(void)
@@ -56,6 +70,18 @@ static void ucf_Close(qboolean yes)
 	}
 }
 
+/* Escape / a click outside: no, or just close a cancelable box */
+static void ucf_Dismiss(void)
+{
+	if (ucf.cancelable)
+	{
+		ucf.active = qfalse;
+		trap_S_StartLocalSound(menu_out_sound, CHAN_LOCAL_SOUND);
+		return;
+	}
+	ucf_Close(qfalse);
+}
+
 qboolean UIK_ConfirmKey(int key, qboolean down)
 {
 	if (!ucf.active)
@@ -67,6 +93,8 @@ qboolean UIK_ConfirmKey(int key, qboolean down)
 		switch (key)
 		{
 			case K_ESCAPE:
+				ucf_Dismiss();
+				break;
 			case 'n':
 			case 'N':
 				ucf_Close(qfalse);
@@ -170,27 +198,27 @@ void UIK_ConfirmDraw(void)
 	b.h = 22.0f;
 	b.y = box.y + box.h - b.h - 14.0f;
 	b.x = box.x + box.w * 0.5f - b.w - 6.0f;
-	if (UIK_Button("YES", &b, UIK_TEXT_LARGE))
+	if (UIK_Button(ucf.yesLabel, &b, UIK_TEXT_LARGE))
 	{
 		UIK_PopId();
 		ucf_Close(qtrue);
 		return;
 	}
 	b.x = box.x + box.w * 0.5f + 6.0f;
-	if (UIK_Button("NO", &b, UIK_TEXT_LARGE))
+	if (UIK_Button(ucf.noLabel, &b, UIK_TEXT_LARGE))
 	{
 		UIK_PopId();
 		ucf_Close(qfalse);
 		return;
 	}
 
-	/* a click outside the box: no (not the click that opened it) */
+	/* a click outside the box: no / close (not the click that opened it) */
 	if (UIK_MousePressed(0) && uis.realtime - ucf.openTime > 100 &&
 	        (UIK_MouseX() < box.x || UIK_MouseX() > box.x + box.w ||
 	         UIK_MouseY() < box.y || UIK_MouseY() > box.y + box.h))
 	{
 		UIK_PopId();
-		ucf_Close(qfalse);
+		ucf_Dismiss();
 		return;
 	}
 

@@ -26,19 +26,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 static qboolean CG_PlasmaColorFromCvars(int owner, vec4_t color);
 
-static const vec3_t weaponBrightColors[WP_NUM_WEAPONS] =
-{
-	{0, 0, 0},  // WP_NONE (unused)
-	{1.0f, 1.0f, 1.0f},      // WP_GAUNTLET      (white)
-	{1.0f, 1.0f, 0.0f},        // WP_MACHINEGUN    (yellow)
-	{1.0f, 0.5f, 0.0f},    // WP_SHOTGUN       (orange)
-	{0.0f, 1.0f, 0.0f},   // WP_GRENADE_LAUNCHER (green)
-	{1.0f, 0.0f, 0.0f},      // WP_ROCKET_LAUNCHER (red)
-	{1.0f, 1.0f, 1.0f},        // WP_LIGHTNING     (white)
-	{0.0f, 1.0f, 1.0f},      // WP_RAILGUN       (cyan)
-	{1.0f, 0.0f, 1.0f},    // WP_PLASMAGUN     (magenta)
-	{0.0f, 0.0f, 1.0f},    // WP_BFG           (blue)
-};
 
 /* Double-shoot filter state (inlined from CG_IsDoubleShoot) */
 static int cg_doubleShootTime;
@@ -2466,9 +2453,19 @@ void CG_InitBrightWeaponsColors(void)
 
 	for (i = 0; i < WP_NUM_WEAPONS; i++)
 	{
-		VectorCopy(weaponBrightColors[i], cgs.beBrightWeaponsColor[i]);
+		VectorClear(cgs.beBrightWeaponsColor[i]);
 		cgs.beBrightWeaponsBeinfoSet[i] = qfalse;
 		cgs.beBrightWeaponsBeinfoOpaque[i] = 1.0f;
+	}
+	/* defaults: qcommon/beinfo_colors.c */
+	for (i = 0; i < beinfo_colorKeyCount; i++)
+	{
+		const beinfoColorKey_t* k = &beinfo_colorKeys[i];
+
+		if (k->group == BEINFO_CLR_WEAPON && k->weapon > WP_NONE && k->weapon < WP_NUM_WEAPONS)
+		{
+			VectorSet(cgs.beBrightWeaponsColor[k->weapon], k->r, k->g, k->b);
+		}
 	}
 }
 

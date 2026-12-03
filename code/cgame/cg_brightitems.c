@@ -1,62 +1,15 @@
 /*
 ===========================================================================
-Bright 3D world items (cg_drawBrightItems). Edit itemBrightColorDefaults[] below.
-Each row: classname, R, G, B, A (0.0-1.0).
+Bright 3D world items (cg_drawBrightItems). Default colors per classname are
+in qcommon/beinfo_colors.c (shared with the menu); unmatched classnames stay
+white, opaque. beinfo.cfg brightcolor_<classname> overrides them.
 ===========================================================================
 */
 #include "cg_local.h"
 #include "../game/bg_local.h"
-typedef struct
-{
-	const char* classname;
-	float       r;
-	float       g;
-	float       b;
-	float       a;
-} itemBrightColorEntry_t;
-
-/*
- * Per-item RGBA. Add or change rows; unmatched classnames stay white, opaque.
- */
-static const itemBrightColorEntry_t itemBrightColorDefaults[] =
-{
-	/* armor */
-	{ "item_armor_shard",      0.49f, 0.69, 0.28f, 1.00f },
-	{ "item_armor_combat",     1.00f, 1.00f, 0.00f, 1.00f },
-	{ "item_armor_body",       1.00f, 0.00f, 0.00f, 1.00f },
-	{ "item_armor_jacket",     0.00f, 1.00f, 0.00f, 1.00f },
-	/* health */
-	{ "item_health_small",     0.00f, 1.00f, 0.00f, 1.00f },
-	{ "item_health",           1.00f, 1.00f, 0.00f, 1.00f },
-	{ "item_health_large",     1.00f, 0.50f, 0.00f, 1.00f },
-	{ "item_health_mega",      0.15f, 0.6f, 0.95f, 1.00f },
-	/* ammo (world weapons: cg_drawBrightWeapons bit 8) */
-	{ "ammo_shells",             1.00f, 0.50f, 0.00f, 1.00f },
-	{ "ammo_bullets",            1.00f, 1.00f, 0.00f, 1.00f },
-	{ "ammo_grenades",           0.00f, 1.00f, 0.00f, 1.00f },
-	{ "ammo_cells",              1.00f, 0.00f, 1.00f, 1.00f },
-	{ "ammo_lightning",          1.00f, 1.00f, 1.00f, 1.00f },
-	{ "ammo_rockets",            1.00f, 0.00f, 0.00f, 1.00f },
-	{ "ammo_slugs",              0.00f, 1.00f, 1.00f, 1.00f },
-	{ "ammo_bfg",                0.00f, 0.00f, 1.00f, 1.00f },
-	/* holdables */
-	{ "holdable_teleporter",     0.00f, 1.00f, 1.00f, 1.00f },
-	{ "holdable_medkit",         1.00f, 0.00f, 0.00f, 1.00f },
-	/* powerups (quad/enviro defaults match icons/dye/colors.cfg) */
-	{ "item_quad",    CG_DEFAULT_QUAD_DAMAGE_R, CG_DEFAULT_QUAD_DAMAGE_G, CG_DEFAULT_QUAD_DAMAGE_B, 1.00f },
-	{ "item_enviro",  CG_DEFAULT_BATTLE_SUIT_R, CG_DEFAULT_BATTLE_SUIT_G, CG_DEFAULT_BATTLE_SUIT_B, 1.00f },
-	{ "item_haste",              1.00f, 1.00f, 0.00f, 1.00f },
-	{ "item_invis",              0.60f, 0.60f, 1.00f, 1.00f },
-	{ "item_regen",              1.00f, 0.00f, 0.00f, 1.00f },
-	{ "item_flight",             1.00f, 0.20f, 1.00f, 1.00f },
-	/* CTF (classic red/blue only if cg_oldFlags bit 1; else team colors) */
-	{ "team_CTF_redflag",  CG_DEFAULT_FLAG_RED_R, CG_DEFAULT_FLAG_RED_G, CG_DEFAULT_FLAG_RED_B, 1.00f },
-	{ "team_CTF_blueflag", CG_DEFAULT_FLAG_BLUE_R, CG_DEFAULT_FLAG_BLUE_G, CG_DEFAULT_FLAG_BLUE_B, 1.00f },
-	{ NULL, 1.00f, 1.00f, 1.00f, 1.00f }
-};
+#include "../qcommon/beinfo_cfg.h"
 
 #define BRIGHT_CLASSNAME_HASH_SIZE 65536u
-#define BRIGHT_DEFAULTS_HASH_MAX  32
 
 static unsigned long brightItemNameHash[MAX_ITEMS];
 static unsigned long brightKnownHashQuad;
@@ -232,8 +185,12 @@ static void CG_BeinfoBrightWeaponOverride(const char* classname, float r, float 
 	cgs.beBrightWeaponsColor[weapon][0] = r;
 	cgs.beBrightWeaponsColor[weapon][1] = g;
 	cgs.beBrightWeaponsColor[weapon][2] = b;
-	cgs.beBrightWeaponsBeinfoOpaque[weapon] = a;
-	cgs.beBrightWeaponsBeinfoSet[weapon] = qtrue;
+	/* no alpha in the file (a < 0): cg_brightWeaponsOpaque stays in charge */
+	if (a >= 0.0f)
+	{
+		cgs.beBrightWeaponsBeinfoOpaque[weapon] = a;
+		cgs.beBrightWeaponsBeinfoSet[weapon] = qtrue;
+	}
 }
 
 void CG_BeinfoApplyFlashColor(const char* classname, float r, float g, float b, float a)
@@ -266,11 +223,13 @@ static void CG_BeinfoBrightItemOverride(const char* classname, float r, float g,
 	color[0] = r;
 	color[1] = g;
 	color[2] = b;
-	color[3] = a;
+	color[3] = a >= 0.0f ? a : 1.0f;
 	idx = CG_SetBrightItemColorByClassname(classname, color);
 	if (idx >= 0)
 	{
 		cgs.beBrightItemsBeinfoSet[idx] = qtrue;
+		/* no alpha in the file (a < 0): cg_brightItemsOpaque stays in charge */
+		cgs.beBrightItemsBeinfoAlphaSet[idx] = a >= 0.0f ? qtrue : qfalse;
 	}
 }
 
@@ -338,66 +297,51 @@ void CG_UpdateBrightItemsDynamicColors(void)
 
 void CG_InitBrightItemsColors(void)
 {
-	int           i;
-	int           j;
-	int           numDefaults;
-	vec4_t        white;
-	unsigned long brightDefaultHash[BRIGHT_DEFAULTS_HASH_MAX];
-
-	white[0] = 1.0f;
-	white[1] = 1.0f;
-	white[2] = 1.0f;
-	white[3] = 1.0f;
+	int                     i;
+	const beinfoColorKey_t* def;
 
 	for (i = 0; i < MAX_ITEMS; i++)
 	{
-		Vector4Copy(white, cgs.beBrightItemsColor[i]);
+		Vector4Set(cgs.beBrightItemsColor[i], 1.0f, 1.0f, 1.0f, 1.0f);
 		cgs.beBrightItemsBeinfoSet[i] = qfalse;
+		cgs.beBrightItemsBeinfoAlphaSet[i] = qfalse;
 	}
 
 	CG_BrightItemsCacheClassnameData();
 
-	numDefaults = 0;
-	for (j = 0; itemBrightColorDefaults[j].classname; j++)
-	{
-		if (numDefaults < BRIGHT_DEFAULTS_HASH_MAX)
-		{
-			brightDefaultHash[numDefaults] = Com_GenerateHashValue(
-			                                     itemBrightColorDefaults[j].classname, BRIGHT_CLASSNAME_HASH_SIZE);
-			numDefaults++;
-		}
-	}
-
+	/* defaults: qcommon/beinfo_colors.c */
 	for (i = 1; i < bg_numItems; i++)
 	{
-		const char*   cn;
-		unsigned long h;
-
-		cn = bg_itemlist[i].classname;
-		if (!cn)
+		if (bg_itemlist[i].giType == IT_WEAPON)
 		{
 			continue;
 		}
-		h = brightItemNameHash[i];
-		for (j = 0; j < numDefaults; j++)
+		def = BeinfoColors_FindBright(bg_itemlist[i].classname);
+		if (def && def->r >= 0.0f)
 		{
-			if (h != brightDefaultHash[j])
-			{
-				continue;
-			}
-			if (!Q_stricmp(cn, itemBrightColorDefaults[j].classname))
-			{
-				cgs.beBrightItemsColor[i][0] = itemBrightColorDefaults[j].r;
-				cgs.beBrightItemsColor[i][1] = itemBrightColorDefaults[j].g;
-				cgs.beBrightItemsColor[i][2] = itemBrightColorDefaults[j].b;
-				cgs.beBrightItemsColor[i][3] = itemBrightColorDefaults[j].a;
-				break;
-			}
+			Vector4Set(cgs.beBrightItemsColor[i], def->r, def->g, def->b, 1.0f);
 		}
 	}
 
 	CG_UpdateBrightItemsDynamicColors();
+}
 
+/*
+be_reloadBeinfo: the menu wrote beconfigs/beinfo.cfg, read its colors and killcam font again
+*/
+void CG_ReloadBeinfoColors(void)
+{
+	int i;
+
+	CG_InitBrightWeaponsColors();
+	CG_InitBrightItemsColors();
+	for (i = 0; i < WP_NUM_WEAPONS; i++)
+	{
+		cgs.beFlashColorSet[i] = qfalse;
+	}
+	BeinfoCfg_Load();
+	CG_UpdateBrightItemsDynamicColors();
+	cgFontIndices.killcam = CG_FontIndexFromString(BeinfoCfg_GetKillcamFont());
 }
 
 void CG_BeinfoApplyBrightColor(const char* classname, float r, float g, float b, float a)
@@ -427,7 +371,7 @@ static float CG_GetBrightItemOpacity(int itemNum)
 	}
 
 	bc = cgs.beBrightItemsColor[itemNum];
-	if (cgs.beBrightItemsBeinfoSet[itemNum])
+	if (cgs.beBrightItemsBeinfoAlphaSet[itemNum])
 	{
 		op = bc[3];
 	}

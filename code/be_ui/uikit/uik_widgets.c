@@ -386,6 +386,16 @@ static void uik_RowLabel(const uikRect_t* r, const char* label, qboolean hot, in
 	}
 }
 
+/* < and > of a switch row: chevron pictures, centered on the row as the other marks
+   (the text glyphs sit below the middle) */
+static void uik_RowArrows(float leftX, const uikRect_t* r, qboolean hot)
+{
+	float cy = r->y + r->h * 0.5f;
+
+	UIK_Icon(UIK_ICON_CHEVRON_LEFT, leftX + 2.0f, cy - 4.0f, 8.0f, 8.0f, UIK_HOT(hot, uik_theme.textDim));
+	UIK_Icon(UIK_ICON_CHEVRON_RIGHT, r->x + r->w - 12.0f, cy - 4.0f, 8.0f, 8.0f, UIK_HOT(hot, uik_theme.textDim));
+}
+
 /* faint frame of small controls: they are seen on a dark background when off */
 static void uik_FaintFrame(vec4_t out)
 {
@@ -1614,9 +1624,8 @@ qboolean UIK_CvarCombo(const char* label, const char* cvar, const char* const* v
 
 	cx = area.x;
 	cy = r->y + r->h * 0.5f;
-	UIK_Text(cx + 4.0f, cy, "<", UIK_TEXT_NORMAL, UIK_HOT(hot, uik_theme.textDim), UIK_VCENTER);
+	uik_RowArrows(cx, r, hot);
 	UIK_Text(area.x + area.w * 0.5f, cy, shown, UIK_TEXT_NORMAL, UIK_ValueColor(uik_theme.value), UIK_ALIGN_CENTER | UIK_VCENTER);
-	UIK_Text(r->x + r->w - 6.0f, cy, ">", UIK_TEXT_NORMAL, UIK_HOT(hot, uik_theme.textDim), UIK_ALIGN_RIGHT | UIK_VCENTER);
 
 	return changed;
 }
@@ -3028,10 +3037,8 @@ qboolean UIK_CvarFont(const char* label, const char* cvar, const uikRect_t* r)
 
 	uik_RowLabel(r, label, hot, 0);
 
-	UIK_Text(area.x + 4.0f, r->y + r->h * 0.5f, "<", UIK_TEXT_NORMAL, UIK_HOT(hot, uik_theme.textDim), UIK_VCENTER);
+	uik_RowArrows(area.x, r, hot);
 	udd_DrawFontItem(area.x + UDD_ARROW_W, area.x + area.w - UDD_ARROW_W, r->y + r->h * 0.5f, index, UIK_ValueColor(uik_theme.value));
-	UIK_Text(r->x + r->w - 6.0f, r->y + r->h * 0.5f, ">", UIK_TEXT_NORMAL,
-	         UIK_HOT(hot, uik_theme.textDim), UIK_ALIGN_RIGHT | UIK_VCENTER);
 	return changed;
 }
 

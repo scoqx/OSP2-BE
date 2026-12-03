@@ -275,6 +275,21 @@ void UI_RegisterCvars(void)
 	BeFontShadow_UpdateTtf(be_ttfShadowOffset.string);
 }
 
+/* default of a ui cvar, NULL if it is not one */
+const char* UI_CvarDefault(const char* name)
+{
+	int i;
+
+	for (i = 0; i < cvarTableSize; i++)
+	{
+		if (!Q_stricmp(cvarTable[i].cvarName, name))
+		{
+			return cvarTable[i].defaultString;
+		}
+	}
+	return NULL;
+}
+
 /*
 =================
 UI_UpdateCvars

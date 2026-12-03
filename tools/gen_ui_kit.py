@@ -47,6 +47,7 @@ ICONS = [
     ("chevron_down", 8, 1.25),
     ("chevron_up", 8, 1.25),
     ("chevron_right", 8, 1.25),
+    ("chevron_left", 8, 1.25),
     ("search", 12, 1.5),
 ]
 
@@ -64,6 +65,26 @@ def play_icon(n):
                 if 0.22 <= x <= 0.86 and abs(y - 0.5) <= 0.38 * (0.86 - x) / 0.64:
                     k += 1
             row.append(k * 255 // 16)
+        rows.append(bytes(row))
+    return n, n, rows
+
+
+def dot_icon(n):
+    """filled disc, 8x8 samples per pixel: small marks (changed setting), drawn at
+    a few virtual px, so the picture is small too and the edge stays smooth"""
+    rows = []
+    c = n / 2.0
+    rad = n / 2.0 - 0.5
+    for py in range(n):
+        row = bytearray()
+        for px in range(n):
+            k = 0
+            for s in range(64):
+                x = px + (s % 8 + 0.5) / 8 - c
+                y = py + (s // 8 + 0.5) / 8 - c
+                if x * x + y * y <= rad * rad:
+                    k += 1
+            row.append(k * 255 // 64)
         rows.append(bytes(row))
     return n, n, rows
 
@@ -94,6 +115,7 @@ def build():
         n = vs * S
         out[name] = (n, n, g.make_stroke_alpha(n, n, segs, rings, vstroke * S, 3))
     out["play"] = play_icon(10 * S)
+    out["dot"] = dot_icon(16)
     return out
 
 

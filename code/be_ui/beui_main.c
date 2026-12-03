@@ -104,6 +104,7 @@ qboolean BEUI_Dispatch(int command, int arg0, int arg1, int* result)
 
 		case UI_REFRESH:
 			BEUI_OverridesFrame();
+			BeinfoCfg_Frame();
 			if (BEUI_ConnectSkipRefresh())
 			{
 				*result = 0;
@@ -114,6 +115,7 @@ qboolean BEUI_Dispatch(int command, int arg0, int arg1, int* result)
 		case UI_SHUTDOWN:
 			BEUI_SettingsSaveState();
 			BEUI_OverridesFlush();
+			BeinfoCfg_Flush();
 			UIK_Shutdown();
 			UI_Shutdown();
 			beui_active = qfalse;

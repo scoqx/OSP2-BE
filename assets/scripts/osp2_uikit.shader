@@ -240,12 +240,12 @@ gfx/2d/hudres/rounded/ui/chevron_down
 	}
 }
 
-gfx/2d/hudres/rounded/ui/chevron_up
+gfx/2d/hudres/rounded/ui/chevron_left
 {
 	nopicmip
 	nomipmaps
 	{
-		clampMap gfx/2d/hudres/rounded/ui/chevron_up.tga
+		clampMap gfx/2d/hudres/rounded/ui/chevron_left.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
 		rgbGen vertex
 		alphaGen vertex
@@ -258,6 +258,18 @@ gfx/2d/hudres/rounded/ui/chevron_right
 	nomipmaps
 	{
 		clampMap gfx/2d/hudres/rounded/ui/chevron_right.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/hudres/rounded/ui/chevron_up
+{
+	nopicmip
+	nomipmaps
+	{
+		clampMap gfx/2d/hudres/rounded/ui/chevron_up.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
 		rgbGen vertex
 		alphaGen vertex
@@ -570,6 +582,18 @@ gfx/2d/hudres/rounded/ui/ddrow_r
 	nomipmaps
 	{
 		clampMap gfx/2d/hudres/rounded/ui/ddrow_r.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/hudres/rounded/ui/dot
+{
+	nopicmip
+	nomipmaps
+	{
+		clampMap gfx/2d/hudres/rounded/ui/dot.tga
 		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
 		rgbGen vertex
 		alphaGen vertex

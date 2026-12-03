@@ -77,6 +77,7 @@ ENGINE_DESC = {
                            "movement at 1000 fps; at lower fps it does less. Smaller values - stronger acceleration.",
     "cl_freelook": "Look up and down with the mouse.",
     "cl_run": "Run by default; hold the walk key to walk.",
+    "cl_autoRecordDemo": "Record a demo of every game you start or join.",
     "in_joystick": "Enable joystick input.",
     "joy_threshold": "Dead zone of the joystick axes.",
     "r_gamma": "Overall brightness (gamma).",
@@ -237,6 +238,20 @@ for c in data:
         continue
     defaults.append("\t{ %s, %s, 0x%x }," % (cstr(c["name"]), cstr(c["default"]), value))
 
+# engine cvars of the settings rows: Quake3e defaults (client, renderer,
+# renderervk; Windows / Linux), for the "changed" mark of the settings screen
+ENGINE_DEFAULTS = [
+    ("cl_allowDownload", "1"), ("cl_freelook", "1"), ("cl_mouseAccel", "0"),
+    ("cl_mouseAccelOffset", "5"), ("cl_mouseAccelStyle", "0"), ("cl_run", "1"), ("cl_autoRecordDemo", "0"),
+    ("in_joystick", "0"), ("joy_threshold", "0.15"), ("m_filter", "0"),
+    ("r_colorbits", "0"), ("r_dynamiclight", "1"), ("r_fastsky", "0"),
+    ("r_fullscreen", "1"), ("r_gamma", "1"), ("r_lodBias", "-2"), ("r_mode", "-2"),
+    ("r_picmip", "0"), ("r_swapInterval", "0"), ("r_textureMode", "GL_LINEAR_MIPMAP_NEAREST"),
+    ("r_texturebits", "0"), ("r_vertexLight", "0"), ("rate", "25000"), ("s_khz", "22"),
+    ("s_musicVolume", "0.25"), ("sensitivity", "5"),
+]
+engine_defaults = ["\t{ %s, %s, 0 }," % (cstr(n), cstr(v)) for n, v in ENGINE_DEFAULTS]
+
 desc_c += r'''
 /*
 cgame cvars with their defaults and flags (unsafe flags - ROM, INIT,
@@ -265,6 +280,33 @@ void BEUI_RegisterCgameDefaults(void)
 	{
 		trap_Cvar_Register(&dummy, beui_cgameDefaults[i].name, beui_cgameDefaults[i].value, beui_cgameDefaults[i].flags);
 	}
+}
+
+/* engine cvars of the settings rows with their Quake3e defaults */
+static const beuiCvarDefault_t beui_engineDefaults[] =
+{
+''' + "\n".join(engine_defaults) + r'''
+};
+
+const char* BEUI_CvarDefault(const char* cvar)
+{
+	int i;
+
+	for (i = 0; i < (int)ARRAY_LEN(beui_cgameDefaults); i++)
+	{
+		if (!Q_stricmp(beui_cgameDefaults[i].name, cvar))
+		{
+			return beui_cgameDefaults[i].value;
+		}
+	}
+	for (i = 0; i < (int)ARRAY_LEN(beui_engineDefaults); i++)
+	{
+		if (!Q_stricmp(beui_engineDefaults[i].name, cvar))
+		{
+			return beui_engineDefaults[i].value;
+		}
+	}
+	return UI_CvarDefault(cvar);
 }
 '''
 

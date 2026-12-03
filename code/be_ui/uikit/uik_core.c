@@ -359,6 +359,20 @@ qboolean UIK_Hover(uikId_t id, const uikRect_t* r)
 	return qtrue;
 }
 
+/* mouse over rect and inside the current clip, as UIK_Hover, but no widget becomes hot */
+qboolean UIK_MouseIn(const uikRect_t* r)
+{
+	if (uik.blocked || uik.active)
+	{
+		return qfalse;
+	}
+	if (uik.mx < r->x || uik.mx >= r->x + r->w || uik.my < r->y || uik.my >= r->y + r->h)
+	{
+		return qfalse;
+	}
+	return UIK_PointInClip(uik.mx, uik.my);
+}
+
 qboolean UIK_Press(uikId_t id, const uikRect_t* r, int button)
 {
 	if (UIK_Hover(id, r) && uik.mousePressed[button & 1] && !uik.active)

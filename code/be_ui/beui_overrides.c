@@ -53,7 +53,7 @@ static qboolean   bov_dropped;     /* the file had a cvar BOV_Skip keeps out: wr
 static qboolean BOV_Skip(const char* name)
 {
 	static const char* prefixes[] = { "be_menuOverrides", "ui_cs_", "ui_she", "sv_", "g_" };
-	static const char* names[] = { "be_newMenu", "fs_game", "cl_paused", "password", "com_errorMessage" };
+	static const char* names[] = { "be_newMenu", "fs_game", "cl_paused", "password", "com_errorMessage", "ui_beKillcamFont" };
 	int i;
 
 	for (i = 0; i < (int)ARRAY_LEN(prefixes); i++)

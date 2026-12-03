@@ -277,6 +277,7 @@ set(COMMON_HEADERS
     ${SOURCE_DIR}/qcommon/engine_fonts.h
     ${SOURCE_DIR}/qcommon/a51_fonts.h
     ${SOURCE_DIR}/qcommon/be_font_shadow.h
+    ${SOURCE_DIR}/qcommon/beinfo_colors.h
     ${SOURCE_DIR}/qcommon/osp_fonts.h
 )
 
@@ -340,6 +341,7 @@ set(GAME_MODULE_SHARED_SOURCES
     ${SOURCE_DIR}/qcommon/q_math.c
     ${SOURCE_DIR}/qcommon/q_shared.c
     ${SOURCE_DIR}/qcommon/beinfo_cfg.c
+    ${SOURCE_DIR}/qcommon/beinfo_colors.c
     ${SOURCE_DIR}/qcommon/engine_fonts.c
     ${SOURCE_DIR}/qcommon/a51_fonts.c
     ${SOURCE_DIR}/qcommon/be_font_shadow.c

@@ -80,7 +80,8 @@ vec4_t scoreboard_specColor = {0.66, 0.66, 0.66, 1};
 CG_ScoreboardDrawClientPowerups
 
 Non-flag scoreboard powerups. Mode 1/2: colored frames; mode 3: icons.
-Allies only when playing; everyone when local spectator.
+Frames: allies only when playing; everyone when local spectator.
+Icons (mode 3): local spectator only, players always keep the id.
 Returns qtrue in mode 3 when a powerup icon was drawn (replaces player id).
 CTF flag models are drawn separately and are not gated here.
 ================
@@ -210,8 +211,9 @@ static qboolean CG_ScoreboardDrawClientPowerups(int frameX, int y, float frameW,
 
 		(void)drawAny;
 	}
-	else if (powerupMode == 3)
+	else if (powerupMode == 3 && CG_IS_LOCAL_CLIENT_SPECTATOR())
 	{
+		/* icons replace the player id: spectators only */
 		if (powerups & (1 << PW_QUAD))
 		{
 			CG_DrawClientPowerupIconOld(iconX, iconY, iconW, iconH, PW_QUAD, clientNum);

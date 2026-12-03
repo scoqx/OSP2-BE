@@ -108,6 +108,8 @@ void     UIK_SetFocus(uikId_t id);       /* 0 clears */
    Keep "open" in a state of its own; take the focus back each frame if needed. */
 /* mouse over rect and inside the current clip; sets hot */
 qboolean UIK_Hover(uikId_t id, const uikRect_t* r);
+/* the same test without making anything hot (marks over a widget row) */
+qboolean UIK_MouseIn(const uikRect_t* r);
 /* hover + press = becomes active; returns qtrue on the press frame */
 qboolean UIK_Press(uikId_t id, const uikRect_t* r, int button);
 /* released over the rect while active = click */
@@ -294,6 +296,8 @@ typedef enum
 	UIK_ICON_SEARCH,
 	UIK_ICON_PLAY,
 	UIK_ICON_CHEVRON_RIGHT,
+	UIK_ICON_DOT,
+	UIK_ICON_CHEVRON_LEFT,          /* small smooth disc (16 px picture) */
 	UIK_ICON_COUNT
 } uikIcon_t;
 
@@ -565,6 +569,9 @@ void     UIK_KeySetBinding(int key, const char* command);
 
 /* yes / no box over the current screen; action gets the answer */
 void     UIK_ConfirmOpen(const char* question, void (*action)(qboolean yes));
+/* own button labels (NULL: YES / NO); cancelable: Escape / click outside close without an answer */
+void     UIK_ConfirmOpenEx(const char* question, const char* yesLabel, const char* noLabel,
+                           void (*action)(qboolean yes), qboolean cancelable);
 qboolean UIK_ConfirmActive(void);
 /* a list of a switch row is open */
 qboolean UIK_DropdownActive(void);

@@ -140,6 +140,8 @@ void     BEUI_DrawGroupTitle(const char* label, const uikRect_t* r);   /* group 
 const char* BEUI_CvarDescription(const char* cvar);
 /* registers cgame cvars missing from the config with their defaults */
 void        BEUI_RegisterCgameDefaults(void);
+/* default of a cvar: cgame ones, engine ones of the settings rows (Quake3e), ui ones; NULL - not known */
+const char* BEUI_CvarDefault(const char* cvar);
 
 /* beui_crosshair.c: crosshair preview with simulated hits; row height
    BEUI_XHAIR_PREVIEW_H, returns qtrue when the PIN / UNPIN button is clicked */

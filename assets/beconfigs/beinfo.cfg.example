@@ -14,6 +14,9 @@
 #   	   — flashcolor_weapon_<name> R G B A  или  RRGGBB — цвет вспышки выстрела, когда нет своего цвета
 #   		(lightning: cg_*LightningColor, plasmagun: cg_*PlasmaColor, затем cg_dlightPG, остальные: cg_dlight*)
 #
+#   без альфы (RRGGBB / R G B) прозрачность берут cg_brightWeaponsOpaque / cg_brightItemsOpaque
+#   цвета можно править из меню (Settings) — оно само создаёт и правит этот файл
+#
 # brightcolor_* применяется только когда нет «своего» цвета:
 #   	item_quad / item_enviro — пока пусты cg_quadDamageColor / cg_battleSuitColor
 #   	флаги — только cg_oldFlags bit 1 (старые модели: 1 и 3); при 0/2 — dye, team colors

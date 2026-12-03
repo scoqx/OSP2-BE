@@ -9,6 +9,7 @@ beui_models.c - model picker of the new menu
 
 Models come from models/players/<model>/icon_<skin>.tga, like the classic
 picker. Click a skin to preview it, double click or APPLY to take it.
+Leaving (BACK / Escape) with another model selected asks to save or discard.
 Model-only mode (sound sets) lists models without skins.
 ===========================================================================
 */
@@ -47,6 +48,8 @@ typedef struct
 	int           numModels;
 	int           model;       /* selected */
 	int           skin;
+	int           startModel;  /* selection when opened: leaving with another one asks */
+	int           startSkin;
 	char          title[64];
 	char          modelCvar[64];
 	char          headCvar[64];
@@ -157,6 +160,8 @@ static void BMD_SelectCurrent(void)
 		}
 		break;
 	}
+	bmd.startModel = bmd.model;
+	bmd.startSkin = bmd.skin;
 }
 
 static qhandle_t BMD_Icon(int model, int skin)
@@ -194,6 +199,53 @@ static void BMD_Apply(void)
 	}
 	trap_S_StartLocalSound(menu_in_sound, CHAN_LOCAL_SOUND);
 	UIK_PopScreen();
+}
+
+/* another model / skin selected than when the picker was opened */
+static qboolean BMD_Changed(void)
+{
+	if (!bmd.numModels)
+	{
+		return qfalse;
+	}
+	if (bmd.model != bmd.startModel)
+	{
+		return qtrue;
+	}
+	return (!bmd.modelOnly && bmd.skin != bmd.startSkin) ? qtrue : qfalse;
+}
+
+static void BMD_LeaveAnswer(qboolean save)
+{
+	if (save)
+	{
+		BMD_Apply();
+	}
+	else
+	{
+		UIK_PopScreen();
+	}
+}
+
+/* BACK / Escape: not applied changes ask first */
+static void BMD_Leave(void)
+{
+	if (!BMD_Changed())
+	{
+		UIK_PopScreen();
+		return;
+	}
+	UIK_ConfirmOpenEx("The selection is not applied.\nSAVE CHANGES?","SAVE", "DISCARD", BMD_LeaveAnswer, qtrue);
+}
+
+static qboolean BMD_Key(int key, qboolean down)
+{
+	if (down && key == K_ESCAPE && BMD_Changed())
+	{
+		BMD_Leave();
+		return qtrue;
+	}
+	return qfalse;
 }
 
 /* --------------------------------------------------------------------- */
@@ -414,7 +466,7 @@ static void BMD_Draw(void)
 			BMD_Apply();
 			return;
 		}
-		if (UIK_KeyPressed(K_ENTER) || UIK_KeyPressed(K_KP_ENTER))
+		if (!UIK_ConfirmActive() && (UIK_KeyPressed(K_ENTER) || UIK_KeyPressed(K_KP_ENTER)))
 		{
 			BMD_Apply();
 			return;
@@ -427,7 +479,7 @@ static void BMD_Draw(void)
 	r.h = 20.0f;
 	if (UIK_Button("BACK", &r, UIK_TEXT_LARGE))
 	{
-		UIK_PopScreen();
+		BMD_Leave();
 		return;
 	}
 
@@ -477,7 +529,7 @@ static const uikScreen_t beui_modelsScreen =
 	BMD_Init,
 	BMD_Draw,
 	NULL,
-	NULL,
+	BMD_Key,
 	UIK_SCR_FULLSCREEN
 };
 

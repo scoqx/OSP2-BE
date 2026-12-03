@@ -17,6 +17,7 @@ on a search and when the screen is opened again.
 
 #include "../beui_local.h"
 #include "beui_settings_data.h"
+#include "../../qcommon/beinfo_colors.h"
 
 #define BES_TITLE_Y         18.0f
 /* full screen width: tree on the left, content takes the rest */
@@ -471,6 +472,181 @@ static void BES_DrawColor(const beuiSetting_t* s, const uikRect_t* r)
 	}
 }
 
+/* BES_BEINFO: a color of beconfigs/beinfo.cfg, not a cvar */
+static void BES_BeinfoPickerDone(const char* hexColor, char code, void* userData)
+{
+	const beuiSetting_t* s = (const beuiSetting_t*)userData;
+	vec4_t               c;
+
+	(void)code;
+	if (s && hexColor && hexColor[0] && UI_ParseColorStr(hexColor, c))
+	{
+		BeinfoCfg_SetColor(s->cvar, c);
+	}
+}
+
+/*
+BES_BEINFO interface_killcam_font: the font row works on a cvar, so it gets a
+stand-in one (not archived, kept out of beconfigs/menu.cfg); its changes go
+to the file as the font name, reset (-1) removes the key: font 0, the default.
+*/
+#define BES_KILLCAM_FONT_KEY  "interface_killcam_font"
+#define BES_KILLCAM_FONT_CVAR "ui_beKillcamFont"
+
+static int BES_BeinfoFontIndex(void)
+{
+	const char* v = BeinfoCfg_GetKillcamFont();
+	int         i;
+
+	if (!v || !v[0])
+	{
+		return 0;
+	}
+	if ((v[0] >= '0' && v[0] <= '9') || v[0] == '-')
+	{
+		i = atoi(v);
+	}
+	else
+	{
+		i = UI_FontIndexFromName(v);
+	}
+	return (i < 0 || i >= UI_GetFontCount()) ? 0 : i;
+}
+
+static void BES_DrawBeinfoFont(const beuiSetting_t* s, const uikRect_t* r)
+{
+	static qboolean registered;
+	static int      shown = -1;   /* what the stand-in cvar was last set to */
+	int             cur;
+	int             file;
+
+	if (!registered)
+	{
+		trap_Cvar_Register(NULL, BES_KILLCAM_FONT_CVAR, "-1", CVAR_TEMP);
+		registered = qtrue;
+	}
+
+	cur = (int)trap_Cvar_VariableValue(BES_KILLCAM_FONT_CVAR);
+	if (shown >= 0 && cur != shown)
+	{
+		/* changed in the row: arrows, the list or reset */
+		if (cur < 0)
+		{
+			BeinfoCfg_SetKillcamFont(NULL);
+			cur = 0;
+		}
+		else
+		{
+			BeinfoCfg_SetKillcamFont(UI_GetFontName(cur));
+		}
+		trap_Cvar_Set(BES_KILLCAM_FONT_CVAR, va("%i", cur));
+		shown = cur;
+	}
+	else
+	{
+		file = BES_BeinfoFontIndex();
+		if (file != shown || cur != shown)
+		{
+			trap_Cvar_Set(BES_KILLCAM_FONT_CVAR, va("%i", file));
+			shown = file;
+		}
+	}
+
+	UIK_CvarFont(s->label, BES_KILLCAM_FONT_CVAR, r);
+}
+
+/* tooltip of a BES_BEINFO row */
+static const char* BES_BeinfoDesc(char* buf, int size, const char* fmt, const char* file)
+{
+	Com_sprintf(buf, size, fmt, file);
+	return buf;
+}
+
+static const char* BES_BeinfoDescription(const char* key)
+{
+	const beinfoColorKey_t* k = BeinfoColors_FindKey(key);
+	static char             desc[512];
+	const char*             file = "Kept in ^3beconfigs/beinfo.cfg^7 (made when missing). Right click - default.";
+
+	if (!Q_stricmp(key, BES_KILLCAM_FONT_KEY))
+	{
+		return BES_BeinfoDesc(desc, sizeof(desc), "Font of the REPLAY title in the killcam. %s", file);
+	}
+	if (!k)
+	{
+		return NULL;
+	}
+	if (k->group == BEINFO_CLR_WEAPON)
+	{
+		return BES_BeinfoDesc(desc, sizeof(desc), "Color of the bright weapon, ^3cg_drawBrightWeapons^7. Opacity: ^3cg_brightWeaponsOpaque^7. %s", file);
+	}
+	if (k->group == BEINFO_CLR_FLASH)
+	{
+		return BES_BeinfoDesc(desc, sizeof(desc), "Muzzle flash color when the weapon has no own color (^3cg_dlight*^7; lightning gun: ^3cg_*LightningColor^7;"
+		          " plasma gun: ^3cg_*PlasmaColor^7). Default - the stock flash. %s", file);
+	}
+	if (!Q_stricmp(key, "brightcolor_item_quad"))
+	{
+		return BES_BeinfoDesc(desc, sizeof(desc), "Color of the bright item, ^3cg_drawBrightItems^7. Not used while ^3cg_quadDamageColor^7 is set. %s", file);
+	}
+	if (!Q_stricmp(key, "brightcolor_item_enviro"))
+	{
+		return BES_BeinfoDesc(desc, sizeof(desc), "Color of the bright item, ^3cg_drawBrightItems^7. Not used while ^3cg_battleSuitColor^7 is set. %s", file);
+	}
+	if (!Q_stricmpn(key, "brightcolor_team_CTF_", 21))
+	{
+		return BES_BeinfoDesc(desc, sizeof(desc), "Color of the bright flag, ^3cg_drawBrightItems^7. Classic flags only (^3cg_oldFlags^7 1 or 3), else team colors. %s", file);
+	}
+	return BES_BeinfoDesc(desc, sizeof(desc), "Color of the bright item, ^3cg_drawBrightItems^7. Opacity: ^3cg_brightItemsOpaque^7. %s", file);
+}
+
+static void BES_DrawBeinfoColor(const beuiSetting_t* s, const uikRect_t* r)
+{
+	const beinfoColorKey_t* k = BeinfoColors_FindKey(s->cvar);
+	vec4_t                  color;
+	char                    text[16];
+	uikColorPick_t          pick;
+	qboolean                has;
+	int                     click;
+
+	if (BeinfoCfg_GetColor(s->cvar, color))
+	{
+		has = qtrue;
+		color[3] = 1.0f;
+		BeinfoCfg_ColorToHex(color, -1.0f, text);
+	}
+	else if (k && k->r >= 0.0f)
+	{
+		/* not in the file: the built-in color */
+		has = qtrue;
+		Vector4Set(color, k->r, k->g, k->b, 1.0f);
+		Q_strncpyz(text, "default", sizeof(text));
+	}
+	else
+	{
+		has = qfalse;
+		Q_strncpyz(text, "default", sizeof(text));
+	}
+
+	click = UIK_ColorRow(s->label, has ? color : NULL, text, 0, &pick, r);
+	if (click == UIK_CLR_PICKED)
+	{
+		BES_BeinfoPickerDone(pick.hex, pick.code, (void*)s);
+	}
+	else if (click == UIK_CLR_OPEN)
+	{
+		if (!has)
+		{
+			Vector4Set(color, 1.0f, 1.0f, 1.0f, 1.0f);
+		}
+		UIK_ColorPickerOpen(s->label, color, BES_BeinfoPickerDone, (void*)s);
+	}
+	else if (click == UIK_CLR_RESET)
+	{
+		BeinfoCfg_SetColor(s->cvar, NULL);
+	}
+}
+
 /* category that owns settings entry i */
 static int BES_CategoryOf(int i)
 {
@@ -880,6 +1056,201 @@ static void BES_DrawMouseAccelAmount(const beuiSetting_t* s, const uikRect_t* r)
 	}
 }
 
+/* --------------------------------------------------------------------- */
+/* changed from the default: a dot left of the value                     */
+/* --------------------------------------------------------------------- */
+
+#define BES_DOT_D       4.0f    /* dot diameter */
+#define BES_DOT_GAP     7.0f    /* dot center: this far left of the control */
+
+/* defaults of the rows, looked up once: 0 not yet, 1 known, -1 none */
+static const char* bes_default[BES_MAX_SETTINGS];
+static signed char bes_defaultState[BES_MAX_SETTINGS];
+
+/* cvar whose default the dot shows, NULL - the row has no dot */
+static const char* BES_DotCvar(const beuiSetting_t* s)
+{
+	switch (s->type)
+	{
+		case BES_CHECK:
+		case BES_SLIDER:
+		case BES_COMBO:
+		case BES_SIZEPART:
+		case BES_TEXT:
+		case BES_COLOR:
+		case BES_PART:
+		case BES_FLAGS:
+		case BES_FONT:
+		case BES_HITCOLORS:
+		case BES_TEAMCOLORS:
+		case BES_TTWHEEL:
+		case BES_MACCELAMT:
+			return s->cvar;
+		case BES_MACCEL:
+			return "cl_mouseAccel";   /* the mode is kept in cl_mouseAccel (and its style) */
+		default:
+			return NULL;
+	}
+}
+
+static const char* BES_Default(int index, const char* cvar)
+{
+	if (index < 0 || index >= BES_MAX_SETTINGS)
+	{
+		return NULL;
+	}
+	if (!bes_defaultState[index])
+	{
+		bes_default[index] = BEUI_CvarDefault(cvar);
+		bes_defaultState[index] = bes_default[index] ? 1 : -1;
+	}
+	return bes_defaultState[index] > 0 ? bes_default[index] : NULL;
+}
+
+/* one word of a value: up to a space, *p moved past it and the spaces after */
+static void BES_NextWord(const char** p, char* out, int size)
+{
+	int n = 0;
+
+	while (**p && **p != ' ' && **p != '\t')
+	{
+		if (n < size - 1)
+		{
+			out[n++] = **p;
+		}
+		(*p)++;
+	}
+	out[n] = 0;
+	while (**p == ' ' || **p == '\t')
+	{
+		(*p)++;
+	}
+}
+
+/* "-1", "0.25", ".5" */
+static qboolean BES_IsNumber(const char* s)
+{
+	qboolean digits = qfalse;
+	qboolean dot = qfalse;
+
+	if (*s == '-' || *s == '+')
+	{
+		s++;
+	}
+	for (; *s; s++)
+	{
+		if (*s >= '0' && *s <= '9')
+		{
+			digits = qtrue;
+		}
+		else if (*s == '.' && !dot)
+		{
+			dot = qtrue;
+		}
+		else
+		{
+			return qfalse;
+		}
+	}
+	return digits;
+}
+
+/* the same value: word by word, numbers by value ("5" = "5.0"), the rest case-insensitive */
+static qboolean BES_SameValue(const char* a, const char* b)
+{
+	char wa[MAX_CVAR_VALUE_STRING];
+	char wb[MAX_CVAR_VALUE_STRING];
+
+	while (*a == ' ' || *a == '\t')
+	{
+		a++;
+	}
+	while (*b == ' ' || *b == '\t')
+	{
+		b++;
+	}
+	while (*a || *b)
+	{
+		BES_NextWord(&a, wa, sizeof(wa));
+		BES_NextWord(&b, wb, sizeof(wb));
+		if (BES_IsNumber(wa) && BES_IsNumber(wb))
+		{
+			float d = (float)(atof(wa) - atof(wb));
+
+			if (d > 0.0001f || d < -0.0001f)
+			{
+				return qfalse;
+			}
+		}
+		else if (Q_stricmp(wa, wb))
+		{
+			return qfalse;
+		}
+	}
+	return qtrue;
+}
+
+static void BES_ResetRow(const beuiSetting_t* s, const char* cvar)
+{
+	UIK_CvarReset(cvar);
+	if (s->type == BES_MACCEL && BES_EngineHasCvar("cl_mouseAccelStyle"))
+	{
+		UIK_CvarReset("cl_mouseAccelStyle");
+	}
+}
+
+/* ui_themeColor2 dot between the label and the value when the cvar is not at its default;
+   hover - what it means, right click - back to the default */
+static void BES_DrawChangedDot(const beuiSetting_t* s, const uikRect_t* r, int index)
+{
+	static char tip[MAX_CVAR_VALUE_STRING + 96];
+	char        value[MAX_CVAR_VALUE_STRING];
+	const char* cvar = BES_DotCvar(s);
+	const char* def;
+	uikRect_t   area;
+	qboolean    over;
+	float       cx;
+	float       cy;
+
+	if (!cvar || BES_Unavailable(s))
+	{
+		return;
+	}
+	def = BES_Default(index, cvar);
+	if (!def)
+	{
+		return;
+	}
+	trap_Cvar_VariableStringBuffer(cvar, value, sizeof(value));
+	if (BES_SameValue(value, def))
+	{
+		return;
+	}
+
+	cx = r->x + r->w * UIK_LABEL_FRAC - BES_DOT_GAP;
+	cy = r->y + r->h * 0.5f;
+	area.x = cx - 5.0f;
+	area.y = r->y;
+	area.w = 10.0f;
+	area.h = r->h;
+
+	over = (UIK_MouseIn(&area) && !UIK_DropdownActive() && !UIK_ColorPickerActive() && !UIK_ConfirmActive()) ? qtrue : qfalse;
+	UIK_Icon(UIK_ICON_DOT, cx - BES_DOT_D * 0.5f, cy - BES_DOT_D * 0.5f, BES_DOT_D, BES_DOT_D, uik_theme.accent);
+
+	if (!over)
+	{
+		return;
+	}
+	if (UIK_MousePressed(1))
+	{
+		BES_ResetRow(s, cvar);
+		return;
+	}
+	Com_sprintf(tip, sizeof(tip), "Changed from the default ^3%s^7\nRight click - reset to the default",
+	            def[0] ? def : "(empty)");
+	UIK_TooltipArea(&area, tip);
+}
+
 static void BES_DrawItem(const beuiSetting_t* s, const uikRect_t* r, int index)
 {
 	UIK_PushIdInt(index);
@@ -929,6 +1300,17 @@ static void BES_DrawItem(const beuiSetting_t* s, const uikRect_t* r, int index)
 		case BES_COLOR:
 		case BES_PART:
 			BES_DrawColor(s, r);
+			break;
+
+		case BES_BEINFO:
+			if (!Q_stricmp(s->cvar, BES_KILLCAM_FONT_KEY))
+			{
+				BES_DrawBeinfoFont(s, r);
+			}
+			else
+			{
+				BES_DrawBeinfoColor(s, r);
+			}
 			break;
 
 		case BES_FLAGS:
@@ -983,10 +1365,17 @@ static void BES_DrawItem(const beuiSetting_t* s, const uikRect_t* r, int index)
 
 		UIK_TooltipAreaNamed(r, bes.advanced ? cvar : NULL, BEUI_CvarDescription(cvar));
 	}
+	else if (s->type == BES_BEINFO)
+	{
+		UIK_TooltipAreaNamed(r, bes.advanced ? s->cvar : NULL, BES_BeinfoDescription(s->cvar));
+	}
 	else if (s->cvar && s->type != BES_BIND)
 	{
 		UIK_TooltipAreaNamed(r, bes.advanced ? s->cvar : NULL, BEUI_CvarDescription(s->cvar));
 	}
+
+	/* after the row: its tooltip gives way to the dot's */
+	BES_DrawChangedDot(s, r, index);
 }
 
 static void BES_DrawCategoryHeader(const char* label, const uikRect_t* r)
@@ -1323,6 +1712,8 @@ static void BES_DrawAll(void)
 	}
 }
 
+static void BES_PickFound(int head, int item);
+
 static void BES_DrawSearchResults(void)
 {
 	uikRect_t   r;
@@ -1332,10 +1723,16 @@ static void BES_DrawSearchResults(void)
 	int         found;
 	int         i;
 	int         count;
+	int         catIndex;
+	int         groupIndex;
+	int         pickHead;
+	int         pickItem;
 
 	count = BES_Count();
 	category = "";
 	group = NULL;
+	catIndex = groupIndex = -1;
+	pickHead = pickItem = -1;
 	headerShown = qfalse;
 	found = 0;
 
@@ -1346,13 +1743,16 @@ static void BES_DrawSearchResults(void)
 		if (s->type == BES_CATEGORY)
 		{
 			category = s->label;
+			catIndex = i;
 			group = NULL;
+			groupIndex = -1;
 			headerShown = qfalse;
 			continue;
 		}
 		if (s->type == BES_GROUP)
 		{
 			group = s->label;
+			groupIndex = i;
 			headerShown = qfalse;
 			continue;
 		}
@@ -1365,6 +1765,18 @@ static void BES_DrawSearchResults(void)
 			r = UIK_PanelRow(&bes.panel, BES_ROW_GROUP);
 			if (UIK_PanelRowVisible(&bes.panel, &r))
 			{
+				/* a click: to that group on the page, as from the tree */
+				uikId_t id = UIK_Id(va("bes_found_%i", i));
+
+				if (UIK_Click(id, &r))
+				{
+					pickHead = groupIndex >= 0 ? groupIndex : catIndex;
+					pickItem = i;
+				}
+				if (UIK_IsHot(id) || UIK_IsActive(id))
+				{
+					UIK_RoundRect(UIK_RR_ROW, r.x, r.y, r.w, r.h, uik_theme.rowHover, NULL);
+				}
 				BES_DrawGroupHeader(group ? va("%s / %s", category, group) : category, &r);
 			}
 			headerShown = qtrue;
@@ -1397,6 +1809,12 @@ static void BES_DrawSearchResults(void)
 		r = UIK_PanelRow(&bes.panel, BES_ROW_CATEGORY);
 		UIK_Text(r.x + 8.0f, r.y + r.h * 0.5f, va("Nothing found for \"%s\"", bes.search),
 		         UIK_TEXT_NORMAL, uik_theme.textDim, UIK_VCENTER);
+	}
+
+	/* after the list: the pick ends the search */
+	if (pickHead >= 0)
+	{
+		BES_PickFound(pickHead, pickItem);
 	}
 }
 
@@ -1461,6 +1879,18 @@ static void BES_TreePick(int i, qboolean searching)
 	bes.flashHead = i;
 	bes.flashHeadStart = 0;
 	trap_S_StartLocalSound(menu_move_sound, CHAN_LOCAL_SOUND);
+}
+
+/* a group header of the search results: to that group, its first found row focused */
+static void BES_PickFound(int head, int item)
+{
+	BES_TreePick(head, qtrue);
+	bes.pendingItem = bes.flashItem = item;
+	bes.flashStart = 0;
+	if (item >= 0 && BES_Hidden(&beui_settings[item]))
+	{
+		BES_SetMode(qtrue, qfalse);
+	}
 }
 
 static void BES_DrawTree(float y)
@@ -1820,6 +2250,7 @@ static void BES_Draw(void)
 {
 	uikRect_t r;
 	char      prevSearch[64];
+	qboolean  laidOut;
 
 	/* the mode may also change from the console, fonts may load later */
 	if ((uis.engineFontAtlas != 0) != (bes.ttf != 0))
@@ -1862,7 +2293,8 @@ static void BES_Draw(void)
 
 	/* content */
 	UIK_BeginPanel(&bes.panel, "content", BES_CONTENT_X, BES_CONTENT_Y, BES_CONTENT_W, BES_CONTENT_H);
-	if (bes.search[0])
+	laidOut = bes.search[0] ? qfalse : qtrue;
+	if (!laidOut)
 	{
 		BES_DrawSearchResults();
 	}
@@ -1872,7 +2304,8 @@ static void BES_Draw(void)
 	}
 	UIK_EndPanel(&bes.panel);
 
-	if (bes.pendingJump >= 0 && !bes.search[0])
+	/* entryY comes from BES_DrawAll: a pick from the search results waits a frame for it */
+	if (bes.pendingJump >= 0 && laidOut)
 	{
 		float y = bes.entryY[bes.pendingJump];
 

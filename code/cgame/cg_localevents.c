@@ -150,7 +150,7 @@ void CG_LocalEventCvarChanged_ch_recordMessage(cvarTable_t* cvart)
 {
 	if (cg.snap)
 	{
-		trap_Cvar_Set("ui_recordSPDemo", ch_recordMessage.integer <= 0 ? "0" : "1");
+		trap_Cvar_Set("ui_recordSPDemo", ch_recordMessage.integer > 0 ? "0" : "1");
 	}
 }
 
