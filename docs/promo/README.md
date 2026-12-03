@@ -37,7 +37,7 @@
 3. [–] GIF не делаем: для Reddit и Steam хватает скриншотов из `docs/readme/`.
 4. [ ] Сайт: `llms.txt`, JSON-LD, английская версия, sitemap в Google Search Console и Яндекс.Вебмастере.
 5. [x] ModDB: описание, summary и теги обновлены (`moddb.md`). Дальше — новость на каждый релиз.
-6. [ ] PCGamingWiki: правка из `pcgamingwiki.md`.
+6. [x] PCGamingWiki: OSP2-BE добавлен в Quake III Arena → Modifications (2026-12-03).
 7. [ ] Steam-гайд из `steam-guide.md`.
 8. [ ] Reddit-пост из `reddit.md` к следующему релизу.
 9. [ ] YouTube, 3 минуты: «Quake 3 without the console: OSP2-BE». В описание — канон и ссылки.
