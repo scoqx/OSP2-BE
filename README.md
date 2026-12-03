@@ -24,9 +24,10 @@
 
 ## Everything from the menu
 
-<!-- screenshot: docs/readme/screen-settings.png (settings with search) -->
-
 ### Settings
+
+<img src="docs/readme/screen-settings.webp" width="880" alt="OSP2-BE settings menu: search for 'crosshair' finds matching settings in every section; a tooltip shows the default value of a changed setting">
+
 - **470+ settings** in 8 sections: Controls, Game, Players & Team, Crosshair, HUD, Visuals, Sound, Menu.
 - **Search** across every setting. In Advanced mode it also finds settings by cvar name.
 - **A description for every setting**, in plain words.
@@ -34,20 +35,30 @@
 - **Changed values are marked** with a dot; hover it to see the default, right-click to reset.
 - Key bindings, mouse, field of view, network, sound, switching mods: all in the same place.
 
-<!-- screenshot: docs/readme/screen-demos.png (demo browser + player timeline) -->
-
 ### Demos
-- **Demo browser** with sorting, date filter (today, yesterday, last 7 or 30 days) and a card for each demo.
-- **Built-in demo player:** a timeline with frag marks, pause, playback speed, seeking and cameras.
+
+<img src="docs/readme/screen-demos.webp" width="436" alt="OSP2-BE demo browser: demos grouped by day, date filters, and a card with map, score and players of the selected demo"> <img src="docs/readme/screen-demoplayer.webp" width="436" alt="OSP2-BE demo player: control panel with a timeline of frags, rewind, speed and camera buttons">
+
+- **Demo browser** with search, sorting, date filter (today, yesterday, last 7 or 30 days, or a range) and a card for each demo: map, score, players.
+- **Built-in demo player:** a timeline with frag marks, pause, playback speed, rewind and seeking, cameras.
 - **Auto-record** your matches and save a screenshot at match end.
 
-<!-- screenshot: docs/readme/screen-servers.png (server browser) -->
-
 ### Servers
-- **Server browser** with search, game type filters, empty/full filters and a max ping limit.
+
+<img src="docs/readme/screen-servers.webp" width="880" alt="OSP2-BE server browser: search, mode and mod filters, max ping, server info with teams and players, and the list of pings for copies of one server">
+
+- **Server browser** with search, game type and mod filters, empty/full filters and a max ping limit.
 - **Internet, LAN, Favourites and History** lists.
 - **Favourite servers as cards** on the main screen: one click to join.
 - **Copies of the same server** grouped together, so you pick the one with the best ping.
+- **Server info before you join:** map, mode, teams, players and their scores.
+
+### Players
+
+<img src="docs/readme/screen-player.webp" width="880" alt="OSP2-BE player settings: separate model colors, outline and effects for all players, you, your team and enemies, with a live model preview">
+
+- **Separate looks for you, your team and enemies:** model, skin, colors, outline, quad and battle suit colors, weapon colors.
+- **Live model preview** while you change them.
 
 ## And also
 
