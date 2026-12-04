@@ -3186,7 +3186,6 @@ void CG_OSPDraw3DModel(float x, float y, float w, float h, qhandle_t model, qhan
 void CG_DrawWeaponStatsWrapper(void);
 
 #define LAG_SAMPLES     1024
-#define MAX_LAGOMETER_PING  200
 #define MAX_LAGOMETER_RANGE 300
 
 typedef struct

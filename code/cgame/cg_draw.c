@@ -2210,7 +2210,7 @@ static void CG_DrawLagometerPingDistribution(float ax, float ay, float aw, float
 
 		float pingSampleLow = (float)(lagometer.sortedSnapshotSamples[pingSampleIndexLow] - minPing) / (float)pingRange * ah * .5f;
 		float pingSampleHigh = (float)(lagometer.sortedSnapshotSamples[pingSampleIndexHigh] - minPing) / (float)pingRange * ah * .5f;
-	
+
 		pingSampleLow = Com_Clamp(0.0f, ah * .5f, pingSampleLow);
 		pingSampleHigh = Com_Clamp(0.0f, ah * .5f, pingSampleHigh);
 
