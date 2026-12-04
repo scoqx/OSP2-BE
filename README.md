@@ -8,11 +8,13 @@
 <a href="https://t.me/q3_osp2"><img src="docs/readme/btn-telegram.svg" height="38" alt="Telegram"></a>
 <a href="https://discord.gg/wJg9gCc8n9"><img src="docs/readme/btn-discord.svg" height="38" alt="Discord"></a>
 
-### Quake III Arena, set up entirely from the menu.
+### The modern way to play Quake III Arena.
+
+Everything set up from the menu, on the servers where Quake 3 players actually are.
 
 </div>
 
-**OSP2-BE** is a Quake III Arena mod where everything is set up from the menu: no console, no config files. 470+ settings with search, plain-language descriptions and Basic/Advanced modes, a modern server browser and a demo browser with a built-in player. Plays on vanilla (baseq3), OSP and A51 servers with no server-side install. Actively developed: more than 60 updates in 2026 alone.
+**OSP2-BE** is the modern way to play Quake III Arena: a client mod where everything is set up from the menu, no console, no config files. 470+ settings with search, plain-language descriptions and Basic/Advanced modes, a modern server browser and a demo browser with a built-in player. Plays on vanilla (baseq3), OSP, A51 and freeze servers with no server-side install. Actively developed: more than 60 updates in 2026 alone.
 
 ---
 
@@ -65,7 +67,7 @@
 
 - **Crosshair editor with live preview.** Size, color, hit reaction, decoration, a separate crosshair for each weapon.
 - **Kill cam** from behind the killer or through their eyes.
-- **Smooth on more servers:** movement prediction for vanilla, Promode / CPM, Quake Live movement, OSDF-based mods, FPSClassico and q3msk; instant hits on unlagged servers; projectile lag compensation; player smoothing.
+- **Smooth on more servers:** movement prediction for vanilla, Promode / CPM, Quake Live movement, OSDF-based mods and q3msk; instant hits on unlagged servers; projectile lag compensation; player smoothing.
 - **Team play:** team task wheel and marks, teammates through walls, spawn points and teleporter exits for about 800 maps.
 - **Readability:** visual sounds (icons that show where a sound comes from), announcer subtitles, bright and colorable skins, separate colors for you, your team and enemies.
 - **Weapon and effect styles:** railgun trails, lightning beams, plasma and grenades, bright weapons and items, with a live effects preview.
@@ -84,7 +86,7 @@ Full list: [docs/FEATURES_EN.md](docs/FEATURES_EN.md).
 4. Put all the files into the `osp` folder inside your Quake 3 folder (create the folder if it is not there).
 5. Start the game with `+set fs_game osp`, or choose OSP in the Mods menu. Open **Settings**: everything else is there.
 
-For servers running other mods, put the same files into that mod's folder instead: `efreeze` for Q3Retro, `unfreeze` for FPSClassico.
+For servers running other mods, put the same files into that mod's folder instead: `efreeze` for Q3Retro, `unfreeze` for Unfreeze servers.
 
 On Windows, the [OSP2-BE Updater](https://osp2.q3a.space/assets/Updater%20OSP2-BE%20%28win%29.zip) checks your version and downloads the latest release for you.
 
@@ -105,22 +107,25 @@ Open **DEMOS** in the main menu, find the demo by date or name and play it. Duri
 **How do I find Quake 3 servers?**
 Open **PLAY**: the server browser lists Internet and LAN servers with search, filters and ping. Add the servers you like to Favourites; they appear as cards on the main screen.
 
+**Where do people play Quake 3 in 2026?**
+Mostly on vanilla (baseq3), OSP and freeze servers: about 63% of Quake III Arena play time in the week to 4 December 2026, according to [QuakeHub](https://quakehub.net/state-of-quake/quake-3). OSP2-BE works on all of them.
+
 **I want classic Quake 3. Should I play vanilla or the original OSP instead?**
 No. OSP2-BE keeps the vanilla Quake 3 physics and gameplay, and everything it adds on top is optional. Settings → Game → **BE features** turns all OSP2-BE extras off at once. Or keep the ones you like and switch the rest back to classic: classic HUD, classic medals, classic flags, old blood, old smoke, 3D items, default weapon effects.
 
 **Does the server need OSP2-BE?**
-No. OSP2-BE is a client mod: it works on vanilla Quake 3 servers (baseq3 and baseq3a), OSP servers and A51 servers without anything installed on the server. Server admins can also host with the OSP server code included in the package.
+No. OSP2-BE is a client mod: it works on vanilla Quake 3 servers (baseq3 and baseq3a), OSP servers, A51 servers and freeze servers (Unfreeze, Q3Retro) without anything installed on the server. Server admins can also host with the OSP server code included in the package.
 
-**How is OSP2-BE different from OSP, OSP2 and CPMA?**
+**How is OSP2-BE different from OSP and OSP2?**
 See the table below.
 
 ## OSP2-BE and other mods
 
-| | OSP (1.03a) | OSP2 (snems) | OSP2-BE | CPMA |
-| --- | --- | --- | --- | --- |
-| What it is | The classic competitive mod | Open-source remake of the OSP client | OSP2 continued, with a new menu and tools | A separate competitive mode |
-| Physics | Vanilla Q3 | Vanilla Q3 | Vanilla Q3 | Own (Promode) and vanilla |
-| Plays on | OSP servers | OSP servers | baseq3, baseq3a, OSP and A51 servers | CPMA servers |
+| | OSP (1.03a) | OSP2 (snems) | OSP2-BE |
+| --- | --- | --- | --- |
+| What it is | The classic competitive mod | Open-source remake of the OSP client | OSP2 continued, with a new menu and tools |
+| Physics | Vanilla Q3 | Vanilla Q3 | Vanilla Q3 |
+| Plays on | OSP servers | OSP servers | baseq3, baseq3a, OSP, A51 and freeze servers |
 
 What OSP2-BE adds on top of OSP2: the settings menu with search and descriptions, the demo browser and player, the new server browser, the crosshair editor with preview, the kill cam and the chat window.
 

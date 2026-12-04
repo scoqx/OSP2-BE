@@ -6,11 +6,11 @@
 
 Одна фраза, дословно везде (README, сайт, ModDB, GitHub About, описания видео):
 
-> OSP2-BE is a Quake III Arena mod where everything is set up from the menu: no console, no config files. 470+ settings with search, plain-language descriptions and Basic/Advanced modes, a modern server browser and a demo browser with a built-in player. Plays on vanilla (baseq3), OSP and A51 servers with no server-side install. Actively developed: more than 60 updates in 2026 alone.
+> OSP2-BE is the modern way to play Quake III Arena: a client mod where everything is set up from the menu, no console, no config files. 470+ settings with search, plain-language descriptions and Basic/Advanced modes, a modern server browser and a demo browser with a built-in player. Plays on vanilla (baseq3), OSP, A51 and freeze servers with no server-side install. Actively developed: more than 60 updates in 2026 alone.
 
 Короткая версия для GitHub About (до 350 символов):
 
-> Quake III Arena mod where everything is set up from the menu: no console, no config files. 470+ settings with search and descriptions, server browser, demo browser and player. Works on baseq3, OSP and A51 servers.
+> The modern way to play Quake III Arena. Everything set up from the menu: no console, no config files. 470+ settings with search and descriptions, server browser, demo browser and player. Works on baseq3, OSP, A51 and freeze servers.
 
 Правила:
 - Имя всегда `OSP2-BE`.
@@ -21,6 +21,7 @@
 
 | Файл | Куда |
 |---|---|
+| [analysis.md](analysis.md) | Анализ рынка Q3 и план позиционирования (2026-12) |
 | [moddb.md](moddb.md) | Описание страницы ModDB |
 | [reddit.md](reddit.md) | Пост-шоукейс для r/quake и r/arenashooters |
 | [steam-guide.md](steam-guide.md) | Гайд в Steam Community для Quake III Arena |

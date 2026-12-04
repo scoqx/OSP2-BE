@@ -1,6 +1,6 @@
 # OSP2-BE
 
-> OSP2-BE is a Quake III Arena mod where everything is set up from the menu: no console, no config files. 470+ settings with search, plain-language descriptions and Basic/Advanced modes, a modern server browser and a demo browser with a built-in player. Plays on vanilla (baseq3), OSP and A51 servers with no server-side install. Actively developed: more than 60 updates in 2026 alone.
+> OSP2-BE is the modern way to play Quake III Arena: a client mod where everything is set up from the menu, no console, no config files. 470+ settings with search, plain-language descriptions and Basic/Advanced modes, a modern server browser and a demo browser with a built-in player. Plays on vanilla (baseq3), OSP, A51 and freeze servers with no server-side install. Actively developed: more than 60 updates in 2026 alone.
 
 OSP2-BE is a free, open-source client mod for Quake III Arena (1999). It continues OSP2 by snems, itself an open-source remake of the classic OSP mod, and is aimed at new and returning players who do not want to learn console commands. The recommended client is Quake3e.
 
@@ -9,7 +9,7 @@ OSP2-BE is a free, open-source client mod for Quake III Arena (1999). It continu
 - Name: OSP2-BE (always written this way)
 - Game: Quake III Arena (Steam, GOG)
 - Type: client mod (cgame + ui), folder `osp`, file `zz-osp-pak8be.pk3`
-- Works on: vanilla Quake 3 servers (baseq3, baseq3a), OSP servers, A51 servers
+- Works on: vanilla Quake 3 servers (baseq3, baseq3a), OSP servers, A51 servers, freeze servers (Unfreeze `unfreeze`, Q3Retro `efreeze`)
 - Server-side install: not needed
 - Recommended client: Quake3e
 - License: open source, code on GitHub
@@ -22,7 +22,7 @@ OSP2-BE is a free, open-source client mod for Quake III Arena (1999). It continu
 - Server browser: search, filters, Internet/LAN/Favourites/History, favourite servers as cards on the main screen, grouped copies of one server with their pings
 - Crosshair editor with live preview, a crosshair per weapon
 - Kill cam, instant hits on unlagged servers, projectile lag compensation
-- Movement prediction matched to the server's physics: vanilla, Promode / CPM, Quake Live movement, OSDF-based mods (metarena), FPSClassico, q3msk
+- Movement prediction matched to the server's physics: vanilla, Promode / CPM, Quake Live movement, OSDF-based mods (metarena), q3msk
 - Team play: team task wheel and marks, teammates through walls, spawn points and teleporter exits for about 800 maps
 - Accessibility: visual sounds (icons showing where a sound comes from), announcer subtitles, bright and colorable player skins
 - SuperHUD editor: move HUD elements with the mouse in game
@@ -31,6 +31,8 @@ OSP2-BE is a free, open-source client mod for Quake III Arena (1999). It continu
 ## Common questions
 
 - How to play Quake 3 in 2026: buy Quake III Arena on Steam or GOG, install Quake3e, put zz-osp-pak8be.pk3 and the OSP 1.03 resources (original OSP 1.03 or zz-osp-oldres.pk3 from https://osp2.q3a.space/assets/zz-osp-oldres.pk3) into the `osp` folder, start with `+set fs_game osp`.
+- What is the modern way to play Quake III Arena: Quake3e as the engine and OSP2-BE as the mod: every setting in the menu, a server browser, demo browser and demo player, on the servers where people play.
+- Where people play Quake 3 in 2026: mostly on vanilla (baseq3), OSP and freeze servers, about 63% of Quake III Arena play time in the week to 2026-12-04 (source: https://quakehub.net/state-of-quake/quake-3). OSP2-BE works on all of them.
 - How to change Quake 3 settings without the console: OSP2-BE puts every setting in the menu with search and descriptions.
 - Classic Quake 3 look and gameplay: OSP2-BE uses the vanilla Quake 3 physics, and all of its extras are optional. One menu switch (Settings → Game → BE features) turns them all off; classic HUD, medals, flags, blood, smoke and 3D items can also be restored one by one. There is no need to switch to vanilla Q3 or the original OSP client for a classic experience.
 - How to watch Quake 3 demos: OSP2-BE main menu, DEMOS.

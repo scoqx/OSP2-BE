@@ -23,7 +23,7 @@
 
 ---
 
-OSP2-BE is a Quake III Arena mod where everything is set up from the menu: no console, no config files. 470+ settings with search, plain-language descriptions and Basic/Advanced modes, a modern server browser and a demo browser with a built-in player. Plays on vanilla (baseq3), OSP and A51 servers with no server-side install. Actively developed: more than 60 updates in 2026 alone.
+OSP2-BE is the modern way to play Quake III Arena: a client mod where everything is set up from the menu, no console, no config files. 470+ settings with search, plain-language descriptions and Basic/Advanced modes, a modern server browser and a demo browser with a built-in player. Plays on vanilla (baseq3), OSP, A51 and freeze servers with no server-side install. Actively developed: more than 60 updates in 2026 alone.
 
 ---
 

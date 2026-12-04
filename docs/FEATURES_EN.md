@@ -1,6 +1,6 @@
 # OSP2-BE features
 
-**OSP2-BE** is a Quake III Arena mod where everything is set up from the menu: no console, no config files. 470+ settings with search, plain-language descriptions and Basic/Advanced modes, a modern server browser and a demo browser with a built-in player. Plays on vanilla (baseq3), OSP and A51 servers with no server-side install. Actively developed: more than 60 updates in 2026 alone.
+**OSP2-BE** is the modern way to play Quake III Arena: a client mod where everything is set up from the menu, no console, no config files. 470+ settings with search, plain-language descriptions and Basic/Advanced modes, a modern server browser and a demo browser with a built-in player. Plays on vanilla (baseq3), OSP, A51 and freeze servers with no server-side install. Actively developed: more than 60 updates in 2026 alone.
 
 This page lists what you can do in OSP2-BE, following the sections of the in-game menu. Every item below is a setting or a screen of the menu: you never need to type a command, although the console and every cvar are still there for those who prefer them.
 
@@ -130,7 +130,7 @@ The new menu is on by default. From the main screen:
 
 OSP2-BE predicts movement and shots the way the server computes them, so the game feels right on servers with different physics:
 
-- **Movement prediction** for vanilla Quake 3, Promode / CPM, Quake Live movement, OSDF-based mods (metarena), FPSClassico and q3msk.
+- **Movement prediction** for vanilla Quake 3, Promode / CPM, Quake Live movement, OSDF-based mods (metarena) and q3msk.
 - **Instant hits** (hitscan prediction) on servers with unlagged: your hits and damage numbers show at once, without waiting a ping.
 - **Projectile lag compensation:** rockets and plasma are drawn where the server sees them.
 - **Knockback prediction** on ruthless servers: lightning gun pushes and your own rocket jumps without a delay.

@@ -5,7 +5,7 @@
 
 **Summary.** Поле только для текста, до 1000 символов. Оно же уходит в meta description, который видят поисковики:
 
-> Quake III Arena, set up entirely from the menu: no console, no config files. 470+ settings with search and descriptions, a modern server browser, a demo browser and a demo player. Works on vanilla (baseq3), OSP and A51 servers.
+> The modern way to play Quake III Arena. Everything set up from the menu: no console, no config files. 470+ settings with search and descriptions, a server browser, a demo browser and a demo player. Works on baseq3, OSP, A51 and freeze servers.
 
 **Description.** На ModDB визуальный редактор (TinyMCE), а не BBCode. Текст лежит в [moddb.html](moddb.html). Вставлять через кнопку «Source code» (`<>`) в редакторе.
 
