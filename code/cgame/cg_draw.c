@@ -2008,65 +2008,50 @@ static float CG_DrawDisconnect(float pos)
 
 #define LAGOMETER_GRAPH_MAX_COLUMNS 64
 
-/*
-==============
-CG_DrawLagometerGraphsInRect
+static void CG_DrawLagometerDelimiters(float ax, float ay, float aw, float ah, float vscale) {
+	const vec4_t stripLightColor = {1.0, 1.0, 1.0, 0.5};
+	const vec4_t stripDarkColor = {0.0, 0.0, 0.0, 0.5};
+	float strip = 0;
 
-Frame + snapshot graphs inside an already-adjusted rect (ax, ay, aw, ah).
-Caps DrawStretchPic count at LAGOMETER_GRAPH_MAX_COLUMNS by merging pixels (step-wide bars).
-==============
-*/
-void CG_DrawLagometerGraphsInRect(float ax, float ay, float aw, float ah)
-{
+	if (cg_lagometerDelimiterStep.value * vscale <= 4.0) return;
+
+	trap_R_SetColor(stripLightColor);
+
+	while (strip * vscale < ah * 0.5f) {
+		trap_R_DrawStretchPic(ax, ay + ah - strip * vscale, aw, 1.0, 0.f, 0.f, 0.f, 0.f, cgs.media.whiteShader);
+
+		strip += cg_lagometerDelimiterStep.value;
+	}
+
+	strip = 0.0f;
+	trap_R_SetColor(stripDarkColor);
+
+	while (strip * vscale < ah * 0.5f) {
+		trap_R_DrawStretchPic(ax, ay + ah - strip * vscale - 1.0, aw, 1.0, 0.f, 0.f, 0.f, 0.f, cgs.media.whiteShader);
+
+		strip += cg_lagometerDelimiterStep.value;
+	}
+}
+
+static void CG_DrawLagometerFrameSamples(float step, int graphW, int pixelSlots, float range, float mid, float ax, float aw, float vscale) {
 	int     a;
 	int     i;
-	int     color;
-	int     pixelSlots;
-	int     graphW;
-	int     step;
 	int     sampleOff;
-	int     frameCount;
-	int     snapshotCount;
-	float   v;
-	float   mid;
-	float   range;
-	float   vscale;
 	float   barX;
 	float   barW;
+	float   v;
+	int     color;
 	float   colYellow[4];
 	float   colBlue[4];
 	float   colGreen[4];
 	float   colRed[4];
 
-	if (aw <= 0.0f || ah <= 0.0f)
-	{
-		return;
-	}
-
-	pixelSlots = (int)aw;
-	if ((float)pixelSlots < aw)
-	{
-		pixelSlots++;
-	}
-
-	graphW = pixelSlots;
-	step = 1;
-	if (graphW > LAGOMETER_GRAPH_MAX_COLUMNS)
-	{
-		step = (graphW + LAGOMETER_GRAPH_MAX_COLUMNS - 1) / LAGOMETER_GRAPH_MAX_COLUMNS;
-		graphW = (graphW + step - 1) / step;
-	}
+	color = 0;
 
 	Vector4Copy(g_color_table[ColorIndex(COLOR_YELLOW)], colYellow);
 	Vector4Copy(g_color_table[ColorIndex(COLOR_BLUE)], colBlue);
 	Vector4Copy(g_color_table[ColorIndex(COLOR_GREEN)], colGreen);
 	Vector4Copy(g_color_table[ColorIndex(COLOR_RED)], colRed);
-
-	color = -1;
-	frameCount = lagometer.frameCount;
-	range = ah / 3.0f;
-	mid = ay + range;
-	vscale = range / MAX_LAGOMETER_RANGE;
 
 	for (a = 0; a < graphW; a++)
 	{
@@ -2075,7 +2060,7 @@ void CG_DrawLagometerGraphsInRect(float ax, float ay, float aw, float ah)
 		{
 			continue;
 		}
-		barW = (float)step;
+		barW = step;
 		barX = ax + aw - (float)sampleOff - barW;
 		if (barX < ax)
 		{
@@ -2087,7 +2072,7 @@ void CG_DrawLagometerGraphsInRect(float ax, float ay, float aw, float ah)
 			continue;
 		}
 
-		i = (frameCount - 1 - sampleOff) & (LAG_SAMPLES - 1);
+		i = (lagometer.frameCount - 1 - sampleOff) & (LAG_SAMPLES - 1);
 		v = (float)lagometer.frameSamples[i] * vscale;
 		if (v > 0.0f)
 		{
@@ -2117,10 +2102,27 @@ void CG_DrawLagometerGraphsInRect(float ax, float ay, float aw, float ah)
 			trap_R_DrawStretchPic(barX, mid, barW, v, 0, 0, 0, 0, cgs.media.whiteShader);
 		}
 	}
+}
 
-	snapshotCount = lagometer.snapshotCount;
-	range = ah * 0.5f;
-	vscale = range / MAX_LAGOMETER_PING;
+static void CG_DrawLagometerSnapshotSamples(float step, int graphW, int pixelSlots, float range, float ax, float ay, float aw, float ah, float vscale) {
+	int     a;
+	int     i;
+	int     sampleOff;
+	float   barX;
+	float   v;
+	float   barW;
+	int     color;
+	float   colYellow[4];
+	float   colBlue[4];
+	float   colGreen[4];
+	float   colRed[4];
+
+	color = 0;
+
+	Vector4Copy(g_color_table[ColorIndex(COLOR_YELLOW)], colYellow);
+	Vector4Copy(g_color_table[ColorIndex(COLOR_BLUE)], colBlue);
+	Vector4Copy(g_color_table[ColorIndex(COLOR_GREEN)], colGreen);
+	Vector4Copy(g_color_table[ColorIndex(COLOR_RED)], colRed);
 
 	for (a = 0; a < graphW; a++)
 	{
@@ -2141,7 +2143,7 @@ void CG_DrawLagometerGraphsInRect(float ax, float ay, float aw, float ah)
 			continue;
 		}
 
-		i = (snapshotCount - 1 - sampleOff) & (LAG_SAMPLES - 1);
+		i = (lagometer.snapshotCount - 1 - sampleOff) & (LAG_SAMPLES - 1);
 		v = (float)lagometer.snapshotSamples[i];
 		if (v > 0.0f)
 		{
@@ -2175,7 +2177,114 @@ void CG_DrawLagometerGraphsInRect(float ax, float ay, float aw, float ah)
 				color = 4;
 				trap_R_SetColor(colRed);
 			}
-			trap_R_DrawStretchPic(barX, ay + ah - range, barW, range, 0, 0, 0, 0, cgs.media.whiteShader);
+			trap_R_DrawStretchPic(barX, ay + ah - range, barW, -v, 0, 0, 0, 0, cgs.media.whiteShader);
+		}
+	}
+
+	CG_DrawLagometerDelimiters(ax, ay, aw, ah, vscale);
+}
+
+static int CG_LagometerPingRange() {
+	int i;
+	int maxValue = 0;
+
+	if (cg_lagometerPingRange.integer > 0) {
+		return cg_lagometerPingRange.integer;
+	}
+
+	return lagometer.sortedSnapshotSamples[(int)((float)(LAG_SAMPLES - 1) * 0.98f)] + 16;
+}
+
+static void CG_DrawLagometerPingDistribution(float ax, float ay, float aw, float ah, qboolean shape) {
+	const float colorLow[4] = {0.1, 1.0, 0.4, 1.0};
+	const float colorHigh[4] = {0.1, 0.4, 1.0, 0.5};
+	int x = 0;
+	int width = (int)aw;
+	int minPing = shape ? lagometer.sortedSnapshotSamples[(int)((float)(LAG_SAMPLES - 1) * 0.01f)] : 0;
+	int pingRange = CG_LagometerPingRange() - minPing;
+
+	for (x = 0; x < width; ++x) {
+		float pingSample = (float)x / (float)width * (float)(LAG_SAMPLES - 1) * 0.96 + (float)(LAG_SAMPLES - 1) * 0.02;
+		int pingSampleIndexLow = (int)pingSample;
+		int pingSampleIndexHigh = (int)pingSample + 1;
+
+		float pingSampleLow = (float)(lagometer.sortedSnapshotSamples[pingSampleIndexLow] - minPing) / (float)pingRange * ah * .5f;
+		float pingSampleHigh = (float)(lagometer.sortedSnapshotSamples[pingSampleIndexHigh] - minPing) / (float)pingRange * ah * .5f;
+	
+		pingSampleLow = Com_Clamp(0.0f, ah * .5f, pingSampleLow);
+		pingSampleHigh = Com_Clamp(0.0f, ah * .5f, pingSampleHigh);
+
+		trap_R_SetColor(colorHigh);
+		trap_R_DrawStretchPic(ax + x, ay + ah - pingSampleHigh, 1.0f, pingSampleHigh, 0.f, 0.f, 0.f, 0.f, cgs.media.whiteShader);
+
+		trap_R_SetColor(colorLow);
+		trap_R_DrawStretchPic(ax + x, ay + ah - pingSampleLow, 1.0f, pingSampleLow, 0.f, 0.f, 0.f, 0.f, cgs.media.whiteShader);
+	}
+
+	CG_DrawLagometerDelimiters(ax, ay, aw, ah, ah / (float)pingRange * .5f);
+}
+
+/*
+==============
+CG_DrawLagometerGraphsInRect
+
+Frame + snapshot graphs inside an already-adjusted rect (ax, ay, aw, ah).
+Caps DrawStretchPic count at LAGOMETER_GRAPH_MAX_COLUMNS by merging pixels (step-wide bars).
+==============
+*/
+void CG_DrawLagometerGraphsInRect(float ax, float ay, float aw, float ah)
+{
+	int     i;
+	int     pixelSlots;
+	int     graphW;
+	int     step;
+	float   mid;
+	float   range;
+	float   vscale;
+
+	if (aw <= 0.0f || ah <= 0.0f)
+	{
+		return;
+	}
+
+	pixelSlots = (int)aw;
+	if ((float)pixelSlots < aw)
+	{
+		pixelSlots++;
+	}
+
+	graphW = pixelSlots;
+	step = 1;
+	if (graphW > LAGOMETER_GRAPH_MAX_COLUMNS)
+	{
+		step = (graphW + LAGOMETER_GRAPH_MAX_COLUMNS - 1) / LAGOMETER_GRAPH_MAX_COLUMNS;
+		graphW = (graphW + step - 1) / step;
+	}
+
+	range = ah / 3.0f;
+	mid = ay + range;
+	vscale = range / MAX_LAGOMETER_RANGE;
+
+	CG_DrawLagometerFrameSamples(step, graphW, pixelSlots, range, mid, ax, aw, vscale);
+
+	range = ah * 0.5f;
+
+	switch (cg_lagometerTab.integer) {
+		case 0: {
+			vscale = range / CG_LagometerPingRange();
+
+			CG_DrawLagometerSnapshotSamples(step, graphW, pixelSlots, range, ax, ay, aw, ah, vscale);
+			break;
+		}
+
+		case 1: {
+			CG_DrawLagometerPingDistribution(ax, ay, aw, ah, qfalse);
+			break;
+		}
+
+		case 2: {
+			CG_DrawLagometerPingDistribution(ax, ay, aw, ah, qtrue);
+			break;
 		}
 	}
 

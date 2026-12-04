@@ -100,6 +100,8 @@ static cvarDescriptionTable_t cvarDescriptionTable[] =
 	{ "cg_simpleItems", "Sets the display of items\n  ^20^7 - 3D animated\n  ^21^7 - items drawn as sprites\n  ^22^7 - sprites are slightly raised" },
 	{ "cg_marks", "Shows weapon impact marks on walls and floors. Set ^20^7 to disable." },
 	{ "cg_lagometer", "Draws the \"lag\" a player feels (network and rendering) in real time\n  ^20^7 - disabled\n  ^21^7 - Show in right bottom\n  ^22^7 - Show in right top" },
+	{ "cg_lagometerPingRange", "Lagometer ping range. ^3Use non-positive values for auto-adjustment.^7 Quake's default is ^5900^7." },
+	{ "cg_lagometerTab", "Displays different tabs for deeper analysis. Valid values:\n ^10^7 - ^3default^7 plain ping\n ^11^7 - ping distribution" },
 	{ "cg_railTrailTime", "Railgun trail display duration - milliseconds." },
 	{ "cg_gunX", "Adjust the first-person weapon's forward/backward position." },
 	{ "cg_gunY", "Adjust the first-person weapon's horizontal position." },
