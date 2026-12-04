@@ -1214,13 +1214,17 @@ SuperHUD:
 + Bright weapons/items/flash colors and killcam font in menu settings
 + Changed settings marked with a dot
 
-03.12.2026 be v1.11b
+03.12.2026 be v1.11b1
 + Demo player rewind feature
 * Some default cvars values has been changed
 + Added /black skin for Crash and Doom
 * UI various visual improvements
 + Server respawn camera fix
++ Demoplayer fix
+
+04.12.2026 be v1.11b2
 + Snow flakes lit by the dynamic lights of the game, as the world is
 + Snow flakes moved by projectiles: wake (cg_snowTurbulenceRocket, cg_snowTurbulencePlasma)
 + Snow explosion wave: radius, force, its gradient and time (cg_snowExplosionRadius, cg_snowExplosionForce, cg_snowExplosionGradient, cg_snowExplosionTime)
 + Snow light scale of its own, in place of r_dlightScale (r_snowDlightScale)
+

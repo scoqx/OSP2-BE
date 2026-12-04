@@ -42,6 +42,7 @@ Everything is static: the QVM stack is small and nothing is allocated.
 #define BDR_POOL_BYTES         CG_SHARED_BUFFER_BYTES   /* cg_sharedBuffer, the killcam's outside demos */
 #define BDR_KEY_FRAMES         2        /* the last frames kept with a keyframe */
 #define BDR_INDEX_BUDGET       2        /* ms a frame for the index */
+#define BDR_HURRY_BUDGET       10       /* ms a frame while a seek waits for it */
 #define BDR_MAX_DECODE_MS      60000    /* past the last keyframe of an unfinished index */
 
 typedef struct
@@ -105,6 +106,8 @@ static int           bdr_keyInterval;
 static int           bdr_nextKeyTime;
 static qboolean      bdr_indexRunning;
 static qboolean      bdr_indexDone;
+static int           bdr_indexedTime;    /* server time of the last frame the index has read */
+static qboolean      bdr_hurry;
 static char          bdr_path[MAX_QPATH * 4];
 
 static gameState_t   bdr_tmpGs;
@@ -948,6 +951,7 @@ void CG_DemoRewind_Begin(const char* path)
 	bdr_nextKeyTime = 0;
 	bdr_indexRunning = qtrue;
 	bdr_indexDone = qfalse;
+	bdr_indexedTime = 0;
 }
 
 void CG_DemoRewind_IndexTick(void)
@@ -968,8 +972,12 @@ void CG_DemoRewind_IndexTick(void)
 			bdr_indexDone = qtrue;
 			return;
 		}
+		if (bdr_index.newFrame >= 0)
+		{
+			bdr_indexedTime = bdr_index.frames[bdr_index.newFrame & BDR_PACKET_MASK].serverTime;
+		}
 		BDR_IndexKeyframe();
-		if ((++blocks & 7) == 0 && trap_Milliseconds() - start >= BDR_INDEX_BUDGET)
+		if ((++blocks & 7) == 0 && trap_Milliseconds() - start >= (bdr_hurry ? BDR_HURRY_BUDGET : BDR_INDEX_BUDGET))
 		{
 			return;
 		}
@@ -982,6 +990,8 @@ void CG_DemoRewind_Stop(void)
 	BDR_Close(&bdr_play);
 	bdr_indexRunning = qfalse;
 	bdr_indexDone = qfalse;
+	bdr_indexedTime = 0;
+	bdr_hurry = qfalse;
 	bdr_numKeys = 0;
 	bdr_poolUsed = 0;
 	bdr_path[0] = 0;
@@ -993,6 +1003,38 @@ void CG_DemoRewind_Stop(void)
 qboolean CG_DemoRewind_CanSeek(int serverTime)
 {
 	return bdr_path[0] && BDR_FindKey(serverTime) ? qtrue : qfalse;
+}
+
+/* the index is on its way: started, or waiting for the timeline scan */
+qboolean CG_DemoRewind_Indexing(void)
+{
+	return bdr_path[0] && !bdr_indexDone ? qtrue : qfalse;
+}
+
+/* the index has read the demo up to this server time, 0 nothing yet */
+int CG_DemoRewind_IndexedTime(void)
+{
+	return bdr_indexedTime;
+}
+
+/* 0..1 of the file the index has read */
+float CG_DemoRewind_IndexProgress(void)
+{
+	if (bdr_indexDone)
+	{
+		return 1.0f;
+	}
+	if (!bdr_indexRunning || bdr_index.fileSize <= 0)
+	{
+		return 0.0f;
+	}
+	return (float)bdr_index.offset / (float)bdr_index.fileSize;
+}
+
+/* a seek waits for the index: more time a frame for it */
+void CG_DemoRewind_Hurry(qboolean on)
+{
+	bdr_hurry = on;
 }
 
 qboolean CG_DemoRewind_Active(void)
