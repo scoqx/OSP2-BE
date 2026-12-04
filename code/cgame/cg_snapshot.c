@@ -364,6 +364,58 @@ static void CG_SetNextSnap(snapshot_t* snap)
 
 /*
 ========================
+CG_AddSampleToSortedSnapshotRingBuffer
+
+Implements adding value to a sorted ring buffer. The purpose is to optimize perfomance,
+as sorting lagometer.snapshotSamples every frame is quite expensive and may be slow
+on machines of early 2000's.
+========================
+*/
+static void CG_AddSampleToSortedSnapshotRingBuffer(int oldValue, int newValue) {
+	int oldValueIndex;
+	int i;
+
+	if (lagometer.snapshotCount == 0) {
+		Com_Memset(&lagometer.sortedSnapshotSamples, 0, sizeof(lagometer.sortedSnapshotSamples));
+
+		if (newValue > 0) {
+			lagometer.sortedSnapshotSamples[LAG_SAMPLES - 1] = newValue;
+		} else {
+			lagometer.sortedSnapshotSamples[0] = newValue;
+		}
+
+		return;
+	}
+
+	if (newValue == oldValue) return;
+
+	for (oldValueIndex = 0; oldValueIndex < LAG_SAMPLES; ++oldValueIndex) {
+		if (lagometer.sortedSnapshotSamples[oldValueIndex] == oldValue) break;
+	}
+
+	if (oldValue < newValue) {
+		for (i = oldValueIndex; i + 1 < LAG_SAMPLES; ++i) {
+			if (lagometer.sortedSnapshotSamples[i + 1] >= newValue) break;
+
+			lagometer.sortedSnapshotSamples[i] = lagometer.sortedSnapshotSamples[i + 1];
+		}
+
+		if (lagometer.sortedSnapshotSamples[LAG_SAMPLES - 1] < newValue) i = LAG_SAMPLES - 1;
+	} else {
+		for (i = oldValueIndex; i > 0; --i) {
+			if (lagometer.sortedSnapshotSamples[i - 1] <= newValue) break;
+
+			lagometer.sortedSnapshotSamples[i] = lagometer.sortedSnapshotSamples[i - 1];
+		}
+
+		if (lagometer.sortedSnapshotSamples[0] > newValue) i = 0;
+	}
+
+	lagometer.sortedSnapshotSamples[i] = newValue;
+}
+
+/*
+========================
 CG_ReadNextSnapshot
 
 This is the only place new snapshots are requested
@@ -397,14 +449,25 @@ qboolean CG_ReadEngineSnapshot(snapshot_t* dest)
 			cgs.osp.pingMs += dest->ping;
 			cgs.osp.pingMs /= cgs.osp.pingCount;
 
+			CG_AddSampleToSortedSnapshotRingBuffer(
+				lagometer.snapshotSamples[lagometer.snapshotCount & (LAG_SAMPLES - 1)],
+				dest->ping
+			);
+
 			lagometer.snapshotSamples[lagometer.snapshotCount & (LAG_SAMPLES - 1)] = dest->ping;
 			lagometer.snapshotFlags[lagometer.snapshotCount & (LAG_SAMPLES - 1)] = dest->snapFlags;
+
 			lagometer.snapshotCount++;
 			return qtrue;
 		}
 
+		CG_AddSampleToSortedSnapshotRingBuffer(
+			lagometer.snapshotSamples[lagometer.snapshotCount & (LAG_SAMPLES - 1)],
+			-256
+		);
+
 		// dropped packet: snapshot never arrived or too old
-		lagometer.snapshotSamples[lagometer.snapshotCount & (LAG_SAMPLES - 1)] = -1;
+		lagometer.snapshotSamples[lagometer.snapshotCount & (LAG_SAMPLES - 1)] = -256;
 		lagometer.snapshotCount++;
 	}
 

@@ -2255,6 +2255,9 @@ extern vmCvar_t           cg_brassTime;
 extern vmCvar_t           cg_simpleItems;
 extern vmCvar_t           cg_addMarks;
 extern vmCvar_t           cg_lagometer;
+extern vmCvar_t           cg_lagometerPingRange;
+extern vmCvar_t           cg_lagometerDelimiterStep;
+extern vmCvar_t           cg_lagometerTab;
 extern vmCvar_t           cg_railTrailTime;
 extern vmCvar_t           cg_gun_x;
 extern vmCvar_t           cg_gun_y;
@@ -3183,7 +3186,7 @@ void CG_OSPDraw3DModel(float x, float y, float w, float h, qhandle_t model, qhan
 void CG_DrawWeaponStatsWrapper(void);
 
 #define LAG_SAMPLES     1024
-#define MAX_LAGOMETER_PING  900
+#define MAX_LAGOMETER_PING  200
 #define MAX_LAGOMETER_RANGE 300
 
 typedef struct
@@ -3192,6 +3195,7 @@ typedef struct
 	int     frameCount;
 	int     snapshotFlags[LAG_SAMPLES];
 	int     snapshotSamples[LAG_SAMPLES];
+	int     sortedSnapshotSamples[LAG_SAMPLES];
 	int     snapshotCount;
 } lagometer_t;
 
