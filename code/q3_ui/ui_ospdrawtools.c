@@ -2129,6 +2129,12 @@ void UI_OSPDrawStringNew(float x, float y, const char* string, const vec4_t setC
 		VectorCopy(shadowColor, shadowCol);
 		shadowFade = shadowColor[3];
 		shadowCol[3] = shadowFade;
+		/* the shadow fades with the text: a half-faded string has a half-faded shadow,
+		   not a solid one (also before the first color code of the string) */
+		if (setColor && shadowCol[3] > setColor[3])
+		{
+			shadowCol[3] = setColor[3];
+		}
 	}
 	else
 	{

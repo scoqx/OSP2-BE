@@ -459,11 +459,16 @@ typedef struct
 	qboolean         inverted;   /* a set bit hides its option: all are checked until some are unchecked */
 	qboolean         (*forced)(void);   /* NULL, or qtrue: on whatever the value is (another cvar does it); the
 	                                       caller handles the box turned off */
+	const char*      allName;    /* inverted, UIK_CvarFlagsDropdown: the field text when all are checked,
+	                                NULL - "All" */
 } uikFlagSet_t;
 
 /* filter: a field with the chosen options that opens their list; right click: 0.
    The set is a plain one (base, active 0), its first option may be "All" (bit 0). */
 void     UIK_InlineCvarFilter(const char* cvar, const uikFlagSet_t* set, float x, float y, float w);
+/* UIK_CvarDropdown look with a checkbox list of the set; right click: 0.
+   Inverted set: all checked by default (0), the field says allName while all are. */
+void     UIK_CvarFlagsDropdown(const char* cvar, const uikFlagSet_t* set, const uikRect_t* r);
 /* field with the value of the cvar, a click opens the list; qtrue when it was changed */
 qboolean UIK_CvarDropdown(const char* cvar, const char* const* values, const char* const* names, int count,
                           const uikRect_t* r);

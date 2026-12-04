@@ -99,6 +99,7 @@ UI_CVAR(ui_demoCard, "ui_demoCard", "1", CVAR_ARCHIVE)
 UI_CVAR(ui_demoScan, "ui_demoScan", "1", CVAR_ARCHIVE)
 UI_CVAR(ui_demoSort, "ui_demoSort", "3", CVAR_ARCHIVE)
 UI_CVAR(ui_demoDateFilter, "ui_demoDateFilter", "0", CVAR_ARCHIVE)
+UI_CVAR(ui_demoSource, "ui_demoSource", "0", CVAR_ARCHIVE)
 UI_CVAR(ui_beDemo, "ui_beDemo", "", CVAR_TEMP | CVAR_NOTABCOMPLETE)
 
 

@@ -561,6 +561,7 @@ static const beuiCvarDesc_t beui_cvarDescs[] =
 	{ "ui_demoDateFilter", "New menu, DEMOS: show only the demos of a period, by the date in the demo name." },
 	{ "ui_demoScan", "New menu, DEMOS: read the selected demo in the background to fill its card." },
 	{ "ui_demoSort", "DEMOS: sort of the demo list. By date the demos are split by day; the date is taken from the demo name as XQ3E writes it." },
+	{ "ui_demoSource", "New menu, DEMOS: hide demos by the server in the demo name, bit mask: ^21^7 internet, ^22^7 localhost. ^20^7 - all shown" },
 	{ "ui_favouriteServerBgColor", "Background color for the main menu favourite server panel. Clear cvar to disable background." },
 	{ "ui_favouriteServerBgOpaque", "Background opacity for the main menu favourite server panel. Requires ^3ui_favouriteServerBgColor^7." },
 	{ "ui_favouriteServerFont", "Font for the main menu favourite server panel. Font index; use ^3/fonts^7 to list available fonts." },

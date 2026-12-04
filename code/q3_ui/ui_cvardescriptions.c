@@ -34,6 +34,7 @@ static uiCvarDescriptionTable_t uiCvarDescriptionTable[] =
 	{ "ui_demoScan", "New menu, DEMOS: read the selected demo in the background to fill its card.\n  ^20^7 - off: only the file name and size\n  ^21^7 - on" },
 	{ "ui_demoSort", "DEMOS: sort of the demo list. By date the demos are split by day; the date is taken from the demo name as XQ3E writes it.\n  ^20^7 - unsorted\n  ^21^7 - name A-Z\n  ^22^7 - name Z-A\n  ^23^7 - newest first\n  ^24^7 - oldest first" },
 	{ "ui_demoDateFilter", "New menu, DEMOS: show only the demos of a period, by the date in the demo name.\n  ^20^7 - all demos\n  ^21^7 - today\n  ^22^7 - yesterday\n  ^23^7 - last 7 days\n  ^24^7 - last 30 days" },
+	{ "ui_demoSource", "New menu, DEMOS: hide demos by the server in the demo name, bit mask.\n  ^20^7 - all shown\n  ^21^7 - hide internet demos (without localhost)\n  ^22^7 - hide localhost demos (the local game)" },
 	{ "be_newMenu", "Menu system. Applies after ^3vid_restart^7.\n  ^20^7 - classic menu\n  ^21^7 - BE new menu (preview)" },
 	{ "be_newMenuFont", "Font of the BE new menu. Font index; use ^3/fonts^7 to list available fonts." },
 	{ "be_menuOverrides", "New menu: keep settings changed in the menu over ^3autoexec.cfg^7. Changed settings are saved to ^3beconfigs/menu.cfg^7 and executed on every menu start.\n  ^20^7 - off\n  ^21^7 - on" },

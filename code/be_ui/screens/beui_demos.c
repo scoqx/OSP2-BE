@@ -21,6 +21,11 @@ that day. Filter (ui_demoDateFilter): 0 all, 1 today, 2 yesterday, 3 last 7
 days, 4 last 30 days; a range picked in the calendar (Range) is kept only
 while the game runs.
 
+Servers (ui_demoSource): bits of the hidden ones, 0 all; 1 hides internet
+demos (no "localhost" in the name), 2 hides localhost ones. The server is taken
+from the demo name too:
+  Dec-02-2026_16.22.37-localhost-bloodister.dm_68
+
 Kept from the classic menu (ui_demo2.c):
   - folders, ".." and Backspace go up; the position in each folder level is
     remembered while going down and back up;
@@ -71,6 +76,11 @@ cards are cached while the menu runs.
 #define BDM_FILTER_RANGE   5
 #define BDM_FILTER_PRESETS 5
 
+/* ui_demoSource: bits of the hidden servers, 0 all shown */
+#define BDM_SOURCE_NET     1
+#define BDM_SOURCE_LOCAL   2
+#define BDM_SOURCE_BITS    (BDM_SOURCE_NET | BDM_SOURCE_LOCAL)
+
 #define BDM_NO_DAY         (-1)
 
 int UI_cstricmp(const char* src, const char* dst);   /* ui_demo2.c */
@@ -95,6 +105,7 @@ typedef struct
 	int             numDemos;          /* demos in the folder */
 	int             numDemosShown;
 	int             sort;              /* BDM_SORT_* */
+	int             source;            /* hidden BDM_SOURCE_* bits, 0 all shown */
 	int             today;             /* day number of today */
 	qboolean        dateColDirty;      /* list changed: measure the Date column again */
 	int             sizeFor;           /* entry index the size below is for */
@@ -487,6 +498,22 @@ static void BDM_AddDayRows(void)
 	}
 }
 
+/* "localhost" as a whole part of the name: "-localhost-", "localhost-", "-localhost." */
+static qboolean BDM_IsLocal(const beuiDemoEntry_t* e)
+{
+	const char* s = e->name;
+
+	while ((s = Q_stristr(s, "localhost")) != NULL)
+	{
+		if ((s == e->name || s[-1] == '-' || s[-1] == '_') && (s[9] == '-' || s[9] == '_' || s[9] == '.'))
+		{
+			return qtrue;
+		}
+		s += 9;
+	}
+	return qfalse;
+}
+
 static void BDM_FillList(void)
 {
 	char     clean[256];
@@ -508,6 +535,10 @@ static void BDM_FillList(void)
 		{
 			bdm.numDemos++;
 			if (byDays && (e->day == BDM_NO_DAY || e->day < from || e->day > to))
+			{
+				continue;
+			}
+			if (bdm.source & (BDM_IsLocal(e) ? BDM_SOURCE_LOCAL : BDM_SOURCE_NET))
 			{
 				continue;
 			}
@@ -1862,15 +1893,22 @@ static int BDM_CvarFilter(void)
 	return (f < BDM_FILTER_ALL || f >= BDM_FILTER_PRESETS) ? BDM_FILTER_ALL : f;
 }
 
-/* the sort or the filter preset was changed outside (dropdown, settings): list again */
+static int BDM_CvarSource(void)
+{
+	return (int)trap_Cvar_VariableValue("ui_demoSource") & BDM_SOURCE_BITS;
+}
+
+/* the sort, the filter preset or the servers were changed outside (dropdown, settings): list again */
 static void BDM_SyncCvars(void)
 {
 	const int s = BDM_CvarSort();
 	const int f = BDM_CvarFilter();
+	const int src = BDM_CvarSource();
 
-	if (s != bdm.sort || (bdm_filter != BDM_FILTER_RANGE && f != bdm_filter))
+	if (s != bdm.sort || src != bdm.source || (bdm_filter != BDM_FILTER_RANGE && f != bdm_filter))
 	{
 		bdm.sort = s;
+		bdm.source = src;
 		if (bdm_filter != BDM_FILTER_RANGE)
 		{
 			bdm_filter = f;
@@ -1885,6 +1923,7 @@ static void BDM_Init(void)
 {
 	memset(&bdm, 0, sizeof(bdm));
 	bdm.sort = BDM_CvarSort();
+	bdm.source = BDM_CvarSource();
 	if (bdm_filter < 0)
 	{
 		char  last[256];
@@ -1934,9 +1973,20 @@ static void BDM_Shutdown(void)
 }
 
 /*
-Row under the search: date chips on the left, sort on the right.
+Row under the search: date chips on the left, servers and sort on the right.
 Returns qtrue when the calendar was opened (the rest of the frame is skipped).
 */
+static const uikFlag_t bdm_sources[] =
+{
+	{ BDM_SOURCE_NET, "Internet", 0 },
+	{ BDM_SOURCE_LOCAL, "Localhost", 0 },
+};
+/* inverted: a set bit hides those demos, both checked by default */
+static const uikFlagSet_t bdm_sourceSet =
+{
+	bdm_sources, ARRAY_LEN(bdm_sources), 0, 0, 0, 0, 0, 0, qtrue, NULL, "All servers"
+};
+
 static qboolean BDM_DrawFilterRow(float x0, float x1, float y)
 {
 	static const char* const presets[BDM_FILTER_PRESETS] = { "All", "Today", "Yesterday", "7 days", "30 days" };
@@ -2011,6 +2061,15 @@ static qboolean BDM_DrawFilterRow(float x0, float x1, float y)
 	{
 		UIK_Text(r.x - 6.0f, y + 7.0f, "Sort", UIK_TEXT_SMALL, uik_theme.textDim, UIK_ALIGN_RIGHT | UIK_VCENTER);
 		UIK_CvarDropdown("ui_demoSort", sortValues, sortNames, ARRAY_LEN(sortValues), &r);
+
+		/* servers filter, left of Sort */
+		r.w = 100.0f;
+		r.x -= UIK_TextWidth("Sort", UIK_TEXT_SMALL) + 12.0f + r.w;
+		if (r.x > x + w + 12.0f)
+		{
+			UIK_CvarFlagsDropdown("ui_demoSource", &bdm_sourceSet, &r);
+			UIK_TooltipArea(&r, "Demos of internet servers and of the local game (localhost). Right click: all servers.");
+		}
 	}
 	UIK_PopId();
 	return qfalse;
@@ -2153,7 +2212,10 @@ static void BDM_Draw(void)
 	{
 		UIK_Text((r.x + r.x + r.w) * 0.5f, r.y + 40.0f,
 		         bdm.search[0] ? "No demos matching your search" :
-		         bdm_filter != BDM_FILTER_ALL && bdm.numDemos ? "No demos in this period" : "No demos found",
+		         bdm_filter != BDM_FILTER_ALL && bdm.numDemos ? "No demos in this period" :
+		         bdm.source == BDM_SOURCE_NET && bdm.numDemos ? "No localhost demos" :
+		         bdm.source == BDM_SOURCE_LOCAL && bdm.numDemos ? "No internet demos" :
+		         bdm.source && bdm.numDemos ? "All servers are filtered out" : "No demos found",
 		         UIK_TEXT_NORMAL, uik_theme.textDim, UIK_ALIGN_CENTER | UIK_VCENTER);
 	}
 

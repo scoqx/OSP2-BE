@@ -261,7 +261,7 @@ static cvarDescriptionTable_t cvarDescriptionTable[] =
 	{ "cg_enemyFrozenColor", "Set enemy frozen color.\n  \"^2color^7\" - color name, digit, hex, T or E (team/enemy)" },
 	{ "cg_enemyModelColorsUnique", "Set a unique color for the enemy mode. Bitmask:\n  ^20^7 - disabled\n  ^21^7 - head\n  ^22^7 - torso\n  ^24^7 - legs" },
 	{ "cg_teamFrozenFoe", "Show snowflake icon for frozen players in freezeTag mode. Set ^20^7 to draw default foe." },
-	{ "cg_snow", "World snow. ^20^7 - off, ^21^7..^24^7 - amount (2048 flakes per step). No snow indoors. Applies after vid_restart or map change." },
+	{ "cg_snow", "World snow. ^20^7 - off, ^21^7..^24^7 - how much snow, from 1 (light) to 4 (heavy). No snow indoors. Applies after vid_restart or map change." },
 	{ "cg_chatEnable", "Console chat message display mode: ^20^7 - off\n  ^21^7 - global messages enabled\n  ^22^7 - team messages enabled\n  ^23^7 - global and team messages enabled" },
 	{ "cg_shudChatEnable", "SuperHUD chat message display mode: ^20^7 - off\n  ^21^7 - global messages enabled\n  ^22^7 - team messages enabled\n  ^23^7 - global and team messages enabled" },
 	{ "cg_healthMid", "Yellow color trigger level.\nRequires ^3cg_healthColorLevels^7 ^21^7" },

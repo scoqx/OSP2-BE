@@ -1222,7 +1222,8 @@ SuperHUD:
 + Server respawn camera fix
 + Demoplayer fix
 
-04.12.2026 be v1.11c
+04.12.2026 be v1.11c1
 + Snow is lit by weapon flashes, rockets, plasma and explosions (by enq3)
 + Snow reacts to projectiles: rockets and plasma swirl it behind them, explosions blow it away (by enq3)
+* UI visual improvements
 

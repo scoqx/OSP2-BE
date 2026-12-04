@@ -5211,6 +5211,9 @@ static void CG_PlayerSpecXrayBegin(centity_t* cent)
 		return;
 	if (!cg_playerXray.integer || !CG_BE_FEATURE_ENABLED(CG_BE_TEAM_FOE_WH))
 		return;
+	/* the killcam replay shows what the killer saw: no silhouettes through walls */
+	if (cg_killcamState == CG_KILLCAM_REPLAY)
+		return;
 	if (cent->currentState.eFlags & EF_PASSPLAYER)
 		return;
 	if (cent->currentState.eFlags & EF_DEAD)

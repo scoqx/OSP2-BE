@@ -2653,56 +2653,16 @@ qboolean UIK_InlineCvarComboEx(const char* label, const char* cvar, const char* 
 	return changed;
 }
 
+/* the same field as UIK_CvarFlagsDropdown (and UIK_CvarDropdown), one control row high */
 void UIK_InlineCvarFilter(const char* cvar, const uikFlagSet_t* set, float x, float y, float w)
 {
-	char      text[128];
 	uikRect_t r;
-	uikId_t   id;
-	qboolean  hot;
-	int       v;
-	int       i;
 
 	r.x = x;
 	r.y = y;
 	r.w = w;
 	r.h = 14.0f;
-	id = UIK_Id(cvar);
-	udd_Track(cvar, &r);
-	UIK_NavItemH(id, &r);
-	if (UIK_NavActivate(id) || UIK_Click(id, &r))
-	{
-		udd_OpenFlags(cvar, set, &r);
-	}
-	else if (UIK_Hover(id, &r) && UIK_MousePressed(1))
-	{
-		UIK_CvarSet(cvar, "0");
-		uik_Sound(menu_move_sound);
-	}
-	hot = UIK_NavFocused(id) || UIK_IsHot(id) || UIK_IsActive(id);
-
-	v = (int)trap_Cvar_VariableValue(cvar);
-	text[0] = '\0';
-	for (i = 0; i < set->count; i++)
-	{
-		if (UIK_FlagsHas(set, v, i))
-		{
-			if (text[0])
-			{
-				Q_strcat(text, sizeof(text), ", ");
-			}
-			Q_strcat(text, sizeof(text), set->flags[i].name);
-		}
-	}
-	UIK_RoundRect(UIK_RR_FIELD, r.x, r.y, r.w, r.h, v ? uik_theme.accentBg : uik_theme.fieldBg, UIK_HOT(hot, uik_theme.panelBorder));
-	{
-		qboolean open = (udd.open && !Q_stricmp(udd.cvar, cvar)) ? qtrue : qfalse;
-
-		UIK_Icon(open ? UIK_ICON_CHEVRON_UP : UIK_ICON_CHEVRON_DOWN, r.x + r.w - 12.0f, r.y + 3.0f, 8.0f, 8.0f,
-		         UIK_HOT(hot || open, uik_theme.textDim));
-	}
-	UIK_PushClip(r.x + 4.0f, r.y, r.w - 18.0f, r.h);
-	UIK_Text(r.x + 5.0f, r.y + 7.0f, text, UIK_TEXT_SMALL, UIK_HOT(hot, v ? uik_theme.text : uik_theme.textDim), UIK_VCENTER);
-	UIK_PopClip();
+	UIK_CvarFlagsDropdown(cvar, set, &r);
 }
 
 /*
@@ -2814,6 +2774,70 @@ qboolean UIK_CvarDropdown(const char* cvar, const char* const* values, const cha
 	UIK_Text(r->x + 6.0f, r->y + r->h * 0.5f, shown, UIK_TEXT_NORMAL, UIK_ValueColor(uik_theme.value), UIK_VCENTER);
 	UIK_PopClip();
 	return changed;
+}
+
+/*
+UIK_CvarDropdown look, but the list has a checkbox for each option of the set
+(several can be checked). The field shows the checked ones; with an inverted set
+allName ("All" if NULL) while all are checked, "None" when none is.
+*/
+void UIK_CvarFlagsDropdown(const char* cvar, const uikFlagSet_t* set, const uikRect_t* r)
+{
+	vec4_t   frame;
+	char     text[128];
+	uikId_t  id;
+	qboolean hot;
+	qboolean open;
+	int      checked = 0;
+	int      v;
+	int      i;
+
+	id = UIK_Id(cvar);
+	udd_Track(cvar, r);
+	UIK_NavItemH(id, r);
+	if (UIK_NavActivate(id) || UIK_Click(id, r))
+	{
+		udd_OpenFlags(cvar, set, r);
+	}
+	else if (UIK_Hover(id, r) && UIK_MousePressed(1))
+	{
+		UIK_CvarSet(cvar, "0");
+		uik_Sound(menu_move_sound);
+	}
+	hot = UIK_NavFocused(id) || UIK_IsHot(id) || UIK_IsActive(id);
+	open = (udd.open && !Q_stricmp(udd.cvar, cvar)) ? qtrue : qfalse;
+
+	v = (int)trap_Cvar_VariableValue(cvar);
+	text[0] = '\0';
+	for (i = 0; i < set->count; i++)
+	{
+		if (UIK_FlagsHas(set, v, i))
+		{
+			if (text[0])
+			{
+				Q_strcat(text, sizeof(text), ", ");
+			}
+			Q_strcat(text, sizeof(text), set->flags[i].name);
+			checked++;
+		}
+	}
+	if (set->inverted && checked == set->count)
+	{
+		Q_strncpyz(text, set->allName ? set->allName : "All", sizeof(text));
+	}
+	else if (!checked)
+	{
+		Q_strncpyz(text, "None", sizeof(text));
+	}
+
+	uik_FaintFrame(frame);
+	UIK_RoundRect(UIK_RR_FIELD, r->x, r->y, r->w, r->h, UIK_FADE(hot, uik_theme.fieldBg, uik_theme.rowHover),
+	              UIK_HOT(hot || open, frame));
+	UIK_Icon(open ? UIK_ICON_CHEVRON_UP : UIK_ICON_CHEVRON_DOWN, r->x + r->w - 13.0f, r->y + r->h * 0.5f - 4.0f, 8.0f, 8.0f,
+	         UIK_HOT(hot || open, uik_theme.textDim));
+	UIK_PushClip(r->x + 4.0f, r->y, r->w - 20.0f, r->h);
+	UIK_Text(r->x + 6.0f, r->y + r->h * 0.5f, text, UIK_TEXT_NORMAL, UIK_ValueColor(uik_theme.value), UIK_VCENTER);
+	UIK_PopClip();
 }
 
 /* toggle chip bound to a cvar; bit != 0 toggles that bit of the value instead */
