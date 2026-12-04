@@ -581,6 +581,13 @@ vmCvar_t        be_infoDetail;
 vmCvar_t        cg_enhancedInterpolation;
 vmCvar_t        cg_entityOverpolate;
 vmCvar_t        cg_snow;
+vmCvar_t        cg_snowTurbulenceRocket;
+vmCvar_t        cg_snowTurbulencePlasma;
+vmCvar_t        cg_snowExplosionRadius;
+vmCvar_t        cg_snowExplosionForce;
+vmCvar_t        cg_snowExplosionGradient;
+vmCvar_t        cg_snowExplosionTime;
+vmCvar_t        r_snowDlightScale;
 
 vmCvar_t        cg_healthBarStyle;
 vmCvar_t        cg_teamHealthBar;
@@ -1119,6 +1126,13 @@ cvarTable_t cvarTable[] =
 	{ &cg_printui_template, "cg_printui_template", "640 20 18x24 hR font 2 time 2000", CVAR_ARCHIVE },
 	{ &cg_printui_template2, "cg_printui_template2", "320 100 22x30 hC font 4 time 2000", CVAR_ARCHIVE },
 	{ &cg_snow, "cg_snow", "2", CVAR_ARCHIVE | CVAR_LATCH },
+	{ &cg_snowTurbulenceRocket, "cg_snowTurbulenceRocket", "50", CVAR_ARCHIVE },
+	{ &cg_snowTurbulencePlasma, "cg_snowTurbulencePlasma", "15", CVAR_ARCHIVE },
+	{ &cg_snowExplosionRadius, "cg_snowExplosionRadius", "200", CVAR_ARCHIVE },
+	{ &cg_snowExplosionForce, "cg_snowExplosionForce", "50", CVAR_ARCHIVE },
+	{ &cg_snowExplosionGradient, "cg_snowExplosionGradient", "3", CVAR_ARCHIVE },
+	{ &cg_snowExplosionTime, "cg_snowExplosionTime", "300", CVAR_ARCHIVE },
+	{ &r_snowDlightScale, "r_snowDlightScale", "1", CVAR_ARCHIVE },
 	{ &cg_teamIndicatorFontSize, "cg_teamIndicatorFontSize", "6 9", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_teamIndicatorFontSize },
 	{ &cg_exec_intermission, "cg_exec_intermission", "", CVAR_ARCHIVE },
 	{ &cg_exec_warmupEnded, "cg_exec_warmupEnded", "", CVAR_ARCHIVE },
@@ -2232,6 +2246,8 @@ static void CG_RegisterGraphics(void)
 	cgs.media.connectionShader = trap_R_RegisterShader("disconnectedNew");
 	cgs.media.waterBubbleShader = trap_R_RegisterShader("waterBubble");
 	cgs.media.snowflakeShader = trap_R_RegisterShader("snowflake");
+	/* right after snowflake: both have one sort, so they are drawn in this order */
+	cgs.media.snowflakeLitShader = trap_R_RegisterShader("snowflakeLit");
 
 
 	cgs.media.tracerShader = trap_R_RegisterShader("gfx/misc/tracer");

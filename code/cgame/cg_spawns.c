@@ -883,12 +883,12 @@ static void CG_MapSpawns_DrawPlasmaAtPoint(int pointIdx, const cg_spawnPoint_t* 
 		{
 			continue;
 		}
-		CG_AddPlasmaMissileScene(origin, cg.clientNum, cgs.media.spawnMarkPlasmaShader, teamRgb, qfalse);
+		CG_AddPlasmaMissileScene(origin, vec3_origin, cg.clientNum, cgs.media.spawnMarkPlasmaShader, teamRgb, qfalse);
 	}
 
 	for (layer = 0; layer < activeLayers; layer++)
 	{
-		CG_AddPlasmaMissileDlight(origin, cg.clientNum, cgs.media.spawnMarkPlasmaShader, teamRgb);
+		CG_AddPlasmaMissileDlight(origin, vec3_origin, cg.clientNum, cgs.media.spawnMarkPlasmaShader, teamRgb);
 	}
 }
 

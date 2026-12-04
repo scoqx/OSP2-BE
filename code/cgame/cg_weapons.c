@@ -3186,7 +3186,7 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
 				if (weaponNum == WP_LIGHTNING)
 					CG_LightningBolt(nonPredictedCent, flash.origin);
 				if (weapon->flashDlightColor[0] || weapon->flashDlightColor[1] || weapon->flashDlightColor[2])
-					trap_R_AddLightToScene(flash.origin, 300 + (rand() & 31),
+					CG_AddLightToScene(flash.origin, 300 + (rand() & 31),
 					                       weapon->flashDlightColor[0],
 					                       weapon->flashDlightColor[1],
 					                       weapon->flashDlightColor[2]);
@@ -3202,7 +3202,7 @@ void CG_AddPlayerWeapon(refEntity_t* parent, playerState_t* ps, centity_t* cent,
 			if (weaponNum == WP_RAILGUN)
 				CG_SpawnRailTrail(cent, flash.origin);
 			if (weapon->flashDlightColor[0] || weapon->flashDlightColor[1] || weapon->flashDlightColor[2])
-				trap_R_AddLightToScene(flash.origin, 300 + (rand() & 31),
+				CG_AddLightToScene(flash.origin, 300 + (rand() & 31),
 				                       weapon->flashDlightColor[0],
 				                       weapon->flashDlightColor[1],
 				                       weapon->flashDlightColor[2]);
@@ -3250,7 +3250,7 @@ void CG_AddPlayerWeaponHidden(centity_t* cent)
 	}
 	if (weapon->flashDlightColor[0] || weapon->flashDlightColor[1] || weapon->flashDlightColor[2])
 	{
-		trap_R_AddLightToScene(origin, 300 + (rand() & 31),
+		CG_AddLightToScene(origin, 300 + (rand() & 31),
 		                       weapon->flashDlightColor[0], weapon->flashDlightColor[1], weapon->flashDlightColor[2]);
 	}
 }
@@ -3790,7 +3790,7 @@ void CG_ApplyPlasmaEntityColor(int owner, refEntity_t* ent, qhandle_t* shader)
 CG_AddPlasmaMissileDlight
 =================
 */
-void CG_AddPlasmaMissileDlight(vec3_t origin, int ownerNum, qhandle_t spawnShader, const vec3_t spawnTeamColor)
+void CG_AddPlasmaMissileDlight(vec3_t origin, const vec3_t vel, int ownerNum, qhandle_t spawnShader, const vec3_t spawnTeamColor)
 {
 	const weaponInfo_t* weapon;
 	float               dlR;
@@ -3820,7 +3820,11 @@ void CG_AddPlasmaMissileDlight(vec3_t origin, int ownerNum, qhandle_t spawnShade
 		dlB = plasmaColor[2];
 	}
 
-	trap_R_AddLightToScene(origin, weapon->missileDlight, dlR, dlG, dlB);
+	CG_AddLightToScene(origin, weapon->missileDlight, dlR, dlG, dlB);
+	if (!spawnShader)
+	{
+		CG_SnowProjectile(origin, vel, WP_PLASMAGUN); // a cell in flight, not a spawn marker
+	}
 }
 
 /*
@@ -3830,13 +3834,13 @@ CG_AddPlasmaMissileScene
 Missile visuals for WP_PLASMAGUN: trail (unless spawnShader), optional dlight, sprite.
 =================
 */
-void CG_AddPlasmaMissileScene(vec3_t origin, int ownerNum, qhandle_t spawnShader, const vec3_t spawnTeamColor, qboolean addDlight)
+void CG_AddPlasmaMissileScene(vec3_t origin, const vec3_t vel, int ownerNum, qhandle_t spawnShader, const vec3_t spawnTeamColor, qboolean addDlight)
 {
 	refEntity_t         ent;
 
 	if (addDlight)
 	{
-		CG_AddPlasmaMissileDlight(origin, ownerNum, spawnShader, spawnTeamColor);
+		CG_AddPlasmaMissileDlight(origin, vel, ownerNum, spawnShader, spawnTeamColor);
 	}
 
 	memset(&ent, 0, sizeof(ent));
@@ -4159,6 +4163,10 @@ void CG_MissileHitWall(int weapon, int clientNum, vec3_t origin, vec3_t dir, imp
 	//
 	if (allowExplosions)
 	{
+		if (weapon == WP_ROCKET_LAUNCHER || weapon == WP_GRENADE_LAUNCHER || weapon == WP_BFG)
+		{
+			CG_SnowExplosion(origin);
+		}
 		if (mod)
 		{
 			le = CG_MakeExplosion(origin, dir,

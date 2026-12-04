@@ -2055,6 +2055,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 	// build the render lists
 	if (!cg.hyperspace)
 	{
+		CG_SnowFrameStart();          /* the projectiles are kept for the snow of this frame */
 		CG_AddPacketEntities();         /* after calcViewValues, so predicted player state is correct */
 		CG_AddPredictedMissiles();
 		CG_AddMarks();

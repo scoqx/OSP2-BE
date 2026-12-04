@@ -794,6 +794,21 @@ snowflake
 	}
 }
 
+// the dynamic light of the game on a flake (CG_AddSnow): added on top of it.
+// Same sort as snowflake and drawn after it, so it is registered right after "snowflake"
+snowflakeLit
+{
+	sort	underwater
+	cull none
+	entityMergable
+	{
+		map sprites/frozenFoeTag2.tga
+		blendFunc GL_SRC_ALPHA GL_ONE
+		rgbGen		vertex
+		alphaGen	vertex
+	}
+}
+
 altFullBrightShader
 {
 	sort nearest

@@ -145,7 +145,7 @@ _put(OVERRIDES, ITEMS, "Предметы", """
     cg_simpleItems cg_simpleItemsBob cg_simpleItemsRadius cg_itemFx cg_shadowItems
     cg_drawBrightItems cg_brightItemsOpaque""")
 _put(OVERRIDES, ITEMS, "Предметы", "cg_oldFlags cg_worldFlags")
-_put(OVERRIDES, ITEMS, "Карта", "cg_drawSpawns cg_drawTPexit cg_teleportEffect cg_snow")
+_put(OVERRIDES, ITEMS, "Карта", "cg_drawSpawns cg_drawTPexit cg_teleportEffect cg_snow cg_snowExplosionForce cg_snowExplosionGradient cg_snowExplosionRadius cg_snowExplosionTime cg_snowTurbulencePlasma cg_snowTurbulenceRocket r_snowDlightScale")
 _put(OVERRIDES, ITEMS, "Карта", "r_lodCurveError r_subdivisions")
 
 # ---- Камера и управление ----
