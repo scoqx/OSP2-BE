@@ -3505,7 +3505,7 @@ static void CG_PlayerPowerups(centity_t* cent)
 		if (cg_killerGhost.integer == 1)
 		{
 			tc = (cgs.beMyTeam == TEAM_BLUE) ? cgs.beBlueTeamColor : cgs.beRedTeamColor;
-			trap_R_AddLightToScene(cent->lerpOrigin, (float)(200 + (rand() & 31)), tc[0], tc[1], tc[2]);
+			CG_AddLightToScene(cent->lerpOrigin, (float)(200 + (rand() & 31)), tc[0], tc[1], tc[2]);
 		}
 		return;
 	}
@@ -3517,17 +3517,17 @@ static void CG_PlayerPowerups(centity_t* cent)
 		specTeam = cgs.clientinfo[clientNum].team;
 		if (specTeam == TEAM_BLUE)
 		{
-			trap_R_AddLightToScene(cent->lerpOrigin, (float)((rand() & 0x1f) + 200), 0.2, 0.2, 1.0);
-			trap_R_AddLightToScene(cent->lerpOrigin, (float)((rand() & 0x1f) + 200), 0.2, 0.2, 1.0);
+			CG_AddLightToScene(cent->lerpOrigin, (float)((rand() & 0x1f) + 200), 0.2, 0.2, 1.0);
+			CG_AddLightToScene(cent->lerpOrigin, (float)((rand() & 0x1f) + 200), 0.2, 0.2, 1.0);
 		}
 		else if (specTeam == TEAM_RED)
 		{
-			trap_R_AddLightToScene(cent->lerpOrigin, (float)((rand() & 0x1f) + 200), 1.0, 0.2, 0.2);
-			trap_R_AddLightToScene(cent->lerpOrigin, (float)((rand() & 0x1f) + 200), 1.0, 0.2, 0.2);
+			CG_AddLightToScene(cent->lerpOrigin, (float)((rand() & 0x1f) + 200), 1.0, 0.2, 0.2);
+			CG_AddLightToScene(cent->lerpOrigin, (float)((rand() & 0x1f) + 200), 1.0, 0.2, 0.2);
 		}
 		else if (specTeam == TEAM_FREE)
 		{
-			trap_R_AddLightToScene(cent->lerpOrigin, (float)((rand() & 0x1f) + 0xc8), 1.0, 1.0, 1.0);
+			CG_AddLightToScene(cent->lerpOrigin, (float)((rand() & 0x1f) + 0xc8), 1.0, 1.0, 1.0);
 		}
 	}
 
@@ -3584,7 +3584,7 @@ static void CG_PlayerPowerups(centity_t* cent)
 				b = 1.0f;
 			}
 		}
-		trap_R_AddLightToScene(cent->lerpOrigin, (float)(200 + (rand() & 31)), r, g, b);
+		CG_AddLightToScene(cent->lerpOrigin, (float)(200 + (rand() & 31)), r, g, b);
 	}
 
 	// flight plays a looped sound
@@ -3619,7 +3619,7 @@ static void CG_PlayerPowerups(centity_t* cent)
 			CG_TrailItem(cent, cgs.media.redFlagModel, NULL, redFlagItemNum);
 		}
 		CG_GetDyeFlagCarrierLightRgb(TEAM_RED, flagLightRgb);
-		trap_R_AddLightToScene(cent->lerpOrigin, 200 + (rand() & 31), flagLightRgb[0], flagLightRgb[1], flagLightRgb[2]);
+		CG_AddLightToScene(cent->lerpOrigin, 200 + (rand() & 31), flagLightRgb[0], flagLightRgb[1], flagLightRgb[2]);
 	}
 
 	// blueflag
@@ -3648,14 +3648,14 @@ static void CG_PlayerPowerups(centity_t* cent)
 			CG_TrailItem(cent, cgs.media.blueFlagModel, NULL, blueFlagItemNum);
 		}
 		CG_GetDyeFlagCarrierLightRgb(TEAM_BLUE, flagLightRgb);
-		trap_R_AddLightToScene(cent->lerpOrigin, 200 + (rand() & 31), flagLightRgb[0], flagLightRgb[1], flagLightRgb[2]);
+		CG_AddLightToScene(cent->lerpOrigin, 200 + (rand() & 31), flagLightRgb[0], flagLightRgb[1], flagLightRgb[2]);
 	}
 
 	// neutralflag
 	if (powerups & (1 << PW_NEUTRALFLAG))
 	{
 		CG_TrailItem(cent, cgs.media.neutralFlagModel, NULL, 0);
-		trap_R_AddLightToScene(cent->lerpOrigin, 200 + (rand() & 31), 1.0, 1.0, 1.0);
+		CG_AddLightToScene(cent->lerpOrigin, 200 + (rand() & 31), 1.0, 1.0, 1.0);
 	}
 
 	// haste leaves smoke trails

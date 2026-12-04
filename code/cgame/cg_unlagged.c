@@ -1735,16 +1735,17 @@ void CG_AddPredictedMissiles(void)
 
 		if (pm->weapon == WP_PLASMAGUN)
 		{
-			CG_AddPlasmaMissileScene(origin, cg.predictedPlayerState.clientNum, 0, NULL, qtrue);
+			CG_AddPlasmaMissileScene(origin, pm->pos.trDelta, cg.predictedPlayerState.clientNum, 0, NULL, qtrue);
 			continue;
 		}
 
 		if (weapon->missileDlight)
 		{
-			trap_R_AddLightToScene(origin, weapon->missileDlight,
+			CG_AddLightToScene(origin, weapon->missileDlight,
 			                       weapon->missileDlightColor[0],
 			                       weapon->missileDlightColor[1],
 			                       weapon->missileDlightColor[2]);
+			CG_SnowProjectile(origin, pm->pos.trDelta, pm->weapon);
 		}
 
 		memset(&ent, 0, sizeof(ent));

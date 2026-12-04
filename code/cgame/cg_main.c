@@ -2232,6 +2232,8 @@ static void CG_RegisterGraphics(void)
 	cgs.media.connectionShader = trap_R_RegisterShader("disconnectedNew");
 	cgs.media.waterBubbleShader = trap_R_RegisterShader("waterBubble");
 	cgs.media.snowflakeShader = trap_R_RegisterShader("snowflake");
+	/* right after snowflake: both have one sort, so they are drawn in this order */
+	cgs.media.snowflakeLitShader = trap_R_RegisterShader("snowflakeLit");
 
 
 	cgs.media.tracerShader = trap_R_RegisterShader("gfx/misc/tracer");

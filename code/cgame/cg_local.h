@@ -1354,6 +1354,7 @@ typedef struct
 	qhandle_t   grenadeCPMAModel;
 	qhandle_t   waterBubbleShader;
 	qhandle_t   snowflakeShader;
+	qhandle_t   snowflakeLitShader;
 	qhandle_t   bloodTrailShader;
 	qhandle_t   bloodTrailShader2;
 	qhandle_t   bloodTrailShaderOld;
@@ -3338,8 +3339,8 @@ qboolean CG_PlasmaColorForOwner(int owner, vec4_t color);
 qhandle_t CG_PlasmaColorBallShader(void);
 qhandle_t CG_PlasmaColorExplosionShader(void);
 void CG_ApplyPlasmaEntityColor(int owner, refEntity_t* ent, qhandle_t* shader);
-void CG_AddPlasmaMissileDlight(vec3_t origin, int ownerNum, qhandle_t spawnShader, const vec3_t spawnTeamColor);
-void CG_AddPlasmaMissileScene(vec3_t origin, int ownerNum, qhandle_t spawnShader, const vec3_t spawnTeamColor, qboolean addDlight);
+void CG_AddPlasmaMissileDlight(vec3_t origin, const vec3_t vel, int ownerNum, qhandle_t spawnShader, const vec3_t spawnTeamColor);
+void CG_AddPlasmaMissileScene(vec3_t origin, const vec3_t vel, int ownerNum, qhandle_t spawnShader, const vec3_t spawnTeamColor, qboolean addDlight);
 void CG_MissileHitWall(int weapon, int clientNum, vec3_t origin, vec3_t dir, impactSound_t soundType);
 void CG_LGTrailReset(void);
 void CG_AddLGTrails(void);
@@ -4121,6 +4122,11 @@ qboolean    trap_GetEntityToken(char* buffer, int bufferSize);
 
 void    CG_ClearParticles(void);
 void    CG_AddParticles(void);
+void    CG_SnowFrameStart(void);
+void    CG_SnowProjectile(const vec3_t org, const vec3_t vel, int weapon);
+void    CG_SnowExplosion(const vec3_t org);
+/* every dynamic light of the game: trap_R_AddLightToScene, and the snow keeps the light */
+void    CG_AddLightToScene(const vec3_t org, float intensity, float r, float g, float b);
 void    CG_ParticleSnow(qhandle_t pshader, vec3_t origin, vec3_t origin2, int turb, float range, int snum);
 void    CG_ParticleSmoke(qhandle_t pshader, centity_t* cent);
 void    CG_AddParticleShrapnel(localEntity_t* le);

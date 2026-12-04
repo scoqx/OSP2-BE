@@ -211,7 +211,7 @@ static void CG_EntityEffects(centity_t* cent)
 		g = (cl >> 8) & 255;
 		b = (cl >> 16) & 255;
 		i = ((cl >> 24) & 255) * 4;
-		trap_R_AddLightToScene(cent->lerpOrigin, i, r, g, b);
+		CG_AddLightToScene(cent->lerpOrigin, i, r, g, b);
 	}
 
 }
@@ -922,15 +922,15 @@ static void CG_Missile(centity_t* cent)
 
 	if (cent->currentState.weapon == WP_PLASMAGUN)
 	{
+		vec3_t  velocity;
+
+		BG_EvaluateTrajectoryDelta(&cent->currentState.pos, cg.time, velocity);
 		if (weapon->missileSound)
 		{
-			vec3_t  velocity;
-
-			BG_EvaluateTrajectoryDelta(&cent->currentState.pos, cg.time, velocity);
 			trap_S_AddLoopingSound(cent->currentState.number, cent->lerpOrigin, velocity,
 			                       weapon->missileSound);
 		}
-		CG_AddPlasmaMissileScene(cent->lerpOrigin, s1->otherEntityNum, 0, NULL, qtrue);
+		CG_AddPlasmaMissileScene(cent->lerpOrigin, velocity, s1->otherEntityNum, 0, NULL, qtrue);
 		return;
 	}
 
@@ -946,6 +946,7 @@ static void CG_Missile(centity_t* cent)
 		float   dlR;
 		float   dlG;
 		float   dlB;
+		vec3_t  velocity;
 
 		dlR = weapon->missileDlightColor[0];
 		dlG = weapon->missileDlightColor[1];
@@ -961,8 +962,10 @@ static void CG_Missile(centity_t* cent)
 				dlB = plasmaColor[2];
 			}
 		}
-		trap_R_AddLightToScene(cent->lerpOrigin, weapon->missileDlight,
+		BG_EvaluateTrajectoryDelta(&cent->currentState.pos, cg.time, velocity);
+		CG_AddLightToScene(cent->lerpOrigin, weapon->missileDlight,
 		                       dlR, dlG, dlB);
+		CG_SnowProjectile(cent->lerpOrigin, velocity, s1->weapon);
 	}
 
 	// add missile sound
