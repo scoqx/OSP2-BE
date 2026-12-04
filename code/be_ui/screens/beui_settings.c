@@ -1048,11 +1048,11 @@ static void BES_DrawMouseAccelAmount(const beuiSetting_t* s, const uikRect_t* r)
 {
 	if (BES_EngineHasCvar("cl_mouseAccelStyle") && trap_Cvar_VariableValue("cl_mouseAccelStyle") != 0.0f)
 	{
-		UIK_CvarSlider(s->label, s->cvar, 1.05f, 3.0f, 0.05f, s->flags, r);
+		UIK_CvarSlider(s->label, s->cvar, 1.05f, 3.0f, 0.05f, s->flags, r, s->traits);
 	}
 	else
 	{
-		UIK_CvarSlider(s->label, s->cvar, 0.0f, 0.5f, 0.005f, s->flags, r);
+		UIK_CvarSlider(s->label, s->cvar, 0.0f, 0.5f, 0.005f, s->flags, r, s->traits);
 	}
 }
 
@@ -1263,7 +1263,7 @@ static void BES_DrawItem(const beuiSetting_t* s, const uikRect_t* r, int index)
 			break;
 
 		case BES_SLIDER:
-			UIK_CvarSlider(s->label, s->cvar, s->min, s->max, s->step, s->flags, r);
+			UIK_CvarSlider(s->label, s->cvar, s->min, s->max, s->step, s->flags, r, s->traits);
 			break;
 
 		case BES_MACCEL:
