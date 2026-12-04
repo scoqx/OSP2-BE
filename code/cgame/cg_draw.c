@@ -2013,6 +2013,7 @@ static void CG_DrawLagometerDelimiters(float ax, float ay, float aw, float ah, f
 	const vec4_t stripDarkColor = {0.0, 0.0, 0.0, 0.5};
 	float strip = 0;
 
+	if (cg_lagometerDrawGrid.integer <= 0) return;
 	if (cg_lagometerDelimiterStep.value * vscale <= 4.0) return;
 
 	trap_R_SetColor(stripLightColor);
@@ -2210,7 +2211,7 @@ static void CG_DrawLagometerPingDistribution(float ax, float ay, float aw, float
 
 		float pingSampleLow = (float)(lagometer.sortedSnapshotSamples[pingSampleIndexLow] - minPing) / (float)pingRange * ah * .5f;
 		float pingSampleHigh = (float)(lagometer.sortedSnapshotSamples[pingSampleIndexHigh] - minPing) / (float)pingRange * ah * .5f;
-	
+
 		pingSampleLow = Com_Clamp(0.0f, ah * .5f, pingSampleLow);
 		pingSampleHigh = Com_Clamp(0.0f, ah * .5f, pingSampleHigh);
 

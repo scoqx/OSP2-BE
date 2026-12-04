@@ -2256,6 +2256,7 @@ extern vmCvar_t           cg_simpleItems;
 extern vmCvar_t           cg_addMarks;
 extern vmCvar_t           cg_lagometer;
 extern vmCvar_t           cg_lagometerPingRange;
+extern vmCvar_t           cg_lagometerDrawGrid;
 extern vmCvar_t           cg_lagometerDelimiterStep;
 extern vmCvar_t           cg_lagometerTab;
 extern vmCvar_t           cg_railTrailTime;
@@ -3186,7 +3187,6 @@ void CG_OSPDraw3DModel(float x, float y, float w, float h, qhandle_t model, qhan
 void CG_DrawWeaponStatsWrapper(void);
 
 #define LAG_SAMPLES     1024
-#define MAX_LAGOMETER_PING  200
 #define MAX_LAGOMETER_RANGE 300
 
 typedef struct

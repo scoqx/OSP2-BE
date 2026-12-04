@@ -117,6 +117,7 @@ vmCvar_t           cg_addMarks;
 vmCvar_t           cg_lagometer;
 vmCvar_t           cg_lagometerPingRange;
 vmCvar_t           cg_lagometerTab;
+vmCvar_t           cg_lagometerDrawGrid;
 vmCvar_t           cg_lagometerDelimiterStep;
 vmCvar_t           cg_railTrailTime;
 vmCvar_t           cg_gun_x;
@@ -714,8 +715,9 @@ cvarTable_t cvarTable[] =
 	{ &cg_simpleItems, "cg_simpleItems", "0", CVAR_ARCHIVE },
 	{ &cg_addMarks, "cg_marks", "1", CVAR_ARCHIVE },
 	{ &cg_lagometer, "cg_lagometer", "1", CVAR_ARCHIVE },
-	{ &cg_lagometerPingRange, "cg_lagometerPingRange", "200", CVAR_ARCHIVE },
-	{ &cg_lagometerDelimiterStep, "cg_lagometerDelimiterStep", "16", CVAR_ARCHIVE },
+	{ &cg_lagometerPingRange, "cg_lagometerPingRange", "0", CVAR_ARCHIVE },
+	{ &cg_lagometerDrawGrid, "cg_lagometerDrawGrid", "1", CVAR_ARCHIVE },
+	{ &cg_lagometerDelimiterStep, "cg_lagometerDelimiterStep", "20", CVAR_ARCHIVE },
 	{ &cg_lagometerTab, "cg_lagometerTab", "0", CVAR_ARCHIVE },
 	{ &cg_railTrailTime, "cg_railTrailTime", "400", CVAR_ARCHIVE },
 	{ &cg_gun_x, "cg_gunX", "0", CVAR_ARCHIVE, CG_LocalEventCvarChanged_cg_gunX },
