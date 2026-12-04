@@ -1546,15 +1546,14 @@ The dynamic lights of the game light the flakes. The renderer never lights
 polygons with its dlights, so every light of the game goes through
 CG_AddLightToScene, which keeps it, and the flakes inside go to the renderer a
 second time, with the additive snowflakeLit shader. The lights are taken
-exactly as the engine draws them on the world: by its r_dlightScale,
-r_dlightIntensity and r_dlightSaturation; r_snowDlightScale, when set, is
-the scale of the radius for the snow in place of r_dlightScale.
+as the engine draws them on the world, by its r_dlightIntensity and
+r_dlightSaturation; the radius is taken as added, without r_dlightScale.
 
 Projectiles also move the air (rockets and plasma have their own strength,
-cg_snowTurbulenceRocket and cg_snowTurbulencePlasma): ahead of a flying one
+SNOW_TURB_ROCKET and SNOW_TURB_PLASMA): ahead of a flying one
 the nose pushes the flakes away, behind it they are carried off its path while
 it passes, then drawn back to the path and dragged after it. The wave of an
-explosion throws them off (cg_snowExplosionRadius). A flake keeps that as
+explosion throws them off (SNOW_BLAST_RADIUS). A flake keeps that as
 extra speed that dies out.
 It is then off its column and the floor under it is not known, so on landing
 it does not go back to the top of the column, but respawns.
@@ -1580,11 +1579,19 @@ it does not go back to the top of the column, but respawns.
 #define SNOW_WAKE_FOLLOW    300.0f  // u/s: and drags them after it
 #define SNOW_WAKE_SWIRL     300.0f  // u/s: and around it
 #define SNOW_BLASTS         4       // explosion waves kept at once
-#define SNOW_BLAST_SPEED    600.0f  // u/s: the push at the epicentre, the whole of cg_snowExplosionForce
-#define SNOW_BLAST_GRADIENT 8       // the most of cg_snowExplosionGradient
-#define SNOW_BLAST_MAX_TIME 10000   // ms, the most of cg_snowExplosionTime
+#define SNOW_BLAST_RADIUS   200.0f  // the explosion wave moves the flakes this far
+#define SNOW_BLAST_SPEED    300.0f  // u/s: the push at the epicentre, falls off as the cube to the edge
+#define SNOW_BLAST_TIME     300     // ms: the wave goes from the epicentre to the edge in this time
+#define SNOW_TURB_ROCKET    0.5f    // turbulence strength of a rocket
+#define SNOW_TURB_PLASMA    0.15f   // of a plasma cell; other projectiles have 1
 #define SNOW_PUSH_DAMP      0.3f    // s: the speed a blast wave gave a flake dies out with this time constant
 #define SNOW_WAKE_DAMP      0.12f   // s: a flake needs this long to take the speed of the air of a wake
+#define SNOW_PUSH_MIN       1.0f    // u/s: a push below this on every axis is over
+#define SNOW_PARMS_MS       1000    // the engine's dlight cvars are read again after this long
+
+#define SNOW_IN_BOX(o, mins, maxs) \
+	((o)[0] >= (mins)[0] && (o)[0] <= (maxs)[0] && (o)[1] >= (mins)[1] && (o)[1] <= (maxs)[1] \
+	 && (o)[2] >= (mins)[2] && (o)[2] <= (maxs)[2])
 
 #define SNOW_WAKE_RADIUS2   (SNOW_WAKE_RADIUS * SNOW_WAKE_RADIUS)
 #define SNOW_WAKE_REACH2    (SNOW_WAKE_LENGTH * SNOW_WAKE_LENGTH + SNOW_WAKE_RADIUS2)
@@ -1603,6 +1610,7 @@ typedef struct
 	int     blast;      // the explosion wave that already pushed it
 	int     nextTry;    // > 0 - dead, waiting for a column
 	qboolean pushed;    // off its column
+	qboolean moving;    // push is not zero
 } snowFlake_t;
 
 /* a projectile of the frame: where the game drew it and how it flies */
@@ -1619,15 +1627,19 @@ typedef struct
 typedef struct
 {
 	vec3_t  org;
-	float   radius;    // cg_snowExplosionRadius as the wave started
-	float   invR2;     // 1 / radius squared
-	float   speed;     // push at the epicentre, u/s: SNOW_BLAST_SPEED by cg_snowExplosionForce
-	int     gradient;  // cg_snowExplosionGradient
-	int     waveTime;  // ms to reach the radius: cg_snowExplosionTime, 0 - at once
 	int     start;     // cg.time of the explosion
 	int     id;
 	float   front;     // radius the wave has swept so far
 } snowBlast_t;
+
+/* the ring a wave sweeps in this frame */
+typedef struct
+{
+	vec3_t  org;
+	float   prev2;     // squared radius it had swept before
+	float   front2;    // squared radius it reaches now
+	int     id;
+} snowWave_t;
 
 /* a dynamic light of the game as it was added: the engine's dlight cvars are applied to it when the snow is drawn */
 typedef struct
@@ -1658,6 +1670,12 @@ static int         numSnowBlasts;
 static int         snowBlastId;
 static polyVert_t  snowLitVerts[SNOW_LIT_FLAKES * 4];
 
+/* the engine's dlight cvars, read once in SNOW_PARMS_MS */
+static int         snowParmsTime;       // trap_Milliseconds of the last read, 0 - not read yet
+static qboolean    snowDlightOn;        // r_dynamiclight
+static float       snowDlightIntensity; // r_dlightIntensity, 1 for the legacy dlights
+static float       snowDlightSaturation;
+
 /* Start of the entities of a frame: the projectiles are kept until the snow is drawn */
 void CG_SnowFrameStart(void)
 {
@@ -1683,25 +1701,18 @@ void CG_AddLightToScene(const vec3_t org, float intensity, float r, float g, flo
 	l->color[2] = b;
 }
 
-/* Turbulence strength of a projectile's weapon: cg_snowTurbulenceRocket or cg_snowTurbulencePlasma
-   in percent, 1 - the default one, which the other weapons always have; 0 - it makes no wake */
+/* Turbulence strength of a projectile's weapon */
 static float CG_SnowTurbulenceOf(int weapon)
 {
-	float strength;
-
 	if (weapon == WP_ROCKET_LAUNCHER)
 	{
-		strength = cg_snowTurbulenceRocket.value;
+		return SNOW_TURB_ROCKET;
 	}
-	else if (weapon == WP_PLASMAGUN)
+	if (weapon == WP_PLASMAGUN)
 	{
-		strength = cg_snowTurbulencePlasma.value;
+		return SNOW_TURB_PLASMA;
 	}
-	else
-	{
-		return 1.0f;
-	}
-	return strength > 0.0f ? strength * 0.01f : 0.0f;
+	return 1.0f;
 }
 
 /* Comes next to the CG_AddLightToScene of a projectile */
@@ -1723,35 +1734,13 @@ void CG_SnowProjectile(const vec3_t org, const vec3_t vel, int weapon)
 void CG_SnowExplosion(const vec3_t org)
 {
 	snowBlast_t* b;
-	float        radius = cg_snowExplosionRadius.value;
 
-	if (radius <= 0.0f || cg_snowExplosionForce.value <= 0.0f || numSnowBlasts >= SNOW_BLASTS)
+	if (numSnowBlasts >= SNOW_BLASTS)
 	{
 		return;
 	}
 	b = &snowBlasts[numSnowBlasts++];
 	VectorCopy(org, b->org);
-	b->radius = radius;
-	b->invR2 = 1.0f / (radius * radius);
-	b->speed = SNOW_BLAST_SPEED * cg_snowExplosionForce.value * 0.01f;
-	b->gradient = cg_snowExplosionGradient.integer;
-	if (b->gradient < 1)
-	{
-		b->gradient = 1;
-	}
-	else if (b->gradient > SNOW_BLAST_GRADIENT)
-	{
-		b->gradient = SNOW_BLAST_GRADIENT;
-	}
-	b->waveTime = cg_snowExplosionTime.integer;
-	if (b->waveTime < 0)
-	{
-		b->waveTime = 0;
-	}
-	else if (b->waveTime > SNOW_BLAST_MAX_TIME)
-	{
-		b->waveTime = SNOW_BLAST_MAX_TIME;
-	}
 	b->start = cg.time;
 	b->front = 0.0f;
 	b->id = ++snowBlastId;
@@ -1766,29 +1755,26 @@ static float CG_SnowEngineValue(const char* name, float def)
 	return var[0] ? (float)atof(var) : def;
 }
 
-/* The engine's dlight cvars as its RE_AddDynamicLightToScene applies them: the factor of the radius
-   and of the color. r_snowDlightScale, when set, is the factor of the radius for the snow in place
-   of r_dlightScale, in every mode. qfalse - the engine draws no dlights at all (r_dynamiclight 0) */
-static qboolean CG_SnowDlightParms(float* scale, float* intensity, float* saturation)
+/* The engine's dlight cvars as its RE_AddDynamicLightToScene applies them to the color, read again
+   once in SNOW_PARMS_MS of real time. The radius is taken as added, without r_dlightScale.
+   qfalse - the engine draws no dlights at all (r_dynamiclight 0) */
+static qboolean CG_SnowDlightParms(void)
 {
-	if (CG_SnowEngineValue("r_dynamiclight", 1.0f) <= 0.0f)
+	int t = trap_Milliseconds();
+
+	if (!snowParmsTime || t - snowParmsTime >= SNOW_PARMS_MS || t < snowParmsTime)
 	{
-		return qfalse;
+		snowParmsTime = t ? t : 1;
+		snowDlightOn = CG_SnowEngineValue("r_dynamiclight", 1.0f) > 0.0f;
+		/* only the per-pixel modes (r_dlightMode 1 and 2) scale the color */
+		snowDlightIntensity = 1.0f;
+		if (CG_SnowEngineValue("r_dlightMode", 0.0f) != 0.0f)
+		{
+			snowDlightIntensity = CG_SnowEngineValue("r_dlightIntensity", 1.0f);
+		}
+		snowDlightSaturation = CG_SnowEngineValue("r_dlightSaturation", 1.0f);
 	}
-	/* only the per-pixel modes (r_dlightMode 1 and 2) scale the radius and the color */
-	*scale = *intensity = 1.0f;
-	if (CG_SnowEngineValue("r_dlightMode", 0.0f) != 0.0f)
-	{
-		*scale = CG_SnowEngineValue("r_dlightScale", 1.0f);
-		*intensity = CG_SnowEngineValue("r_dlightIntensity", 1.0f);
-	}
-	/* the snow can have a scale of the radius of its own */
-	if (r_snowDlightScale.value > 0.0f)
-	{
-		*scale = r_snowDlightScale.value;
-	}
-	*saturation = CG_SnowEngineValue("r_dlightSaturation", 1.0f);
-	return qtrue;
+	return snowDlightOn;
 }
 
 /* Light on a flake, 0..255 per channel. qfalse - the flake is out of every light */
@@ -1822,26 +1808,19 @@ static qboolean CG_SnowLightColor(const vec3_t org, const snowLit_t* lights, int
 	return color[0] || color[1] || color[2];
 }
 
-/* Air of the projectiles on one flake, u/s. Ahead of a projectile its nose pushes the air away;
+/* Air of the projectiles on one flake, u/s, into air. Ahead of a projectile its nose pushes the air away;
    behind it the air first carries the flake off the path, then the rare space there draws it back
-   to the path and drags it after the projectile.
-   dampWake - part of the difference to the air left after this frame;
-   dampBlast - part of a push left when there is no air around */
-static void CG_SnowTurbulence(snowFlake_t* f, const snowProj_t* projs, int numProjs, float dampWake, float dampBlast)
+   to the path and drags it after the projectile. qfalse - no air moves here */
+static qboolean CG_SnowAir(const snowFlake_t* f, const snowProj_t* projs, int numProjs, vec3_t air)
 {
 	const snowProj_t* p;
 	vec3_t            d, v;
-	float             air[3] = { 0, 0, 0 };
 	float             d2, along, perp2, x, q, s;
-	int               i;
+	qboolean          moved = qfalse;
 
-	for (i = 0; i < numProjs; i++)
+	VectorClear(air);
+	for (p = projs; p < projs + numProjs; p++)
 	{
-		p = &projs[i];
-		if (p->k <= 0.0f)
-		{
-			continue; // it stands, or the turbulence of its weapon is off
-		}
 		VectorSubtract(f->org, p->org, d);
 		d2 = DotProduct(d, d);
 		if (d2 > SNOW_WAKE_REACH2)
@@ -1852,13 +1831,14 @@ static void CG_SnowTurbulence(snowFlake_t* f, const snowProj_t* projs, int numPr
 		if (along > 0.0f)
 		{
 			/* ahead of it the air is compressed: the nose pushes it out of the way */
-			if (d2 > SNOW_BOW2)
+			if (d2 > SNOW_BOW2 || d2 < 0.01f)
 			{
 				continue;
 			}
-			s = 1.0f - sqrt(d2) * (1.0f / SNOW_BOW);
-			VectorScale(d, SNOW_WAKE_OUT * p->k * s * s / sqrt(d2), v);
-			VectorAdd(air, v, air);
+			s = sqrt(d2);
+			q = 1.0f - s * (1.0f / SNOW_BOW);
+			VectorMA(air, SNOW_WAKE_OUT * p->k * q * q / s, d, air);
+			moved = qtrue;
 			continue;
 		}
 		if (along < -SNOW_WAKE_LENGTH)
@@ -1875,101 +1855,50 @@ static void CG_SnowTurbulence(snowFlake_t* f, const snowProj_t* projs, int numPr
 		q = (1.0f - perp2 * (1.0f / SNOW_WAKE_RADIUS2)) * p->k; // dies out to the edge of the wake
 
 		/* the rare space drags the flake after the projectile, and to the path: the further behind, the more */
-		VectorScale(p->dir, SNOW_WAKE_FOLLOW * q * (1.0f - x), v);
-		VectorAdd(air, v, air);
-		VectorScale(d, SNOW_WAKE_SUCK * q * x * (1.0f / SNOW_WAKE_RADIUS), v);
-		VectorSubtract(air, v, air);
+		VectorMA(air, SNOW_WAKE_FOLLOW * q * (1.0f - x), p->dir, air);
+		VectorMA(air, -SNOW_WAKE_SUCK * q * x * (1.0f / SNOW_WAKE_RADIUS), d, air);
 
 		/* while it passes, the flake is carried off the path */
 		if (x < 0.5f && perp2 > 0.01f)
 		{
-			VectorScale(d, SNOW_WAKE_OUT * q * (1.0f - 2.0f * x) / sqrt(perp2), v);
-			VectorAdd(air, v, air);
+			VectorMA(air, SNOW_WAKE_OUT * q * (1.0f - 2.0f * x) / sqrt(perp2), d, air);
 		}
 		/* and the air swirls around the path */
 		CrossProduct(p->dir, d, v);
-		VectorScale(v, SNOW_WAKE_SWIRL * q * (1.0f - x) * (1.0f / SNOW_WAKE_RADIUS) * f->turb, v);
-		VectorAdd(air, v, air);
+		VectorMA(air, SNOW_WAKE_SWIRL * q * (1.0f - x) * (1.0f / SNOW_WAKE_RADIUS) * f->turb, v, air);
+		moved = qtrue;
 	}
-
-	if (air[0] || air[1] || air[2])
-	{
-		/* the flake takes the speed of the air */
-		s = 1.0f - dampWake;
-		for (i = 0; i < 3; i++)
-		{
-			f->push[i] += (air[i] - f->push[i]) * s;
-		}
-		f->pushed = qtrue;
-	}
-	else
-	{
-		for (i = 0; i < 3; i++)
-		{
-			f->push[i] *= dampBlast; // what a blast wave gave it dies out
-		}
-	}
+	return moved;
 }
 
-/* The explosion waves push the flakes they reach since the previous frame */
-static void CG_SnowBlasts(int now)
+/* The rings the explosion waves sweep in this frame push the flake */
+static void CG_SnowWaves(snowFlake_t* f, const snowWave_t* waves, int numWaves)
 {
-	snowBlast_t* b;
-	snowFlake_t* f;
-	vec3_t       d;
-	float        age, front, front2, dist2, x, q, s;
-	int          i, n, g;
+	const snowWave_t* w;
+	vec3_t            d;
+	float             dist2, x, q, s;
 
-	for (n = 0; n < numSnowBlasts; )
+	for (w = waves; w < waves + numWaves; w++)
 	{
-		b = &snowBlasts[n];
-		age = (float)(now - b->start);
-		if (age < 0.0f)
+		if (f->blast == w->id)
 		{
-			*b = snowBlasts[--numSnowBlasts]; // the time went back: a demo seek
-			continue;
+			continue; // already taken by this wave
 		}
-
-		/* what the wave has reached since the previous frame; the whole radius at once when it has no time */
-		front = b->radius;
-		if (age < (float)b->waveTime)
+		VectorSubtract(f->org, w->org, d);
+		dist2 = DotProduct(d, d);
+		if (dist2 > w->front2 || dist2 <= w->prev2)
 		{
-			front = b->radius * age / (float)b->waveTime;
+			continue; // the wave has not reached it, or is past it
 		}
-		front2 = b->front * b->front;
-		for (i = 0, f = snowFlakes; i < snowCount; i++, f++)
-		{
-			if (f->nextTry || f->blast == b->id)
-			{
-				continue; // dead, or already taken by this wave
-			}
-			VectorSubtract(f->org, b->org, d);
-			dist2 = DotProduct(d, d);
-			if (dist2 > front * front || dist2 <= front2)
-			{
-				continue; // the wave has not reached it, or is past it
-			}
-			/* the force falls off from the epicentre to the edge of the radius; the gradient makes it fall sooner */
-			x = 1.0f - dist2 * b->invR2;
-			q = x;
-			for (g = 1; g < b->gradient; g++)
-			{
-				q *= x;
-			}
-			s = b->speed * q / sqrt(dist2);
-			f->push[0] += d[0] * s;
-			f->push[1] += d[1] * s;
-			f->push[2] += d[2] * s + b->speed * q * 0.3f; // off the ground too
-			f->pushed = qtrue;
-			f->blast = b->id;
-		}
-		b->front = front;
-		if (front >= b->radius)
-		{
-			*b = snowBlasts[--numSnowBlasts]; // the wave is through
-			continue;
-		}
-		n++;
+		/* the force falls off from the epicentre to the edge of the radius, as the cube: mostly near the epicentre */
+		x = 1.0f - dist2 * (1.0f / (SNOW_BLAST_RADIUS * SNOW_BLAST_RADIUS));
+		q = SNOW_BLAST_SPEED * x * x * x;
+		s = q / sqrt(dist2);
+		f->push[0] += d[0] * s;
+		f->push[1] += d[1] * s;
+		f->push[2] += d[2] * s + q * 0.3f; // off the ground too
+		f->pushed = f->moving = qtrue;
+		f->blast = w->id;
 	}
 }
 
@@ -2081,7 +2010,7 @@ static qboolean CG_SnowSpawn(snowFlake_t* f, const vec3_t view, qboolean fromTop
 	f->size = rand() & (SNOW_SIZES - 1);
 	f->turb = crandom();
 	VectorClear(f->push);
-	f->pushed = qfalse;
+	f->pushed = f->moving = qfalse;
 	f->blast = 0; // no wave has taken this flake yet
 	f->nextTry = 0;
 	return qtrue;
@@ -2094,18 +2023,23 @@ static void CG_AddSnow(void)
 	snowLit_t*   litLight;
 	polyVert_t*  v;
 	polyVert_t*  lit;
-	snowProj_t   projs[SNOW_PROJECTILES]; // those that reach the snow box
+	snowBlast_t* b;
+	snowWave_t*  w;
+	snowProj_t   projs[SNOW_PROJECTILES]; // those that make a wake in the snow box
 	snowLit_t    lights[SNOW_LIGHTS];     // the lights that reach it
-	vec3_t       view, d, fwd;
+	snowWave_t   waves[SNOW_BLASTS];      // the rings of the explosion waves in this frame
+	vec3_t       view, d, fwd, air;
 	vec3_t       rights[SNOW_SIZES], ups[SNOW_SIZES];
+	vec3_t       litMins, litMaxs;        // every light of the snow is inside
+	vec3_t       wakeMins, wakeMaxs;      // every wake
+	vec3_t       waveMins, waveMaxs;      // every ring
 	float*       right;
 	float*       up;
 	byte         color[3];
-	float        dt, dist2, alpha, fadeStart2, invFade, hMax, hMin, reach, damp, dampWake;
-	float        scale, intensity, saturation, radius, luma;
+	float        dt, dist2, alpha, fadeStart2, invFade, hMax, hMin, reach, damp, dampWake, wakeK;
+	float        radius, luma, age, front;
 	float        r2 = SNOW_RADIUS * SNOW_RADIUS;
-	int          i, j, numPolys, numLit, numProjs, numLights, count, spawns, a, now;
-	qboolean     turbOn;
+	int          i, j, numPolys, numLit, numProjs, numLights, numWaves, count, spawns, a, now;
 	qhandle_t    shader = cgs.media.snowflakeShader;
 
 	if (snowCount < 0)
@@ -2142,17 +2076,18 @@ static void CG_AddSnow(void)
 	}
 
 	/* the lights since the previous pass, as the engine draws them on the world (RE_AddDynamicLightToScene):
-	   with the per-pixel dlights r_dlightScale takes the radius and r_dlightIntensity the color,
-	   r_dlightSaturation mixes the color to its brightness */
+	   with the per-pixel dlights r_dlightIntensity takes the color, r_dlightSaturation mixes the color
+	   to its brightness. A flake out of the box of them all is not looked at again */
 	numLights = 0;
 	count = numSnowLights;
 	numSnowLights = 0; // taken, whatever comes of them
-	if (count && cgs.media.snowflakeLitShader && CG_SnowDlightParms(&scale, &intensity, &saturation))
+	ClearBounds(litMins, litMaxs);
+	if (count && cgs.media.snowflakeLitShader && CG_SnowDlightParms())
 	{
 		for (i = 0; i < count; i++)
 		{
 			l = &snowLights[i];
-			radius = l->intensity * scale;
+			radius = l->intensity;
 			if (radius < 1.0f
 			        || fabs(l->org[0] - view[0]) > SNOW_RADIUS + radius
 			        || fabs(l->org[1] - view[1]) > SNOW_RADIUS + radius
@@ -2163,50 +2098,119 @@ static void CG_AddSnow(void)
 			litLight = &lights[numLights++];
 			VectorCopy(l->org, litLight->org);
 			litLight->invR2 = 1.0f / (radius * radius);
-			litLight->color[0] = l->color[0] * intensity;
-			litLight->color[1] = l->color[1] * intensity;
-			litLight->color[2] = l->color[2] * intensity;
-			if (saturation != 1.0f)
+			litLight->color[0] = l->color[0] * snowDlightIntensity;
+			litLight->color[1] = l->color[1] * snowDlightIntensity;
+			litLight->color[2] = l->color[2] * snowDlightIntensity;
+			if (snowDlightSaturation != 1.0f)
 			{
 				luma = 0.2126f * litLight->color[0] + 0.7152f * litLight->color[1] + 0.0722f * litLight->color[2];
 				for (j = 0; j < 3; j++)
 				{
-					litLight->color[j] += (luma - litLight->color[j]) * (1.0f - saturation);
+					litLight->color[j] += (luma - litLight->color[j]) * (1.0f - snowDlightSaturation);
+				}
+			}
+			for (j = 0; j < 3; j++)
+			{
+				if (l->org[j] - radius < litMins[j])
+				{
+					litMins[j] = l->org[j] - radius;
+				}
+				if (l->org[j] + radius > litMaxs[j])
+				{
+					litMaxs[j] = l->org[j] + radius;
 				}
 			}
 		}
 	}
 
-	/* the projectiles that reach the snow box: how they fly and how strong their turbulence is */
+	/* the projectiles that make a wake in the snow box: how they fly and how strong their turbulence is.
+	   The box of every wake: from the nose (its bow is narrower than the wake) to the end of the wake */
 	numProjs = 0;
-	turbOn = qfalse;
-	if (numSnowProjs)
+	ClearBounds(wakeMins, wakeMaxs);
+	reach = SNOW_RADIUS + SNOW_WAKE_LENGTH + SNOW_WAKE_RADIUS;
+	for (i = 0; i < numSnowProjs; i++)
 	{
-		reach = SNOW_RADIUS + SNOW_WAKE_LENGTH + SNOW_WAKE_RADIUS;
-		for (i = 0; i < numSnowProjs; i++)
-		{
-			snowProj_t* p = &snowProjs[i];
+		snowProj_t* p = &snowProjs[i];
 
-			if (fabs(p->org[0] - view[0]) > reach || fabs(p->org[1] - view[1]) > reach
-			        || p->org[2] - reach > hMax || p->org[2] + reach < hMin)
+		if (fabs(p->org[0] - view[0]) > reach || fabs(p->org[1] - view[1]) > reach
+		        || p->org[2] - reach > hMax || p->org[2] + reach < hMin)
+		{
+			continue; // flakes never get near it
+		}
+		wakeK = VectorNormalize2(p->vel, d) * (1.0f / SNOW_WAKE_SPEED);
+		if (wakeK > 1.0f)
+		{
+			wakeK = 1.0f;
+		}
+		wakeK *= CG_SnowTurbulenceOf(p->weapon);
+		if (wakeK <= 0.0f)
+		{
+			continue; // it stands
+		}
+		projs[numProjs] = *p;
+		p = &projs[numProjs++];
+		VectorCopy(d, p->dir);
+		p->k = wakeK;
+		for (j = 0; j < 3; j++)
+		{
+			float tail = p->org[j] - p->dir[j] * SNOW_WAKE_LENGTH;
+			float lo = (tail < p->org[j] ? tail : p->org[j]) - SNOW_WAKE_RADIUS;
+			float hi = (tail > p->org[j] ? tail : p->org[j]) + SNOW_WAKE_RADIUS;
+
+			if (lo < wakeMins[j])
 			{
-				continue; // flakes never get near it
+				wakeMins[j] = lo;
 			}
-			projs[numProjs] = *p;
-			p = &projs[numProjs++];
-			p->k = VectorNormalize2(p->vel, p->dir) * (1.0f / SNOW_WAKE_SPEED);
-			if (p->k > 1.0f)
+			if (hi > wakeMaxs[j])
 			{
-				p->k = 1.0f;
+				wakeMaxs[j] = hi;
 			}
-			p->k *= CG_SnowTurbulenceOf(p->weapon);
-			turbOn = turbOn || p->k > 0.0f;
 		}
 	}
 
-	if (numSnowBlasts)
+	/* the rings the explosion waves sweep in this frame, and the box of them all */
+	numWaves = 0;
+	ClearBounds(waveMins, waveMaxs);
+	for (i = 0; i < numSnowBlasts; )
 	{
-		CG_SnowBlasts(now);
+		b = &snowBlasts[i];
+		age = (float)(now - b->start);
+		if (age < 0.0f)
+		{
+			*b = snowBlasts[--numSnowBlasts]; // the time went back: a demo seek
+			continue;
+		}
+		front = SNOW_BLAST_RADIUS;
+		if (age < (float)SNOW_BLAST_TIME)
+		{
+			front = SNOW_BLAST_RADIUS * age * (1.0f / SNOW_BLAST_TIME);
+		}
+		if (front > b->front)
+		{
+			w = &waves[numWaves++];
+			VectorCopy(b->org, w->org);
+			w->prev2 = b->front * b->front;
+			w->front2 = front * front;
+			w->id = b->id;
+			for (j = 0; j < 3; j++)
+			{
+				if (b->org[j] - front < waveMins[j])
+				{
+					waveMins[j] = b->org[j] - front;
+				}
+				if (b->org[j] + front > waveMaxs[j])
+				{
+					waveMaxs[j] = b->org[j] + front;
+				}
+			}
+			b->front = front;
+		}
+		if (front >= SNOW_BLAST_RADIUS)
+		{
+			*b = snowBlasts[--numSnowBlasts]; // the wave is through after this frame
+			continue;
+		}
+		i++;
 	}
 	/* part of a push left after the frame: one a blast wave gave, one the air of a wake gives */
 	{
@@ -2239,10 +2243,29 @@ static void CG_AddSnow(void)
 			}
 		}
 
-		/* air of the wake: the push follows it, or dies out */
-		if (f->pushed || turbOn)
+		/* an explosion wave throws it */
+		if (numWaves && SNOW_IN_BOX(f->org, waveMins, waveMaxs))
 		{
-			CG_SnowTurbulence(f, projs, numProjs, dampWake, damp);
+			CG_SnowWaves(f, waves, numWaves);
+		}
+		/* in the air of a wake the flake takes the speed of the air; out of it the push dies out */
+		if (numProjs && SNOW_IN_BOX(f->org, wakeMins, wakeMaxs) && CG_SnowAir(f, projs, numProjs, air))
+		{
+			f->push[0] += (air[0] - f->push[0]) * (1.0f - dampWake);
+			f->push[1] += (air[1] - f->push[1]) * (1.0f - dampWake);
+			f->push[2] += (air[2] - f->push[2]) * (1.0f - dampWake);
+			f->pushed = f->moving = qtrue;
+		}
+		else if (f->moving)
+		{
+			f->push[0] *= damp;
+			f->push[1] *= damp;
+			f->push[2] *= damp;
+			if (fabs(f->push[0]) < SNOW_PUSH_MIN && fabs(f->push[1]) < SNOW_PUSH_MIN && fabs(f->push[2]) < SNOW_PUSH_MIN)
+			{
+				VectorClear(f->push); // over, before it goes down to the denormals
+				f->moving = qfalse;
+			}
 		}
 
 		f->org[0] += (f->vel[0] + f->push[0]) * dt;
@@ -2306,7 +2329,8 @@ static void CG_AddSnow(void)
 		v[3].modulate[3] = a;
 
 		/* the same flake once more, with the light as its color: goes after the plain one */
-		if (numLights && numLit < SNOW_LIT_FLAKES && CG_SnowLightColor(f->org, lights, numLights, color))
+		if (numLights && numLit < SNOW_LIT_FLAKES && SNOW_IN_BOX(f->org, litMins, litMaxs)
+		        && CG_SnowLightColor(f->org, lights, numLights, color))
 		{
 			for (j = 0; j < 4; j++)
 			{
