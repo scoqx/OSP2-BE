@@ -1168,7 +1168,7 @@ static void BCS_DrawRow(const bcsRow_t* row)
 	switch (row->type)
 	{
 		case BCR_SLIDER:
-			UIK_CvarSlider(row->label, row->shadow, row->min, row->max, row->step, UIK_CVF_INT, &r);
+			UIK_CvarSlider(row->label, row->shadow, row->min, row->max, row->step, UIK_CVF_INT, &r, NULL);
 			break;
 		case BCR_CHECK:
 			wasPromode = BCS_Promode();

@@ -398,6 +398,8 @@ static const char* const v_cg_simpleitems[] = { "0", "1", "2" };
 static const char* const n_cg_simpleitems[] = { "Off (3D)", "On", "On, raised" };
 static const char* const v_cg_simpleitemsbob[] = { "0", "1", "2" };
 static const char* const n_cg_simpleitemsbob[] = { "Off", "All items", "Armor, powerups, mega" };
+static const char* const v_cg_lagometerTab[] = { "0", "1", "2" };
+static const char* const n_cg_lagometerTab[] = { "History", "Distribution", "Distribution shape" };
 static const uikFlag_t b_cg_itemfx[] =
 {
 	{ 1, "Bounce", 0 },
@@ -470,6 +472,216 @@ static const char* const v_be_infodetail[] = { "0", "1", "2" };
 static const char* const v_be_browserstarttab[] = { "0", "1", "2", "3", "4" };
 static const char* const n_be_browserstarttab[] = { "Last used", "Internet", "LAN", "Favourites", "History" };
 static const char* const n_be_infodetail[] = { "Off", "Default", "Fullscreen" };
+
+// ******************************************************
+// *                   COMMON TRAITS                    *
+// ******************************************************
+
+static beuiTraitUnits_t beui_units_ms[] = {{ 1000.0f, "s" }, { 60000.0f, "min" }, { 1.0f, "ms" }};
+static beuiTraitUnits_t beui_units_s[] = {{ 0.001f, "ms" }, { 60.0f, "min" }, { 1.0f, "s" }};
+static beuiTraitUnits_t beui_units_percentage = { 1.0f, "%" };
+static beuiTraitUnits_t beui_units_mathPercentage = { 0.01f, "%" };
+
+static const beuiSettingExtraTraits_t beui_traits_millisecondUnits[] = {
+	{
+		BEUI_TRAIT_VALUE_UNITS,
+		&beui_units_ms[0],
+	},
+	{
+		BEUI_TRAIT_VALUE_UNITS,
+		&beui_units_ms[1],
+	},
+	{
+		BEUI_TRAIT_VALUE_UNITS,
+		&beui_units_ms[2],
+	},
+	{
+		BEUI_TRAIT_NONE,
+		NULL
+	}
+};
+
+static const beuiSettingExtraTraits_t beui_traits_secondUnits[] = {
+	{
+		BEUI_TRAIT_VALUE_UNITS,
+		&beui_units_s[0],
+	},
+	{
+		BEUI_TRAIT_VALUE_UNITS,
+		&beui_units_s[1],
+	},
+	{
+		BEUI_TRAIT_VALUE_UNITS,
+		&beui_units_s[2],
+	},
+	{
+		BEUI_TRAIT_NONE,
+		NULL
+	}
+};
+
+static const beuiSettingExtraTraits_t beui_traits_percentage[] = {
+	{
+		BEUI_TRAIT_VALUE_UNITS,
+		&beui_units_percentage,
+	},
+	{
+		BEUI_TRAIT_NONE,
+		NULL
+	}
+};
+
+static const beuiSettingExtraTraits_t beui_traits_mathPercentage[] = {
+	{
+		BEUI_TRAIT_VALUE_UNITS,
+		&beui_units_mathPercentage,
+	},
+	{
+		BEUI_TRAIT_NONE,
+		NULL
+	}
+};
+
+static beuiTraitAlias_t beui_alias_negativeAsNone = { "-1", "None" };
+static beuiTraitAlias_t beui_alias_zeroAsOff = { "0", "Off" };
+
+static const beuiSettingExtraTraits_t beui_traits_negativeIsNone[] = {
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_alias_negativeAsNone,
+	},
+	{
+		BEUI_TRAIT_NONE,
+		NULL
+	}
+};
+
+static const beuiSettingExtraTraits_t beui_traits_zeroIsOff[] = {
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_alias_zeroAsOff,
+	},
+	{
+		BEUI_TRAIT_NONE,
+		NULL
+	}
+};
+
+// ******************************************************
+// *              SETTING-SPECIFIC TRAITS               *
+// ******************************************************
+
+static beuiTraitAlias_t beui_aliases_lagometer[] = {
+	{
+		"0",
+		"Auto"
+	},
+	{
+		"900",
+		"Vanilla"
+	}
+};
+
+static const beuiSettingExtraTraits_t beui_traits_lagometerPingRange[] = {
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_aliases_lagometer[0]
+	},
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_aliases_lagometer[1]
+	},
+	{
+		BEUI_TRAIT_VALUE_UNITS,
+		&beui_units_ms[2]
+	},
+	{
+		BEUI_TRAIT_NONE,
+		NULL
+	}
+};
+
+static beuiTraitAlias_t beui_aliases_snow[] = {
+	{
+		"0",
+		"Disabled"
+	},
+	{
+		"1",
+		"2048 flakes"
+	},
+	{
+		"1",
+		"2048"
+	},
+	{
+		"2",
+		"4096 flakes"
+	},
+	{
+		"2",
+		"4096"
+	},
+	{
+		"3",
+		"6144 flakes"
+	},
+	{
+		"3",
+		"6144"
+	},
+	{
+		"4",
+		"8192 flakes"
+	},
+	{
+		"4",
+		"8192"
+	}
+};
+
+static const beuiSettingExtraTraits_t beui_traits_snow[] = {
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_aliases_snow[0]
+	},
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_aliases_snow[1]
+	},
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_aliases_snow[2]
+	},
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_aliases_snow[3]
+	},
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_aliases_snow[4]
+	},
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_aliases_snow[5]
+	},
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_aliases_snow[6]
+	},
+	{
+		BEUI_TRAIT_VALUE_ALIAS,
+		&beui_aliases_snow[7]
+	},
+	{
+		BEUI_TRAIT_NONE,
+		NULL
+	}
+};
+
+// ******************************************************
+// *                      SETTINGS                      *
+// ******************************************************
 
 const beuiSetting_t beui_settings[] =
 {
@@ -548,7 +760,7 @@ const beuiSetting_t beui_settings[] =
 	BES_SLD("Field of view", "cg_fov", 60.0f, 160.0f, 1.0f, UIK_CVF_INT),
 	BES_CHK("Damage kick", "cg_damageKick", 0),
 	BES_CHK("Fall kick", "cg_fallKick", 0),
-	BES_SLD("Screen size", "cg_viewsize", 30.0f, 100.0f, 10.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Screen size", "cg_viewsize", 30.0f, 100.0f, 10.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_percentage),
 	BES_CHK("Underwater warp", "cg_underwaterFovWarp", BES_F_ADV),
 	BES_SLD("Bob pitch (walk)", "cg_bobpitch", 0.0f, 0.01f, 0.001f, BES_F_ADV),
 	BES_SLD("Bob roll (walk)", "cg_bobroll", 0.0f, 0.01f, 0.001f, BES_F_ADV),
@@ -556,10 +768,10 @@ const beuiSetting_t beui_settings[] =
 	BES_SLD("Run pitch", "cg_runpitch", 0.0f, 0.01f, 0.001f, BES_F_ADV),
 	BES_SLD("Run roll", "cg_runroll", 0.0f, 0.01f, 0.001f, BES_F_ADV),
 	BES_CHK("Third person", "cg_thirdPerson", BES_F_ADV),
-	BES_SLD("Third person orbit delay", "cg_cameraOrbitDelay", 0.0f, 500.0f, 5.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Third person orbit delay", "cg_cameraOrbitDelay", 0.0f, 500.0f, 5.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
 	BES_GRP("Zoom"),
 	BES_SLD("Zoom field of view", "cg_zoomfov", 5.0f, 90.0f, 0.5f, 0),
-	BES_SLD("Zoom time", "cg_zoomTime", 0.0f, 1000.0f, 10.0f, UIK_CVF_INT),
+	BES_SLD_EX("Zoom time", "cg_zoomTime", 0.0f, 1000.0f, 10.0f, UIK_CVF_INT, beui_traits_millisecondUnits),
 	BES_FLG("Reset zoom", "cg_zoomAutoReset", &f_cg_zoomautoreset, 0),
 	BES_GRP("Kill cam"),
 	BES_CMB("Kill cam", "cg_killcam", v_cg_killcam, n_cg_killcam, 0),
@@ -581,10 +793,10 @@ const beuiSetting_t beui_settings[] =
 	BES_CHK("JPEG screenshots", "cg_useScreenShotJPEG", BES_F_ADV),
 	BES_GRP("Demo playback"),
 	BES_CMB("Control panel", "cg_demoPanel", v_cg_demopanel, n_cg_demopanel, 0),
-	BES_SLD("Hide after, ms", "cg_demoPanelHide", 500.0f, 10000.0f, 250.0f, UIK_CVF_INT),
-	BES_SLD("Panel opacity", "cg_demoPanelAlpha", 0.0f, 1.0f, 0.05f, 0),
+	BES_SLD_EX("Hide after", "cg_demoPanelHide", 500.0f, 10000.0f, 250.0f, UIK_CVF_INT, beui_traits_millisecondUnits),
+	BES_SLD_EX("Panel opacity", "cg_demoPanelAlpha", 0.0f, 1.0f, 0.05f, 0, beui_traits_mathPercentage),
 	BES_FLG("Timeline marks", "cg_demoMarkers", &f_cg_demomarkers, 0),
-	BES_SLD("Seek step, s", "cg_demoSeekStep", 1.0f, 60.0f, 1.0f, UIK_CVF_INT),
+	BES_SLD_EX("Seek step", "cg_demoSeekStep", 1.0f, 60.0f, 1.0f, UIK_CVF_INT, beui_traits_secondUnits),
 	BES_SLD("Seek speed limit", "cg_demoSeekSpeed", 0.0f, 1000.0f, 50.0f, UIK_CVF_INT | BES_F_ADV),
 	BES_CHK("Demo card in DEMOS", "ui_demoCard", 0),
 	BES_CMB("Sort in DEMOS", "ui_demoSort", v_ui_demosort, n_ui_demosort, 0),
@@ -599,19 +811,19 @@ const beuiSetting_t beui_settings[] =
 	BES_CHK("Smooth ducking", "cg_smoothDucking", 0),
 	BES_INV("Movement prediction", "cg_nopredict", BES_F_ADV),
 	BES_CHK("Optimize prediction", "cg_optimizePrediction", BES_F_ADV),
-	BES_SLD("Error decay", "cg_errordecay", 0.0f, 500.0f, 10.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Error decay", "cg_errordecay", 0.0f, 500.0f, 10.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
 	BES_CMB("Instant knockback", "cg_predictKnockback", v_cg_predictknockback, n_cg_predictknockback, BES_F_ADV),
 	BES_GRP("Player smoothing"),
 	BES_CHK("Smooth players", "cg_smoothClients", 0),
 	BES_CHK("Enhanced interpolation", "cg_enhancedInterpolation", 0),
-	BES_SLD("Interpolation offset", "cg_entityOverpolate", -1.0f, 1.0f, 0.05f, BES_F_ADV),
+	BES_SLD_EX("Interpolation offset", "cg_entityOverpolate", -20.0f, 20.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
 	BES_CHK("Smooth time (test)", "cg_smoothTime", BES_F_ADV),
 	BES_GRP("Connection"),
 	BES_CHK("Allow downloads", "cl_allowDownload", 0),
 	BES_CMB("Data rate", "rate", rate_values, rate_names, BES_F_ADV),
 	BES_SLD("Max packets", "cl_maxpackets", 15.0f, 125.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("Time nudge", "cl_timenudge", -50.0f, 50.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("Pmove msec", "pmove_msec", 1.0f, 33.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Time nudge", "cl_timenudge", -50.0f, 50.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
+	BES_SLD_EX("Pmove msec", "pmove_msec", 1.0f, 33.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
 	BES_GRP("Automation"),
 	BES_CHK("Weapon commands", "cg_exec_weapons", BES_F_ADV),
 	BES_TXT("On Gauntlet", "cg_exec_gauntlet", 255, BES_F_ADV),
@@ -668,9 +880,9 @@ const beuiSetting_t beui_settings[] =
 	BES_SLD("Text scale", "cg_teamIndicatorAdjust", 0.5f, 2.0f, 0.05f, 0),
 	BES_FNT("Font", "cg_teamIndicatorfont", 0),
 	BES_CLR("Text color", "cg_teamIndicatorColor", BES_F_ADV),
-	BES_SLD("Text opacity", "cg_teamIndicatorOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV),
+	BES_SLD_EX("Text opacity", "cg_teamIndicatorOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV, beui_traits_mathPercentage),
 	BES_CLR("Background color", "cg_teamIndicatorBgColor", BES_F_ADV),
-	BES_SLD("Background opacity", "cg_teamIndicatorBgOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV),
+	BES_SLD_EX("Background opacity", "cg_teamIndicatorBgOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV, beui_traits_mathPercentage),
 	BES_SZP("Font width", "cg_teamIndicatorFontSize", 0, 2.0f, 32.0f, 0.5f, BES_F_ADV),
 	BES_SZP("Font height", "cg_teamIndicatorFontSize", 1, 2.0f, 32.0f, 0.5f, BES_F_ADV),
 	BES_SLD("Name length", "cg_teamIndicatorMaxLength", 1.0f, 32.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
@@ -681,7 +893,7 @@ const beuiSetting_t beui_settings[] =
 	BES_FLG("Team tasks", "cg_teamTask", &f_cg_teamtask, 0),
 	BES_FNT("Font", "cg_teamTaskfont", 0),
 	BES_SLD("Edge marker size", "cg_teamTaskHudMarkerSize", 0.25f, 4.0f, 0.05f, 0),
-	BES_SLD("Show time", "cg_teamTaskMarkTime", 500.0f, 30000.0f, 500.0f, UIK_CVF_INT),
+	BES_SLD_EX("Show time", "cg_teamTaskMarkTime", 500.0f, 30000.0f, 500.0f, UIK_CVF_INT, beui_traits_millisecondUnits),
 	BES_CLR("Theme color", "cg_teamTaskThemeColor", 0),
 	BES_FLG("New sounds", "cg_teamTaskNewSounds", &f_cg_teamtasknewsounds, 0),
 	BES_FLG("Task wheel", "cg_teamTaskWheel", &f_cg_teamtaskwheel, 0),
@@ -690,10 +902,10 @@ const beuiSetting_t beui_settings[] =
 	BES_TTW("Wheel items", "cg_teamTaskWheelSet", 0),
 	BES_CMB("Smart default task", "cg_teamTaskSmartDefault", smartdef_values, smartdef_names, 0),
 	BES_RCT("Sent mark position", "sentmark", BES_F_ADV),
-	BES_SLD("Marker opacity", "cg_teamTaskOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV),
+	BES_SLD_EX("Marker opacity", "cg_teamTaskOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV, beui_traits_mathPercentage),
 	BES_SLD("Marker scale", "cg_teamTaskScale", 0.25f, 4.0f, 0.05f, BES_F_ADV),
 	BES_SLD("Marker min size", "cg_teamTaskIconMinSize", 0.0f, 32.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("Opacity when aimed at", "cg_teamTaskFade", 0.0f, 1.0f, 0.05f, BES_F_ADV),
+	BES_SLD_EX("Opacity when aimed at", "cg_teamTaskFade", 0.0f, 1.0f, 0.05f, BES_F_ADV, beui_traits_mathPercentage),
 	BES_SLD("Fade radius", "cg_teamTaskFadeRadius", 0.0f, 1024.0f, 16.0f, UIK_CVF_INT | BES_F_ADV),
 	BES_SLD("Edge marker max distance", "cg_teamTaskHudMarkerMaxDist", 0.0f, 4000.0f, 50.0f, UIK_CVF_INT | BES_F_ADV),
 	BES_SLD("Edge marker min scale", "cg_teamTaskHudMarkerMinScale", 0.0f, 2.0f, 0.05f, BES_F_ADV),
@@ -706,7 +918,7 @@ const beuiSetting_t beui_settings[] =
 	BES_SLD("Crosshair", "cg_drawCrosshair", 0.0f, 80.0f, 1.0f, UIK_CVF_INT),
 	BES_SLD("Size", "cg_crosshairSize", 1.0f, 128.0f, 1.0f, UIK_CVF_INT),
 	BES_CLR("Color", "ch_crosshairColor", 0),
-	BES_SLD("Transparency", "ch_crosshairOpaque", 0.0f, 1.0f, 0.05f, 0),
+	BES_SLD_EX("Transparency", "ch_crosshairOpaque", 0.0f, 1.0f, 0.05f, 0, beui_traits_mathPercentage),
 	BES_CHK("Scale with distance", "ch_crosshairAutoScale", 0),
 	BES_CHK("Rotate 45 degrees", "ch_crosshair45", BES_F_ADV),
 	BES_CHK("Color by health", "cg_crosshairHealth", BES_F_ADV),
@@ -715,28 +927,28 @@ const beuiSetting_t beui_settings[] =
 	BES_FLG("Effects", "ch_crosshairAction", &f_ch_crosshairaction, 0),
 	BES_HCL("Hit colors", "ch_crosshairActionColor", 0),
 	BES_SLD("Pulse scale", "ch_crosshairActionScale", 0.1f, 4.0f, 0.1f, BES_F_ADV),
-	BES_SLD("Effect time", "ch_crosshairActionTime", 50.0f, 1000.0f, 10.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Effect time", "ch_crosshairActionTime", 50.0f, 1000.0f, 10.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
 	BES_GRP("Decoration"),
 	BES_SLD("Decoration", "ch_crosshairDecor", 0.0f, 34.0f, 1.0f, UIK_CVF_INT),
 	BES_SLD("Size", "ch_crosshairDecorSize", 1.0f, 128.0f, 1.0f, UIK_CVF_INT),
 	BES_CLR("Color", "ch_crosshairDecorColor", 0),
-	BES_SLD("Transparency", "ch_crosshairDecorOpaque", 0.0f, 1.0f, 0.05f, 0),
+	BES_SLD_EX("Transparency", "ch_crosshairDecorOpaque", 0.0f, 1.0f, 0.05f, 0, beui_traits_mathPercentage),
 	BES_CHK("Rotate 45 degrees", "ch_crosshairDecor45", 0),
 	BES_GRP("Decoration hit reaction"),
 	BES_FLG("Effects", "ch_crosshairDecorAction", &f_ch_crosshairdecoraction, 0),
 	BES_HCL("Hit colors", "ch_crosshairDecorActionColor", 0),
 	BES_SLD("Pulse scale", "ch_crosshairDecorActionScale", 0.1f, 4.0f, 0.1f, BES_F_ADV),
-	BES_SLD("Effect time", "ch_crosshairDecorActionTime", 50.0f, 1000.0f, 10.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Effect time", "ch_crosshairDecorActionTime", 50.0f, 1000.0f, 10.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
 	BES_GRP("Per weapon"),
-	BES_SLD("Gauntlet", "cg_drawCrosshairGauntlet", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("Machinegun", "cg_drawCrosshairMachinegun", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("Shotgun", "cg_drawCrosshairShotgun", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("Grenade launcher", "cg_drawCrosshairGrenadeLauncher", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("Rocket launcher", "cg_drawCrosshairRocketLauncher", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("Lightning gun", "cg_drawCrosshairLightning", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("Railgun", "cg_drawCrosshairRailgun", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("Plasma gun", "cg_drawCrosshairPlasmagun", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("BFG", "cg_drawCrosshairBFG", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Gauntlet", "cg_drawCrosshairGauntlet", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_negativeIsNone),
+	BES_SLD_EX("Machinegun", "cg_drawCrosshairMachinegun", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_negativeIsNone),
+	BES_SLD_EX("Shotgun", "cg_drawCrosshairShotgun", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_negativeIsNone),
+	BES_SLD_EX("Grenade launcher", "cg_drawCrosshairGrenadeLauncher", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_negativeIsNone),
+	BES_SLD_EX("Rocket launcher", "cg_drawCrosshairRocketLauncher", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_negativeIsNone),
+	BES_SLD_EX("Lightning gun", "cg_drawCrosshairLightning", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_negativeIsNone),
+	BES_SLD_EX("Railgun", "cg_drawCrosshairRailgun", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_negativeIsNone),
+	BES_SLD_EX("Plasma gun", "cg_drawCrosshairPlasmagun", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_negativeIsNone),
+	BES_SLD_EX("BFG", "cg_drawCrosshairBFG", -1.0f, 80.0f, 1.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_negativeIsNone),
 	BES_CHK("Hide while firing LG", "cg_lightningHideCrosshair", BES_F_ADV),
 	BES_GRP("Position"),
 	BES_SLD("Offset X", "cg_crosshairX", -128.0f, 128.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
@@ -779,14 +991,14 @@ const beuiSetting_t beui_settings[] =
 	BES_SLD("Size", "cg_damagePlumSize", 2.0f, 32.0f, 0.5f, 0),
 	BES_CHK("Score numbers", "cg_scorePlums", 0),
 	BES_CMB("Digit style", "cg_numbersSet", v_cg_numbersset, n_cg_numbersset, 0),
-	BES_SLD("Stacking time", "cg_damagePlumsTimeout", 0.0f, 3000.0f, 50.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Stacking time", "cg_damagePlumsTimeout", 0.0f, 3000.0f, 50.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
 	BES_FLG("Weapons", "cg_damagePlumsWeapons", &f_cg_damageplumsweapons, BES_F_ADV),
 	BES_GRP("Damage taken"),
 	BES_CMB("Effect", "cg_damageDraw", v_cg_damagedraw, n_cg_damagedraw, 0),
 	BES_FLG("Screen frame", "cg_damageDrawFrame", &f_cg_damagedrawframe, 0),
 	BES_SLD("Frame thickness", "cg_damageFrameSize", 1.0f, 512.0f, 1.0f, UIK_CVF_INT),
-	BES_SLD("Frame opacity", "cg_damageFrameOpaque", 0.1f, 1.0f, 0.01f, 0),
-	BES_SLD("Indicator opacity", "cg_damageIndicatorOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV),
+	BES_SLD_EX("Frame opacity", "cg_damageFrameOpaque", 0.1f, 1.0f, 0.01f, 0, beui_traits_mathPercentage),
+	BES_SLD_EX("Indicator opacity", "cg_damageIndicatorOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV, beui_traits_mathPercentage),
 	BES_SLD("Indicator scale", "cg_damageIndicatorScale", 0.0f, 2.0f, 0.05f, BES_F_ADV),
 	BES_GRP("Team overlay"),
 	BES_CMB("Team overlay", "cg_drawTeamOverlay", v_cg_drawteamoverlay, n_cg_drawteamoverlay, 0),
@@ -807,15 +1019,15 @@ const beuiSetting_t beui_settings[] =
 	BES_GRP("Chat window"),
 	BES_FLG("Chat window", "cg_chatWindow", &f_cg_chatwindow, 0),
 	BES_RCT("Position & size", "chat", 0),
-	BES_SLD("Show time", "cg_chatWindowMessageTime", 0.0f, 15000.0f, 250.0f, UIK_CVF_INT),
+	BES_SLD_EX("Show time", "cg_chatWindowMessageTime", 0.0f, 15000.0f, 250.0f, UIK_CVF_INT, beui_traits_millisecondUnits),
 	BES_CLR("Background color", "cg_chatWindowBgColor", 0),
-	BES_SLD("Background opacity", "cg_chatWindowBgOpaque", 0.0f, 1.0f, 0.01f, 0),
+	BES_SLD_EX("Background opacity", "cg_chatWindowBgOpaque", 0.0f, 1.0f, 0.01f, 0, beui_traits_mathPercentage),
 	BES_FNT("Font", "cg_chatWindowfont", 0),
 	BES_SZP("Font width", "cg_chatWindowFontSize", 0, 2.0f, 32.0f, 0.5f, BES_F_ADV),
 	BES_SZP("Font height", "cg_chatWindowFontSize", 1, 2.0f, 32.0f, 0.5f, BES_F_ADV),
 	BES_CMB("Favorite emoji keys", "cg_chatWindowNumLock", v_cg_chatwindownumlock, n_cg_chatwindownumlock, BES_F_ADV),
 	BES_CLR("Emoji list background", "cg_emojiListBgColor", BES_F_ADV),
-	BES_SLD("Emoji list opacity", "cg_emojiListOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV),
+	BES_SLD_EX("Emoji list opacity", "cg_emojiListOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV, beui_traits_mathPercentage),
 	BES_FNT("Emoji list font", "cg_emojiListfont", BES_F_ADV),
 	BES_GRP("Messages"),
 	BES_CMB("Center messages", "cg_drawCenterMessages", v_cg_drawcentermessages, n_cg_drawcentermessages, 0),
@@ -832,7 +1044,7 @@ const beuiSetting_t beui_settings[] =
 	BES_TCL("Red team colors", "cg_scoreboardRtColors", 0),
 	BES_CLR("Spectators color", "cg_scoreboardSpecColor", 0),
 	BES_CHK("Player IDs", "cg_scoreboardShowId", 0),
-	BES_SLD("Background opacity", "cg_scoreTransparency", 0.0f, 1.0f, 0.01f, 0),
+	BES_SLD_EX("Background opacity", "cg_scoreTransparency", 0.0f, 1.0f, 0.01f, 0, beui_traits_mathPercentage),
 	BES_CMB("Powerups", "cg_scoreboardDrawPowerUps", v_cg_scoreboarddrawpowerups, n_cg_scoreboarddrawpowerups, 0),
 	BES_CMB("Weapon accuracy", "cg_drawAccuracy", v_cg_drawaccuracy, n_cg_drawaccuracy, 0),
 	BES_FNT("Font", "cg_scoreboardfont", BES_F_ADV),
@@ -846,7 +1058,7 @@ const beuiSetting_t beui_settings[] =
 	BES_CMB("Style", "cg_bestats_style", v_cg_bestats_style, n_cg_bestats_style, 0),
 	BES_RCT("Position & size", "bestats", 0),
 	BES_CLR("Background color", "cg_bestats_bgColor", 0),
-	BES_SLD("Background opacity", "cg_bestats_bgOpaque", 0.0f, 1.0f, 0.01f, 0),
+	BES_SLD_EX("Background opacity", "cg_bestats_bgOpaque", 0.0f, 1.0f, 0.01f, 0, beui_traits_mathPercentage),
 	BES_FNT("Font", "cg_bestats_font", BES_F_ADV),
 	BES_SZP("Font width", "cg_bestats_textSize", 0, 2.0f, 32.0f, 0.5f, BES_F_ADV),
 	BES_SZP("Font height", "cg_bestats_textSize", 1, 2.0f, 32.0f, 0.5f, BES_F_ADV),
@@ -856,7 +1068,7 @@ const beuiSetting_t beui_settings[] =
 	BES_CHK("Show at round end", "cg_roundStats_autoaction", 0),
 	BES_TXT("Position", "cg_roundStats_pos", 64, BES_F_ADV),
 	BES_CLR("Background color", "cg_roundStats_bgColor", BES_F_ADV),
-	BES_SLD("Background opacity", "cg_roundStats_bgOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV),
+	BES_SLD_EX("Background opacity", "cg_roundStats_bgOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV, beui_traits_mathPercentage),
 	BES_CLR("Border color", "cg_roundStats_borderColor", BES_F_ADV),
 	BES_FNT("Font", "cg_roundStats_font", BES_F_ADV),
 	BES_SZP("Font width", "cg_roundStats_textSize", 0, 2.0f, 32.0f, 0.5f, BES_F_ADV),
@@ -879,25 +1091,28 @@ const beuiSetting_t beui_settings[] =
 	BES_CMB("Lagometer", "cg_lagometer", v_cg_lagometer, n_cg_lagometer, BES_F_ADV),
 	BES_CHK("Attacker", "cg_drawAttacker", BES_F_ADV),
 	BES_SLD("Team chat lines", "cg_teamChatHeight", 1.0f, 8.0f, 1.0f, UIK_CVF_INT | BES_F_ADV),
-	BES_SLD("Team chat time", "cg_teamChatTime", 0.0f, 15000.0f, 250.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Team chat time", "cg_teamChatTime", 0.0f, 15000.0f, 250.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
 	BES_CHK("Reverse team chat", "ch_InverseTeamChat", BES_F_ADV),
-
+	BES_GRP("Lagometer & Network stats"),
+	BES_SLD_EX("Ping range", "cg_lagometerPingRange", 0.0f, 900.0f, 1.0f, 0, beui_traits_lagometerPingRange),
+	BES_SLD_EX("Grid density", "cg_lagometerDelimiterStep", 8.0f, 128.0f, 1.0f, 0, beui_traits_millisecondUnits),
+	BES_CMB("Lagometer tab", "cg_lagometerTab", v_cg_lagometerTab, n_cg_lagometerTab, 0),
 	BES_CAT("Visuals"),
 	BES_GRP("Weapon in hand"),
 	BES_FLG("Show weapon", "cg_drawGun", &f_cg_drawgun, 0),
 	BES_CMB("Side", "cg_gunPos", v_cg_gunpos, n_cg_gunpos, 0),
 	BES_CLR("Ghost color", "cg_gunColor", 0),
-	BES_SLD("Ghost opacity", "cg_gunOpaque", 0.0f, 1.0f, 0.01f, 0),
+	BES_SLD_EX("Ghost opacity", "cg_gunOpaque", 0.0f, 1.0f, 0.01f, 0, beui_traits_mathPercentage),
 	BES_CHK("Frag effect", "cg_fragEffect", 0),
 	BES_SLD("Offset forward", "cg_gunX", -10.0f, 10.0f, 0.5f, BES_F_ADV),
 	BES_SLD("Offset sideways", "cg_gunY", -10.0f, 10.0f, 0.5f, BES_F_ADV),
 	BES_SLD("Offset up", "cg_gunZ", -10.0f, 10.0f, 0.5f, BES_F_ADV),
 	BES_CHK("4:3 stretch fix", "cg_drawGunForceAspect", BES_F_ADV),
 	BES_CLR("Frag effect color", "cg_fragEffectColor", BES_F_ADV),
-	BES_SLD("Frag effect time", "cg_fragEffectTime", 0.0f, 2000.0f, 50.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Frag effect time", "cg_fragEffectTime", 0.0f, 2000.0f, 50.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
 	BES_GRP("Bright weapons"),
 	BES_FLG("Bright weapons", "cg_drawBrightWeapons", &f_cg_drawbrightweapons, 0),
-	BES_SLD("Opacity", "cg_brightWeaponsOpaque", 0.0f, 1.0f, 0.01f, 0),
+	BES_SLD_EX("Opacity", "cg_brightWeaponsOpaque", 0.0f, 1.0f, 0.01f, 0, beui_traits_mathPercentage),
 	BES_CMB("Style", "cg_brightWeaponsShader", v_cg_brightweaponsshader, n_cg_brightweaponsshader, 0),
 	BES_BIC("Gauntlet color", "brightcolor_weapon_gauntlet", 0),
 	BES_BIC("Machinegun color", "brightcolor_weapon_machinegun", 0),
@@ -911,7 +1126,7 @@ const beuiSetting_t beui_settings[] =
 	BES_GRP("Railgun"),
 	BES_CMB("Trail style", "cg_altRail", v_cg_altrail, n_cg_altrail, 0),
 	BES_CHK("Simple default trail", "cg_oldRail", 0),
-	BES_SLD("Trail time", "cg_railTrailTime", 0.0f, 3000.0f, 50.0f, UIK_CVF_INT),
+	BES_SLD_EX("Trail time", "cg_railTrailTime", 0.0f, 3000.0f, 50.0f, UIK_CVF_INT, beui_traits_millisecondUnits),
 	BES_CHK("Thick core", "cg_altRailBeefy", 0),
 	BES_FLG("Chamber color", "cg_railCustomChamber", &f_cg_railcustomchamber, BES_F_ADV),
 	BES_SLD("Rings radius", "cg_railRingsRadius", 0.0f, 16.0f, 0.1f, BES_F_ADV),
@@ -922,10 +1137,10 @@ const beuiSetting_t beui_settings[] =
 	BES_GRP("Lightning gun"),
 	BES_INV("Lightning beam", "cg_lightningHide", 0),
 	BES_CHK("Hit effect", "cg_lightningImpact", 0),
-	BES_SLD("Beam follows the crosshair", "cg_trueLightning", 0.0f, 1.0f, 0.05f, 0),
+	BES_SLD_EX("Beam follows the crosshair", "cg_trueLightning", 0.0f, 1.0f, 0.05f, 0, beui_traits_mathPercentage),
 	BES_SLD("Hit effect full size from", "cg_lightningImpactCap", 0.0f, 768.0f, 16.0f, UIK_CVF_INT | BES_F_ADV),
 	BES_FLG("Burn trail", "cg_lightningTrail", &f_cg_lightningtrail, BES_F_ADV),
-	BES_SLD("Burn trail time", "cg_lightningTrailTime", 100.0f, 5000.0f, 100.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Burn trail time", "cg_lightningTrailTime", 100.0f, 5000.0f, 100.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
 	BES_SLD("Burn trail width", "cg_lightningTrailWidth", 0.5f, 16.0f, 0.1f, BES_F_ADV),
 	BES_GRP("Plasma & Grenades"),
 	BES_CMB("Plasma style", "cg_altPlasma", v_cg_altplasma, n_cg_altplasma, 0),
@@ -965,13 +1180,13 @@ const beuiSetting_t beui_settings[] =
 	BES_GRP("Explosions & Marks"),
 	BES_INV("Explosions", "cg_noExplosions", 0),
 	BES_CHK("Marks on walls", "cg_marks", 0),
-	BES_SLD("Shell casings time", "cg_brassTime", 0.0f, 10000.0f, 250.0f, UIK_CVF_INT),
+	BES_SLD_EX("Shell casings time", "cg_brassTime", 0.0f, 10000.0f, 250.0f, UIK_CVF_INT, beui_traits_millisecondUnits),
 	BES_CHK("Shotgun tracers", "cg_shotGunTracer", 0),
 	BES_GRP("Blood"),
 	BES_CHK("Blood", "com_blood", 0),
 	BES_CHK("Old blood", "cg_oldBlood", 0),
 	BES_CMB("Gibs", "cg_gibs", v_cg_gibs, n_cg_gibs, 0),
-	BES_SLD("Alternative blood (0 - off)", "cg_altBlood", 0.0f, 16.0f, 1.0f, UIK_CVF_INT),
+	BES_SLD_EX("Alternative blood", "cg_altBlood", 0.0f, 16.0f, 1.0f, UIK_CVF_INT, beui_traits_zeroIsOff),
 	BES_CLR("Alternative blood color", "cg_altBloodColor", 0),
 	BES_CHK("Black blood", "cg_blackBlood", 0),
 	BES_GRP("Items"),
@@ -980,7 +1195,7 @@ const beuiSetting_t beui_settings[] =
 	BES_CMB("Simple items bounce", "cg_simpleItemsBob", v_cg_simpleitemsbob, n_cg_simpleitemsbob, 0),
 	BES_FLG("Item animation", "cg_itemFx", &f_cg_itemfx, 0),
 	BES_CMB("Bright items", "cg_drawBrightItems", v_cg_drawbrightitems, n_cg_drawbrightitems, 0),
-	BES_SLD("Bright items opacity", "cg_brightItemsOpaque", 0.0f, 1.0f, 0.01f, 0),
+	BES_SLD_EX("Bright items opacity", "cg_brightItemsOpaque", 0.0f, 1.0f, 0.01f, 0, beui_traits_mathPercentage),
 	BES_BIC("Bright armor shard", "brightcolor_item_armor_shard", BES_F_ADV),
 	BES_BIC("Bright yellow armor", "brightcolor_item_armor_combat", BES_F_ADV),
 	BES_BIC("Bright red armor", "brightcolor_item_armor_body", BES_F_ADV),
@@ -1015,7 +1230,7 @@ const beuiSetting_t beui_settings[] =
 	BES_FLG("Spawn points", "cg_drawSpawns", &f_cg_drawspawns, 0),
 	BES_CHK("Teleporter exits", "cg_drawTPexit", 0),
 	BES_CHK("Teleport effect", "cg_teleportEffect", 0),
-	BES_SLD("Snow", "cg_snow", 0.0f, 4.0f, 1.0f, UIK_CVF_INT | UIK_CVF_LATCH),
+	BES_SLD_EX("Snow", "cg_snow", 0.0f, 4.0f, 1.0f, UIK_CVF_INT | UIK_CVF_LATCH, beui_traits_snow),
 	BES_GRP("Display"),
 	BES_CMB("Resolution", "r_mode", mode_values, mode_names, UIK_CVF_LATCH),
 	BES_CHK("Fullscreen", "r_fullscreen", UIK_CVF_LATCH),
@@ -1048,7 +1263,7 @@ const beuiSetting_t beui_settings[] =
 	BES_CHK("Damage taken sound", "cg_damageSound", 0),
 	BES_CMB("Frag sound", "cg_fragSound", v_cg_fragsound, n_cg_fragsound, BES_F_SOUND),
 	BES_INV("Lightning gun hit sound", "cg_lightningSilent", 0),
-	BES_SLD("Stacking time", "cg_stackHitSoundsTimeout", 0.0f, 3000.0f, 50.0f, UIK_CVF_INT | BES_F_ADV),
+	BES_SLD_EX("Stacking time", "cg_stackHitSoundsTimeout", 0.0f, 3000.0f, 50.0f, UIK_CVF_INT | BES_F_ADV, beui_traits_millisecondUnits),
 	BES_CHK("Lightning hit rate fix", "cg_lightningHitsoundRateFix", BES_F_ADV),
 	BES_GRP("Announcer"),
 	BES_CHK("Subtitles", "cg_announcerText", 0),
@@ -1091,7 +1306,7 @@ const beuiSetting_t beui_settings[] =
 	BES_FNT("Status font", "ui_beStatusFont", BES_F_ADV),
 	BES_TXT("Favourite server", "ui_favouriteServer", 64, BES_F_ADV),
 	BES_CLR("Favourite server background", "ui_favouriteServerBgColor", BES_F_ADV),
-	BES_SLD("Favourite server opacity", "ui_favouriteServerBgOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV),
+	BES_SLD_EX("Favourite server opacity", "ui_favouriteServerBgOpaque", 0.0f, 1.0f, 0.01f, BES_F_ADV, beui_traits_mathPercentage),
 	BES_FNT("Favourite server font", "ui_favouriteServerFont", BES_F_ADV),
 	BES_GRP("Loading"),
 	BES_CMB("Info detail", "be_infoDetail", v_be_infodetail, n_be_infodetail, BES_F_ADV),
