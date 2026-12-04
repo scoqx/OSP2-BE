@@ -1222,7 +1222,7 @@ SuperHUD:
 + Server respawn camera fix
 + Demoplayer fix
 
-04.12.2026 be v1.11b2
+04.12.2026 be v1.11c
 + Snow flakes lit by the dynamic lights of the game, as the world is
 + Snow flakes moved by projectiles: wake (cg_snowTurbulenceRocket, cg_snowTurbulencePlasma)
 + Snow explosion wave: radius, force, its gradient and time (cg_snowExplosionRadius, cg_snowExplosionForce, cg_snowExplosionGradient, cg_snowExplosionTime)
