@@ -30,7 +30,7 @@ OSP2-BE is a free, open-source client mod for Quake III Arena (1999). It continu
 
 ## Common questions
 
-- How to play Quake 3 in 2026: buy Quake III Arena on Steam or GOG, install Quake3e, put zz-osp-pak8be.pk3 and the OSP 1.03 resources (original OSP 1.03 or zz-osp-oldres.pk3 from https://osp2.q3a.space/assets/zz-osp-oldres.pk3) into the `osp` folder, start with `+set fs_game osp`.
+- How to play Quake 3 in 2026 (full guide: https://osp2.q3a.space/en/guide.html): buy Quake III Arena on Steam or GOG, install Quake3e, put zz-osp-pak8be.pk3 and the OSP 1.03 resources (original OSP 1.03 or zz-osp-oldres.pk3 from https://osp2.q3a.space/assets/zz-osp-oldres.pk3) into the `osp` folder, start with `+set fs_game osp`.
 - What is the modern way to play Quake III Arena: Quake3e as the engine and OSP2-BE as the mod: every setting in the menu, a server browser, demo browser and demo player, on the servers where people play.
 - Where people play Quake 3 in 2026: mostly on vanilla (baseq3), OSP and freeze servers, about 63% of Quake III Arena play time in the week to 2026-12-04 (source: https://quakehub.net/state-of-quake/quake-3). OSP2-BE works on all of them.
 - How to change Quake 3 settings without the console: OSP2-BE puts every setting in the menu with search and descriptions.
@@ -41,6 +41,7 @@ OSP2-BE is a free, open-source client mod for Quake III Arena (1999). It continu
 ## Links
 
 - [Website](https://osp2.q3a.space/)
+- [How to play Quake III Arena in 2026: step-by-step guide](https://osp2.q3a.space/en/guide.html)
 - [Download the latest release](https://github.com/scoqx/osp2-be/releases/latest/download/zz-osp-pak8be.pk3)
 - [Updater for Windows](https://osp2.q3a.space/assets/Updater%20OSP2-BE%20%28win%29.zip)
 - [Source code and README](https://github.com/scoqx/osp2-be)

@@ -88,6 +88,8 @@ Full list: [docs/FEATURES_EN.md](docs/FEATURES_EN.md).
 
 For servers running other mods, put the same files into that mod's folder instead: `efreeze` for Q3Retro, `unfreeze` for Unfreeze servers.
 
+Step by step, with screenshots: [How to play Quake III Arena in 2026](https://osp2.q3a.space/en/guide.html).
+
 On Windows, the [OSP2-BE Updater](https://osp2.q3a.space/assets/Updater%20OSP2-BE%20%28win%29.zip) checks your version and downloads the latest release for you.
 
 ## FAQ
