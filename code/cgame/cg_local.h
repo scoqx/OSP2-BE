@@ -2147,7 +2147,9 @@ typedef struct
 	int             hitscanSgFalloffRange;
 	int             hitscanDamageLg;
 	int             hitscanDamageRg;
-	float           hitscanMgSpread;       /* MG spread, and crouched (QL ironsights) */
+	int             hitscanHitSizeLg;      /* CS 910 lgh / rgh (q3msk lg_hitSize / rg_hitSize): wide shaft / rail, */
+	int             hitscanHitSizeRg;      /* the trace is a cube of +-size; 0 - a ray */
+	float           hitscanMgSpread;      /* MG spread, and crouched (QL ironsights) */
 	float           hitscanMgSpreadDucked;
 	float           hitscanQuadFactor;
 	int             cs_pmove_lock_fps; /* CS 912: 0=off, >0=target FPS (q3msk-style lock) */

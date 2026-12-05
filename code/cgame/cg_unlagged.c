@@ -56,6 +56,8 @@ Shotgun and machinegun (all optional):
   sgf, sgr   QL: falloff, sgf off a pellet per sgr units of range
   mgs, mgsd  MG spread standing and crouched (QL g_ironsights_mg); 200
   qd    quad damage factor; 3
+  lgh, rgh   q3msk wide LG / RG (lg_hitSize / rg_hitSize, int): the trace
+        is a cube of +- this size; 0 or missing: a ray
 
   qalive: \pr\3\...\seed\1\mg\5\mgs\150\mgsd\150\sg\5\sgo\5\sgf\0\sgr\768\lg\6\rg\80\qd\3
 
@@ -112,6 +114,8 @@ void CG_PredictInfoUpdate(void)
 	cgs.hitscanSgFalloffRange = 0;
 	cgs.hitscanDamageLg = 8;
 	cgs.hitscanDamageRg = 100;
+	cgs.hitscanHitSizeLg = 0;
+	cgs.hitscanHitSizeRg = 0;
 	cgs.hitscanMgSpread = 200.0f;
 	cgs.hitscanMgSpreadDucked = 200.0f;
 	cgs.hitscanQuadFactor = 3.0f;
@@ -159,6 +163,16 @@ void CG_PredictInfoUpdate(void)
 		cgs.hitscanDamageSg = CG_PredictInfoInt(str, "sg", cgs.hitscanDamageSg);
 		cgs.hitscanDamageLg = CG_PredictInfoInt(str, "lg", cgs.hitscanDamageLg);
 		cgs.hitscanDamageRg = CG_PredictInfoInt(str, "rg", cgs.hitscanDamageRg);
+		cgs.hitscanHitSizeLg = CG_PredictInfoInt(str, "lgh", 0);
+		cgs.hitscanHitSizeRg = CG_PredictInfoInt(str, "rgh", 0);
+		if (cgs.hitscanHitSizeLg < 0)
+		{
+			cgs.hitscanHitSizeLg = 0;
+		}
+		if (cgs.hitscanHitSizeRg < 0)
+		{
+			cgs.hitscanHitSizeRg = 0;
+		}
 		cgs.missileClockAttack = CG_PredictInfoInt(str, "mc", 0) ? qtrue : qfalse;
 		cgs.missileClockLimit = CG_PredictInfoInt(str, "ml", 0);
 		cgs.lgKnockbackPredict = CG_PredictInfoInt(str, "kb", 0) ? qtrue : qfalse;
@@ -775,6 +789,19 @@ void CG_PredictHitTrace(trace_t* tr, const vec3_t start, const vec3_t end, int s
 	}
 }
 
+/*
+The q3msk wide shaft / rail (CS 910 lgh / rgh): the server traces a cube of
++-size, the world too, and hits the plain player box; endpos is the cube's centre.
+*/
+static void CG_PredictHitTraceWide(trace_t* tr, const vec3_t start, const vec3_t end, int skip, int size)
+{
+	vec3_t mins, maxs;
+
+	VectorSet(mins, -size, -size, -size);
+	VectorSet(maxs, size, size, size);
+	CG_Trace(tr, start, mins, maxs, end, skip, MASK_SHOT);
+}
+
 static qboolean CG_PredictHitscanTarget(int num)
 {
 	const centity_t* target;
@@ -1350,10 +1377,18 @@ static void CG_PredictHitscanFire(int weapon)
 		int    through[PREDICT_HIT_RAIL_MAX];
 		float  height[PREDICT_HIT_RAIL_MAX];
 		int    count = 0;
+		const int size = cgs.hitscanHitSizeRg;
 
 		while (count < PREDICT_HIT_RAIL_MAX)
 		{
-			CG_PredictHitTrace(&trace, muzzle, end, ps->clientNum, MASK_SHOT, qtrue);
+			if (!size)
+			{
+				CG_PredictHitTrace(&trace, muzzle, end, ps->clientNum, MASK_SHOT, qtrue);
+			}
+			else
+			{
+				CG_PredictHitTraceWide(&trace, muzzle, end, ps->clientNum, size);
+			}
 			if (trace.fraction >= 1.0f || trace.entityNum >= MAX_CLIENTS)
 			{
 				break;
@@ -1379,7 +1414,14 @@ static void CG_PredictHitscanFire(int weapon)
 		return;
 	}
 
-	CG_PredictHitTrace(&trace, muzzle, end, ps->clientNum, MASK_SHOT, qtrue);
+	if (weapon != WP_LIGHTNING || !cgs.hitscanHitSizeLg)
+	{
+		CG_PredictHitTrace(&trace, muzzle, end, ps->clientNum, MASK_SHOT, qtrue);
+	}
+	else
+	{
+		CG_PredictHitTraceWide(&trace, muzzle, end, ps->clientNum, cgs.hitscanHitSizeLg);
+	}
 	CG_PredictHitscanSwapPoses();
 
 	/* the impact at once; the server's one of ours is skipped (CG_PredictHitscanOwnImpact) */
