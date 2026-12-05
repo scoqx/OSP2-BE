@@ -5,6 +5,7 @@ uik_widgets.c - UIKit scroll panel and widgets
 */
 
 #include "uik_private.h"
+#include "uikit.h"
 
 #define UIK_SCROLLBAR_W     6.0f    /* space kept for the bar */
 #define UIK_SCROLLBAR_ZONE  10.0f   /* mouse hit zone of the bar */
@@ -513,40 +514,72 @@ static void uik_SliderSet(const char* cvar, float v, int flags)
 	}
 }
 
+static void uik_SliderTextContent(char* dest, int size, float value, int flags, float step) {
+	if ((flags & UIK_CVF_INT) || step >= 0.999f)
+	{
+		Com_sprintf(dest, size, "%i", (int)(value + (value < 0 ? -0.5f : 0.5f)));
+	}
+	else if (step > 0.0f && step < 0.01f)
+	{
+		Com_sprintf(dest, size, "%.3f", value);
+	}
+	else
+	{
+		Com_sprintf(dest, size, "%.2f", value);
+	}
+}
+
 /*
 Slider row core: draws the row for value, handles mouse, keys and the value
 box. Returns qtrue when the value changed (*out is the new one, already in
 [min, max]); *reset is set on right click (caller restores the default).
 */
 static qboolean uik_SliderRow(const char* label, uikId_t id, float value, float min, float max, float step, int flags,
-                              const uikRect_t* r, float* out, qboolean* reset)
+                              const uikRect_t* r, float* out, qboolean* reset, const beuiSettingExtraTraits_t* traits)
 {
-	uikRect_t track;
-	uikRect_t box;
-	uikId_t   editId;
-	qboolean  hot;
-	qboolean  changed;
-	float     frac;
-	char      text[32];
-	int       delta;
+	uikRect_t    track;
+	uikRect_t    box;
+	uikId_t      editId;
+	qboolean     hot;
+	qboolean     changed;
+	float        frac;
+	char         text[32];
+	int          delta;
+	float        valueMultiplier;
+	float        unprettiedValue;
+	const char*  alias;
+	const char*  units;
 
 	editId = id ^ 0x5bd1e995u;
 	changed = qfalse;
 	*reset = qfalse;
 	*out = value;
 
-	if ((flags & UIK_CVF_INT) || step >= 1.0f)
-	{
-		Com_sprintf(text, sizeof(text), "%i", (int)(value + (value < 0 ? -0.5f : 0.5f)));
+	unprettiedValue = value;
+
+	uik_SliderTextContent(text, sizeof(text), value, flags, step);
+
+	// Build alias before units pretty-printing for convenient and expectable trait building
+	alias = UIK_Traits_AliasFor(traits, text);
+	units = UIK_Traits_UnitsFor(traits, value, &value, &valueMultiplier);
+
+	valueMultiplier = 1.0 / valueMultiplier;
+
+	text[0] = '\0';
+
+	uik_SliderTextContent(
+		text, sizeof(text), value,
+		valueMultiplier < 1.0f ? flags & (~UIK_CVF_INT) : flags,
+		step * valueMultiplier
+	);
+
+	if (alias) {
+		Q_strncpyz(text, alias, sizeof(text));
+	} else if (units) {
+		Q_strcat(text, sizeof(text), units);
 	}
-	else if (step > 0.0f && step < 0.01f)
-	{
-		Com_sprintf(text, sizeof(text), "%.3f", value);
-	}
-	else
-	{
-		Com_sprintf(text, sizeof(text), "%.2f", value);
-	}
+
+	value = unprettiedValue;
 
 	box.w = 40.0f;
 	box.h = r->h - 2.0f;
@@ -637,7 +670,7 @@ static qboolean uik_SliderRow(const char* label, uikId_t id, float value, float 
 		{
 			if (uik_sliderEditBuf[0])
 			{
-				value = uik_Clamp((float)atof(uik_sliderEditBuf), min, max);
+				value = uik_Clamp(UIK_ParseAccordingToTraits(traits, uik_sliderEditBuf), min, max);
 				changed = qtrue;
 			}
 			UIK_SetFocus(0);
@@ -660,17 +693,17 @@ static qboolean uik_SliderRow(const char* label, uikId_t id, float value, float 
 qboolean UIK_ValueSlider(const char* label, uikId_t id, float value, float min, float max, float step, int flags,
                          const uikRect_t* r, float* out, qboolean* reset)
 {
-	return uik_SliderRow(label, id, value, min, max, step, flags, r, out, reset);
+	return uik_SliderRow(label, id, value, min, max, step, flags, r, out, reset, NULL);
 }
 
-qboolean UIK_CvarSlider(const char* label, const char* cvar, float min, float max, float step, int flags, const uikRect_t* r)
+qboolean UIK_CvarSlider(const char* label, const char* cvar, float min, float max, float step, int flags, const uikRect_t* r, const beuiSettingExtraTraits_t* traits)
 {
 	float    v;
 	qboolean reset;
 
 	qboolean changed;
 
-	changed = uik_SliderRow(label, UIK_Id(cvar), trap_Cvar_VariableValue(cvar), min, max, step, flags, r, &v, &reset);
+	changed = uik_SliderRow(label, UIK_Id(cvar), trap_Cvar_VariableValue(cvar), min, max, step, flags, r, &v, &reset, traits);
 	if (reset)
 	{
 		UIK_CvarReset(cvar);
@@ -731,7 +764,7 @@ qboolean UIK_CvarSizeSlider(const char* label, const char* cvar, int part, float
 	part &= 1;
 	uik_SizeGet(cvar, wh, &empty);
 	changed = uik_SliderRow(empty ? va("%s (default)", label) : label, UIK_Id(cvar) ^ (0x9e3779b9u * (unsigned)(part + 1)),
-	                        wh[part], min, max, step, flags, r, &v, &reset);
+	                        wh[part], min, max, step, flags, r, &v, &reset, NULL);
 	if (reset)
 	{
 		UIK_CvarReset(cvar);

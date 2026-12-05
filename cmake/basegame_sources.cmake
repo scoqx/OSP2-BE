@@ -225,6 +225,7 @@ set(UI_SOURCES
     ${SOURCE_DIR}/be_ui/uikit/uik_confirm.c
     ${SOURCE_DIR}/be_ui/uikit/uik_textedit.c
     ${SOURCE_DIR}/be_ui/uikit/uik_table.c
+    ${SOURCE_DIR}/be_ui/uikit/uik_traits.c
     ${SOURCE_DIR}/be_ui/screens/beui_list.c
     ${SOURCE_DIR}/be_ui/screens/beui_preview.c
     ${SOURCE_DIR}/be_ui/screens/beui_fxpreview.c

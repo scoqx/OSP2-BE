@@ -14,6 +14,7 @@ All coordinates are virtual 640x480 (same as the rest of q3_ui).
 #define UIKIT_H
 
 #include "../../q3_ui/ui_local.h"
+#include "../shared/beui_traits.h"
 
 #ifndef Vector4Set
 #define Vector4Set(v, a, b, c, d)   ((v)[0] = (a), (v)[1] = (b), (v)[2] = (c), (v)[3] = (d))
@@ -507,7 +508,7 @@ qboolean UIK_CvarCheckbox(const char* label, const char* cvar, const char* offVa
 /* no cvar: qtrue when *out is a new value, *reset on a right click */
 qboolean UIK_ValueSlider(const char* label, uikId_t id, float value, float min, float max, float step, int flags,
                          const uikRect_t* r, float* out, qboolean* reset);
-qboolean UIK_CvarSlider(const char* label, const char* cvar, float min, float max, float step, int flags, const uikRect_t* r);
+qboolean UIK_CvarSlider(const char* label, const char* cvar, float min, float max, float step, int flags, const uikRect_t* r, const beuiSettingExtraTraits_t* traits);
 /* one number of a "W H" size cvar (one number = both); part 0 - W, 1 - H */
 qboolean UIK_CvarSizeSlider(const char* label, const char* cvar, int part, float min, float max, float step, int flags, const uikRect_t* r);
 qboolean UIK_CvarCombo(const char* label, const char* cvar, const char* const* values, const char* const* names, int count, int flags, const uikRect_t* r);
@@ -536,6 +537,11 @@ int      UIK_FlagsTurnOn(const uikFlagSet_t* set, int v, int saved);
 qboolean UIK_CvarFlags(const char* label, const char* cvar, const uikFlagSet_t* set, int flags, const uikRect_t* r);
 qboolean UIK_CvarBitSwitch(const char* label, const char* cvar, int bit, int flags, const uikRect_t* r);
 qboolean UIK_CvarFont(const char* label, const char* cvar, const uikRect_t* r);
+
+const char* UIK_Traits_AliasFor(const beuiSettingExtraTraits_t* traits, const char* value);
+const char* UIK_Traits_UnitsFor(const beuiSettingExtraTraits_t* traits, float value, float *prettyValue, float *quantity);
+
+float UIK_ParseAccordingToTraits(const beuiSettingExtraTraits_t* traits, const char* value);
 
 /*
 Modal HSV color picker. done() gets "rrggbb" and the OSP color code

@@ -2533,10 +2533,10 @@ Adjusted for resolution and screen aspect ratio
 void UI_AdjustFrom640(float* x, float* y, float* w, float* h)
 {
 	// expect valid pointers
-	*x = *x * uis.scale + uis.biasX;
-	*y = *y * uis.scale + uis.biasY;
-	*w *= uis.scale;
-	*h *= uis.scale;
+	if (x) *x = *x * uis.scale + uis.biasX;
+	if (y) *y = *y * uis.scale + uis.biasY;
+	if (w) *w *= uis.scale;
+	if (h) *h *= uis.scale;
 }
 
 

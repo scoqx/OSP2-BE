@@ -361,6 +361,15 @@ static void CG_SetNextSnap(snapshot_t* snap)
 	CG_BuildSolidList();
 }
 
+static int CG_EngineSnapshotPingComparator(const void* a, const void* b) {
+	int left = *(const int*)a;
+	int right = *(const int*)b;
+
+	if (left < right) return -1;
+	if (left > right) return 1;
+
+	return 0;
+}
 
 /*
 ========================
@@ -399,12 +408,17 @@ qboolean CG_ReadEngineSnapshot(snapshot_t* dest)
 
 			lagometer.snapshotSamples[lagometer.snapshotCount & (LAG_SAMPLES - 1)] = dest->ping;
 			lagometer.snapshotFlags[lagometer.snapshotCount & (LAG_SAMPLES - 1)] = dest->snapFlags;
+
+			Com_Memcpy(lagometer.sortedSnapshotSamples, lagometer.snapshotSamples, sizeof(lagometer.snapshotSamples));
+
+			qsort(lagometer.sortedSnapshotSamples, LAG_SAMPLES, sizeof(int), CG_EngineSnapshotPingComparator);
+
 			lagometer.snapshotCount++;
 			return qtrue;
 		}
 
 		// dropped packet: snapshot never arrived or too old
-		lagometer.snapshotSamples[lagometer.snapshotCount & (LAG_SAMPLES - 1)] = -1;
+		lagometer.snapshotSamples[lagometer.snapshotCount & (LAG_SAMPLES - 1)] = -256;
 		lagometer.snapshotCount++;
 	}
 
