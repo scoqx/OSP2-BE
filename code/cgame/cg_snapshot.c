@@ -246,6 +246,9 @@ static void CG_TransitionSnapshot(void)
 		cent->currentValid = qfalse;
 	}
 
+	// keep the speed of the bodies of this snapshot for a gibbing that comes with the next one
+	CG_GibsBodiesLeaving(cg.snap);
+
 	// move nextSnap to snap and do the transitions
 	oldFrame = cg.snap;
 	cg.snap = cg.nextSnap;

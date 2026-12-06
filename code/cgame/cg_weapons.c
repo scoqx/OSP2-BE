@@ -4166,6 +4166,7 @@ void CG_MissileHitWall(int weapon, int clientNum, vec3_t origin, vec3_t dir, imp
 		if (weapon == WP_ROCKET_LAUNCHER || weapon == WP_GRENADE_LAUNCHER || weapon == WP_BFG)
 		{
 			CG_SnowExplosion(origin);
+			CG_GibsShockwave(origin, dir, weapon);
 		}
 		if (mod)
 		{
@@ -4391,6 +4392,8 @@ static void CG_ShotgunPellet(vec3_t start, vec3_t end, int skipNum)
 	if (cg_entities[tr.entityNum].currentState.eType == ET_PLAYER)
 	{
 		CG_MissileHitPlayer(WP_SHOTGUN, tr.endpos, tr.plane.normal, tr.entityNum);
+		// and what drips out of the wound
+		CG_GibsHitBlood(tr.endpos, tr.entityNum, WP_SHOTGUN);
 	}
 	else
 	{
@@ -4832,6 +4835,8 @@ void CG_Bullet(vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, i
 	if (flesh)
 	{
 		CG_Bleed(end, fleshEntityNum);
+		// and what drips out of the wound
+		CG_GibsHitBlood(end, fleshEntityNum, WP_MACHINEGUN);
 	}
 	else
 	{

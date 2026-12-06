@@ -28,6 +28,7 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/cgame/cg_effects.c
     ${SOURCE_DIR}/cgame/cg_ents.c
     ${SOURCE_DIR}/cgame/cg_event.c
+    ${SOURCE_DIR}/cgame/cg_gibs.c
     ${SOURCE_DIR}/cgame/cg_info.c
     ${SOURCE_DIR}/cgame/cg_loadscreen.c
     ${SOURCE_DIR}/be_ui/shared/be_loadscreen.c

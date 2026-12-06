@@ -26,6 +26,7 @@ set(SHUD_DOC_SOURCES
 set(SOURCES_TESTS
     ${SOURCE_DIR}/tests/test_beui_shud_doc.cxx
     ${SOURCE_DIR}/tests/test_cg_customloc.cxx
+    ${SOURCE_DIR}/tests/test_cg_gibs.cxx
     ${SOURCE_DIR}/tests/test_cg_osputil_colorparser.cxx
     ${SOURCE_DIR}/tests/test_cg_playerscolors.cxx
     ${SOURCE_DIR}/tests/test_cg_superhud_configparser.cxx
@@ -47,7 +48,8 @@ FetchContent_MakeAvailable(Catch2)
 
 add_executable(osp2_tests ${CGAME_SOURCES_BASEGAME} ${CGAME_BINARY_SOURCES} ${SHUD_DOC_SOURCES} ${SOURCES_TESTS})
 
-target_compile_definitions(osp2_tests PRIVATE SHUD_HUD_DIR="${SOURCE_DIR}/../assets/hud")
+# cgame is compiled as cgame here too: without CGAME its beinfo colors stay undeclared
+target_compile_definitions(osp2_tests PRIVATE CGAME SHUD_HUD_DIR="${SOURCE_DIR}/../assets/hud")
 
 add_custom_command(
     TARGET osp2_tests
