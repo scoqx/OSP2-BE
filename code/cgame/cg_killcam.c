@@ -228,6 +228,12 @@ static void CG_KillcamRingPut(const snapshot_t* snap)
 
 	if (kc_writeOffset + size > KC_RING_BYTES)
 	{
+		/* What is left of the lap before last lies past the old write position. It is the oldest in the index:
+		   drop it, or the loop below stops at it and never frees the records this write overwrites at the start */
+		while (kc_first < kc_next && KC_RECORD(kc_first)->offset >= kc_writeOffset)
+		{
+			kc_first++;
+		}
 		kc_writeOffset = 0;
 	}
 
