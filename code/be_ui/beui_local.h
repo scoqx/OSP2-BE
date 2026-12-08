@@ -127,6 +127,16 @@ void     BEUI_OpenSettings(void);
 void     BEUI_OpenSettingsAt(const char* group);   /* scrolled to a group, by its label */
 void     BEUI_SettingsSaveState(void);   /* before the ui VM shuts down */
 
+/* beui_player.c */
+void     BEUI_PlayerSavePos(void);       /* before the ui VM shuts down */
+
+/* beui_main.c: place of a screen. Always in a temp cvar (over a restart of the
+   ui VM), and also in an archived one (over a restart of the game) while
+   be_menuRemember is 1; with 0 the archived one is cleared */
+void     BEUI_PosSave(const char* tempCvar, const char* archCvar, const char* value, const char* archValue);
+void     BEUI_PosLoad(const char* tempCvar, const char* archCvar, char* buf, int size);
+qboolean BEUI_PosSaveDue(int* last);     /* a moment passed since *last: save now */
+
 /* beui_overrides.c: menu settings kept over autoexec.cfg (be_menuOverrides) */
 void     BEUI_OverridesInit(void);       /* hook + exec beconfigs/menu.cfg */
 void     BEUI_OverridesFrame(void);      /* writes the file a moment after a change */
@@ -136,6 +146,10 @@ void     BEUI_OverridesReset(void);
 void     BEUI_OverridesHint(void);       /* asks once when autoexec.cfg exists and beconfigs/menu.cfg does not */
 const char* BEUI_OverridesKept(const char* name);   /* value of the cvar in beconfigs/menu.cfg, NULL - none */
 void     BEUI_OverridesKeep(const char* name, const char* value);   /* into beconfigs/menu.cfg when autoexec.cfg exists */
+/* state of the menu also into beconfigs/menu.cfg with be_menuOverrides 1 (autoexec.cfg may
+   clear all the cvars), written a moment later; BEUI_StoreGet: the cvar, the file when it is empty */
+void     BEUI_OverridesStore(const char* name, const char* value);
+void     BEUI_StoreGet(const char* name, char* buf, int size);
 void     BEUI_GroupTitleColor(vec4_t out);
 void     BEUI_DrawGroupTitle(const char* label, const uikRect_t* r);   /* group titles: darker theme color */
 

@@ -58,7 +58,6 @@ Shotgun and machinegun (all optional):
   qd    quad damage factor; 3
   lgh, rgh   q3msk wide LG / RG (lg_hitSize / rg_hitSize, int): the trace
         is a cube of +- this size; 0 or missing: a ray
-
   qalive: \pr\3\...\seed\1\mg\5\mgs\150\mgsd\150\sg\5\sgo\5\sgf\0\sgr\768\lg\6\rg\80\qd\3
 
 A missing key has the stock value. The old form "1 <pre> <rl> <pg> <bfg> ..."
@@ -1221,6 +1220,32 @@ void CG_DebugPredictSeedServer(int weapon, const vec3_t point, int serverSeed)
 }
 #endif
 
+/*
+Where the server starts a hitscan shot (SnapVector is the int cast):
+  baseq3a, the default: at the eye, ps.origin + viewheight (muzzle_origin), not snapped.
+  OSP (it gives its physics, CS 806): CalcMuzzlePointOrigin, the snapped trBase +
+        viewheight + 14 * forward, snapped again; the muzzle steps by 1 unit as the
+        aim turns. q3msk may give OSP physics too, but only it sets the physics
+        lock (CS 912, an fps), and then it runs baseq3a.
+  qalive: the snapped trBase + mz, the muzzle is not snapped.
+*/
+#define PREDICT_MUZZLE_EYE      0
+#define PREDICT_MUZZLE_OSP      1
+#define PREDICT_MUZZLE_QALIVE   2
+
+static int CG_PredictHitscanMuzzleMode(void)
+{
+	if (cgs.qlMovement)
+	{
+		return PREDICT_MUZZLE_QALIVE;
+	}
+	if (CG_ConfigString(CS_OSP_SERVER_MODE)[0] && !cgs.cs_pmove_lock_present)
+	{
+		return PREDICT_MUZZLE_OSP;
+	}
+	return PREDICT_MUZZLE_EYE;
+}
+
 static void CG_PredictHitscanFire(int weapon)
 {
 	const playerState_t* ps = &cg.predictedPlayerState;
@@ -1228,6 +1253,7 @@ static void CG_PredictHitscanFire(int weapon)
 	trace_t trace;
 	int     fireTime;
 	int     viewheight;
+	int     muzzleMode;
 	int     i;
 	const float quad = ps->powerups[PW_QUAD] ? cgs.hitscanQuadFactor : 1.0f;
 
@@ -1293,13 +1319,22 @@ static void CG_PredictHitscanFire(int weapon)
 		viewheight = ps->viewheight;
 	}
 	cg.missileFireValid = qfalse;
-	if (cgs.qlMovement)
+	muzzleMode = CG_PredictHitscanMuzzleMode();
+	if (muzzleMode == PREDICT_MUZZLE_EYE)
 	{
-		/* qalive CalcMuzzlePointOrigin: from the snapped entity origin */
-		SnapVector(muzzle);
+		muzzle[2] += viewheight;
 	}
-	muzzle[2] += viewheight;
-	VectorMA(muzzle, CG_PredictMuzzleForward(ps->pm_flags), forward, muzzle);
+	else
+	{
+		/* from the snapped entity origin (trBase) */
+		SnapVector(muzzle);
+		muzzle[2] += viewheight;
+		VectorMA(muzzle, CG_PredictMuzzleForward(ps->pm_flags), forward, muzzle);
+		if (muzzleMode == PREDICT_MUZZLE_OSP)
+		{
+			SnapVector(muzzle);
+		}
+	}
 
 	CG_PredictHitscanSwapPoses();
 

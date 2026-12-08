@@ -51,6 +51,45 @@ static void BEUI_CheckModDescription(void)
 }
 
 /*
+Places of the screens (Settings, Player). The config is written by the engine
+between frames only, nothing written on quit reaches it: the screens save while
+open, a few times a second (Cvar_Set of the same value changes nothing).
+*/
+#define BEUI_POS_SAVE_MS 500
+
+void BEUI_PosSave(const char* tempCvar, const char* archCvar, const char* value, const char* archValue)
+{
+	trap_Cvar_Register(NULL, tempCvar, "", CVAR_TEMP | CVAR_NOTABCOMPLETE);
+	trap_Cvar_Set(tempCvar, value);
+	if (trap_Cvar_VariableValue("be_menuRemember") == 0.0f)
+	{
+		archValue = "";
+	}
+	trap_Cvar_Register(NULL, archCvar, "", CVAR_ARCHIVE | CVAR_NOTABCOMPLETE);
+	trap_Cvar_Set(archCvar, archValue);
+	BEUI_OverridesStore(archCvar, archValue);   /* be_menuOverrides: autoexec.cfg may clear the cvars */
+}
+
+void BEUI_PosLoad(const char* tempCvar, const char* archCvar, char* buf, int size)
+{
+	trap_Cvar_VariableStringBuffer(tempCvar, buf, size);
+	if (!buf[0] && trap_Cvar_VariableValue("be_menuRemember") != 0.0f)
+	{
+		BEUI_StoreGet(archCvar, buf, size);
+	}
+}
+
+qboolean BEUI_PosSaveDue(int* last)
+{
+	if (uis.realtime - *last < BEUI_POS_SAVE_MS && uis.realtime >= *last)
+	{
+		return qfalse;
+	}
+	*last = uis.realtime;
+	return qtrue;
+}
+
+/*
 The engine registers model / headmodel "sarge" before the mod runs, so the
 default of the mod does not reach them by itself. Once per config: a model
 still at the engine default becomes DEFAULT_PLAYER_MODEL. The flag is also kept
@@ -156,6 +195,7 @@ qboolean BEUI_Dispatch(int command, int arg0, int arg1, int* result)
 
 		case UI_SHUTDOWN:
 			BEUI_SettingsSaveState();
+			BEUI_PlayerSavePos();
 			BEUI_OverridesFlush();
 			BeinfoCfg_Flush();
 			UIK_Shutdown();

@@ -26,6 +26,7 @@
 // takes playerstate and usercmd as input, and returns a modifed playerstate
 #include "bg_public.h"
 #include "local.h"
+#include "bg_cgazprobe.h"
 #include "../qcommon/q_shared.h"
 
 // Variables Declaration
@@ -661,6 +662,7 @@ void core_Accelerate(vec3_t wishdir, float wishspeed, float accel, float basespe
 	{
 		wishspeed_c = basespeed;
 	}
+	BG_CGAZ_PROBE_STORE_PM(wishdir, wishspeed_c, accel);
 	// Determine veer amount
 	currentspeed = DotProduct(pm->ps->velocity, wishdir);
 	// See how much to add
@@ -999,6 +1001,7 @@ void phy_PmoveSingle(pmove_t* pmove)
 	//::::::::::::::
 	// Initialize
 	pm = pmove;
+	BG_CGAZ_PROBE_RESET();
 	/* shared PM_SlideMove/PM_FlyMove use pm_overclip — metarena/baseq3a = OVERCLIP */
 	pm_overclip = OVERCLIP;
 	// this counter lets us debug movement problems with a journal

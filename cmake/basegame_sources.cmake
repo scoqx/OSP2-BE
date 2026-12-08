@@ -36,6 +36,8 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/be_ui/shared/be_demoscan.c
     ${SOURCE_DIR}/cgame/cg_be_demoplayer.c
     ${SOURCE_DIR}/cgame/cg_be_demorewind.c
+    ${SOURCE_DIR}/cgame/cg_be_demoaim.c
+    ${SOURCE_DIR}/cgame/cg_be_demohits.c
     ${SOURCE_DIR}/cgame/cg_localents.c
     ${SOURCE_DIR}/cgame/cg_players.c
     ${SOURCE_DIR}/cgame/cg_playerstate.c
@@ -47,6 +49,7 @@ set(CGAME_SOURCES
     ${SOURCE_DIR}/cgame/cg_snapshot.c
     ${SOURCE_DIR}/cgame/cg_killcam.c
     ${SOURCE_DIR}/cgame/cg_visualsounds.c
+    ${SOURCE_DIR}/cgame/cg_cgaz.c
     ${SOURCE_DIR}/cgame/cg_announcer.c
     ${SOURCE_DIR}/cgame/cg_view.c
     ${SOURCE_DIR}/cgame/cg_weapons.c

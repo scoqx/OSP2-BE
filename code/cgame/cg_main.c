@@ -672,6 +672,15 @@ vmCvar_t        cg_demoMarkers;
 vmCvar_t        cg_demoPanelAlpha;
 vmCvar_t        cg_demoView;
 vmCvar_t        cg_newGibs;
+vmCvar_t        cg_cgaz;
+vmCvar_t        cg_cgazY;
+vmCvar_t        cg_cgazHeight;
+vmCvar_t        cg_cgazMinSpeed;
+vmCvar_t        cg_cgazAlpha;
+vmCvar_t        cg_cgazColorNoAccel;
+vmCvar_t        cg_cgazColorPartialAccel;
+vmCvar_t        cg_cgazColorFullAccel;
+vmCvar_t        cg_cgazColorTurnZone;
 cgFontIndices_t cgFontIndices;
 
 cvarTable_t cvarTable[] =
@@ -1245,6 +1254,15 @@ cvarTable_t cvarTable[] =
 	{ &cg_demoPanelAlpha, "cg_demoPanelAlpha", "0.7", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_demoView, "cg_demoView", "------", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_newGibs, "cg_newGibs", "1", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgaz, "cg_cgaz", "0", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazY, "cg_cgazY", "180", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazHeight, "cg_cgazHeight", "8", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazMinSpeed, "cg_cgazMinSpeed", "1", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazAlpha, "cg_cgazAlpha", "0.5", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazColorNoAccel, "cg_cgazColorNoAccel", "404040", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazColorPartialAccel, "cg_cgazColorPartialAccel", "00ff00", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazColorFullAccel, "cg_cgazColorFullAccel", "004040", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazColorTurnZone, "cg_cgazColorTurnZone", "ffff00", CVAR_ARCHIVE | CVAR_NEW },
 };
 
 // temp cvars

@@ -26,6 +26,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "tr_types.h"
 #include "../game/bg_public.h"
 #include "../game/bg_pmove_ql.h"
+#include "../game/bg_cgazprobe.h"
 #include "cg_public.h"
 #include "../qcommon/beinfo_colors.h"
 
@@ -1106,7 +1107,8 @@ typedef struct
 	qboolean    beClientDamagePrinted;
 	globalBeStatsSettings_t beSettings;
 	qboolean    ttwheelMarkActive; /* team task wheel open (was teamMarkers.ttwheelMarkActive) */
-	qboolean    turboupHeld;       /* +turboup held: alternate +moveup/-moveup every frame */
+	qboolean    turboupHeld;       /* +autojump held */
+	int         turboupSent;       /* +autojump: last sent moveup state (0 none, 1 +moveup, -1 -moveup) */
 	cgs_teamMarkers_t teamMarkers;
 
 	/* BE colors (from cvars, parsed in CG_LocalEventCvarParseColor) */
@@ -1185,6 +1187,11 @@ typedef struct
 
 	/* own rocket jump: pushes the server gives on our command clock (CS 910 sj) */
 	selfSplashCmd_t selfSplash[SELF_SPLASH_SLOTS];
+
+	/* CGaz: acceleration inputs of the latest predicted command (cg_cgaz.c) */
+	bgCgazProbe_t cgazProbe;
+	int         cgazProbeTime;
+	int         cgazWaterLevel;
 
 } cg_t;
 
@@ -2150,8 +2157,7 @@ typedef struct
 	int             hitscanDamageLg;
 	int             hitscanDamageRg;
 	int             hitscanHitSizeLg;      /* CS 910 lgh / rgh (q3msk lg_hitSize / rg_hitSize): wide shaft / rail, */
-	int             hitscanHitSizeRg;      /* the trace is a cube of +-size; 0 - a ray */
-	float           hitscanMgSpread;      /* MG spread, and crouched (QL ironsights) */
+	int             hitscanHitSizeRg;      /* the trace is a cube of +-size; 0 - a ray */	float           hitscanMgSpread;      /* MG spread, and crouched (QL ironsights) */
 	float           hitscanMgSpreadDucked;
 	float           hitscanQuadFactor;
 	int             cs_pmove_lock_fps; /* CS 912: 0=off, >0=target FPS (q3msk-style lock) */
@@ -2796,6 +2802,15 @@ extern vmCvar_t         cg_demoMarkers;
 extern vmCvar_t         cg_demoPanelAlpha;
 extern vmCvar_t         cg_demoView;
 extern vmCvar_t         cg_newGibs;
+extern vmCvar_t         cg_cgaz;
+extern vmCvar_t         cg_cgazAlpha;
+extern vmCvar_t         cg_cgazMinSpeed;
+extern vmCvar_t         cg_cgazY;
+extern vmCvar_t         cg_cgazHeight;
+extern vmCvar_t         cg_cgazColorNoAccel;
+extern vmCvar_t         cg_cgazColorPartialAccel;
+extern vmCvar_t         cg_cgazColorFullAccel;
+extern vmCvar_t         cg_cgazColorTurnZone;
 
 // temp cvars
 extern vmCvar_t           cg_shud_chatindex;
@@ -3296,6 +3311,7 @@ const char*  CG_PlaceString(int rank);
 void CG_EntityEvent(centity_t* cent, vec3_t position);
 void CG_PainEvent(centity_t* cent, int health);
 void CG_KillcamEyesPain(int health);
+qboolean CG_EyesSmooth(const int* keyTime, float keyAngle[][2], int count, float t, float w, vec3_t out);
 void CG_DamageFeedback(int yawByte, int pitchByte, int damage);
 
 
@@ -3575,6 +3591,12 @@ int      CG_DemoPlayer_FollowClient(void);
 const char* CG_DemoPlayer_FollowText(void);
 extern int cg_demoEyesClient;    /* the player whose eyes the demo panel looks through, or -1 */
 
+/* cg_be_demoaim.c: the players' aim through the whole demo, read by the rewind index, for smoothing */
+void     CG_DemoAim_Reset(void);
+void     CG_DemoAim_BeginFrame(int serverTime);
+void     CG_DemoAim_AddEntity(const entityState_t* es);
+qboolean CG_DemoAim_Angles(int client, float t, vec3_t out);
+
 //
 // cg_loadscreen.c: loading screen of the BE new menu
 //
@@ -3599,6 +3621,21 @@ extern int cg_killcamEyesClient;    /* the killer whose eyes the first person re
    With no gun drawn the beam still does, as it does for the local player, and the rest stays on the model. */
 #define CG_KILLCAM_SHOOTS_FROM_VIEW(number) (CG_KILLCAM_EYES_OF(number) && cg_drawGun.integer)
 #define CG_KILLCAM_BEAM_FROM_VIEW(number) CG_KILLCAM_EYES_OF(number)
+/* The one who hears: the player whose eyes we look through, else the snapshot's. The sounds for everyone
+   (announcer, global pickups) start on him, so they come from no side */
+#define CG_LISTENER() (CG_KILLCAM_EYES_ACTIVE() ? CG_EYES_CLIENT() : cg.snap->ps.clientNum)
+/* A demo watched through another player's eyes: the recorder's own sounds, hits and medals are not his */
+#define CG_DEMO_EYES_ACTIVE() (cg.demoPlayback && cg_killcamState != CG_KILLCAM_REPLAY && cg_demoEyesClient >= 0)
+void CG_EyesHitsOnUs(int attacker, const playerState_t* ps, const playerState_t* ops);
+void CG_EyesCheckAwards(const centity_t* cent, int* awards, qboolean* known);
+/* cg_be_demohits.c: whose hit an event of the demo is, for the eyes being watched */
+void CG_DemoHit(int shooter, int target, int weapon, int damage);
+void CG_DemoHitLightning(int target, const vec3_t at);
+void CG_DemoHitRail(int shooter, const vec3_t end);
+void CG_DemoHitShotgun(const entityState_t* es);
+void CG_DemoHitMissileSeen(const entityState_t* es);
+void CG_DemoHitMissile(const entityState_t* es);
+qboolean CG_DemoHitPainShown(int client);
 void CG_AutoFollowOnObituary(int target, int attacker);
 void CG_AutoFollowFrame(void);
 extern qboolean cg_autoFollowActive;
@@ -4009,6 +4046,10 @@ void CG_VisualSounds_Note(const vec3_t origin, int entityNum, sfxHandle_t sfx, q
 void CG_VisualSounds_NoteExplosion(const vec3_t origin, int clientNum, int weapon);
 void CG_DrawVisualSounds(void);
 void CG_VisualSounds_Clear(void);
+
+/* cg_cgaz.c */
+void CG_CgazCapture(int waterlevel);
+void CG_DrawCgaz(void);
 void CG_WrappedStartSound(vec3_t origin, int entityNum, int entchannel, sfxHandle_t sfx);
 void CG_WrappedAddLoopingSound(int entityNum, const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx);
 #ifndef CG_SKIP_SOUND_WRAP

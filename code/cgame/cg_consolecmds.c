@@ -238,7 +238,9 @@ void CG_ScoresUp_f(void)
 =================
 CG_AutoJumpDown_f / CG_AutoJumpUp_f
 
-+autojump: hold to alternate +moveup/-moveup every frame (turbo jump);
++autojump: hold to auto jump. The per-frame logic in CG_DrawActiveFrame
+releases moveup only while the predicted PMF_JUMP_HELD is set and holds it
+otherwise (also through the air), so every landing jumps on the same frame;
 while the local alive player swims (waterlevel >= 2) plain +moveup is held.
 -autojump: release and clear moveup state.
 =================
@@ -257,11 +259,13 @@ static void CG_AutoJumpDown_f(void)
 		return;
 	}
 	cg.turboupHeld = qtrue;
+	cg.turboupSent = 0;
 }
 
 static void CG_AutoJumpUp_f(void)
 {
 	cg.turboupHeld = qfalse;
+	cg.turboupSent = 0;
 	trap_SendConsoleCommand("-moveup");
 }
 

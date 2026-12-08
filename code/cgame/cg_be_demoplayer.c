@@ -89,8 +89,16 @@ typedef struct
 	qboolean muted;
 	char     volume[32];       /* s_volume before muting */
 	int      unmuteTime;       /* real time s_volume was given back */
+	float    volLevel;         /* volume slider 0..1 */
+	qboolean volMute;          /* the speaker button */
+	qboolean volDrag;          /* the slider knob is held */
+	qboolean volHot;           /* the cursor is on the button or the slider: the wheel turns the volume */
+	int      volShownTime;     /* real time the cursor was last on them, the slider stays a while after */
 
 	int      pov;              /* client, -1 the recorded player */
+	int      eyesAwardsFor;    /* the client the medal flags below are his, -1 none */
+	int      eyesAwards;
+	qboolean eyesAwardsKnown;
 	int      cam;
 
 	/* input */
@@ -472,6 +480,160 @@ static void DP_Unmute(void)
 		dp.muted = qfalse;
 		dp.unmuteTime = trap_Milliseconds();
 	}
+}
+
+/* Voice (VoIP) in the demo: only engines with VoIP (ioq3 and forks) have cl_voip, quake3e does not.
+   The engine checks cl_voip for every voice packet, demos too, so a toggle is heard at once. The player's
+   own value waits in cg_demoVoipSaved and comes back when the demo is left; the cvar outlives the
+   cgame restart of a seek back. */
+static qboolean DP_HasVoip(void)
+{
+	char buf[8];
+
+	trap_Cvar_VariableStringBuffer("cl_voip", buf, sizeof(buf));
+	return buf[0] ? qtrue : qfalse;
+}
+
+static qboolean DP_VoipOn(void)
+{
+	return DP_CvarValue("cl_voip") != 0.0f;
+}
+
+static void DP_VoipToggle(void)
+{
+	char saved[8];
+	const qboolean on = DP_VoipOn();
+
+	trap_Cvar_VariableStringBuffer("cg_demoVoipSaved", saved, sizeof(saved));
+	if (!saved[0])
+	{
+		trap_Cvar_Set("cg_demoVoipSaved", on ? "1" : "0");
+	}
+	trap_Cvar_Set("cl_voip", on ? "0" : "1");
+}
+
+static void DP_VoipRestore(void)
+{
+	char saved[8];
+
+	trap_Cvar_VariableStringBuffer("cg_demoVoipSaved", saved, sizeof(saved));
+	if (saved[0])
+	{
+		trap_Cvar_Set("cl_voip", saved);
+		trap_Cvar_Set("cg_demoVoipSaved", "");
+	}
+}
+
+/* Volume: the slider is s_volume. Music is not under s_volume (the engine mixes it apart), so a
+   s_musicVolume that is not 0 follows in proportion: it keeps its share of the game volume. s_ambient
+   is an on/off of the map's ambient loops, they are game sounds and s_volume covers them.
+   The player's own s_volume and s_musicVolume wait in cg_demoVolSaved from the first touch and come back
+   when the demo is left; cg_demoVolState keeps the slider over the cgame restart of a seek back. */
+static void DP_VolSaved(float* vol, float* mus)
+{
+	char buf[64];
+
+	*vol = *mus = -1.0f;
+	trap_Cvar_VariableStringBuffer("cg_demoVolSaved", buf, sizeof(buf));
+	if (buf[0])
+	{
+		Q_sscanf(buf, "%f %f", vol, mus);
+	}
+}
+
+/* s_volume as the player hears it, the value under the panel's own mute of a seek */
+static float DP_GameVolume(void)
+{
+	return dp.muted ? (float)atof(dp.volume[0] ? dp.volume : "0.8") : DP_CvarValue("s_volume");
+}
+
+static void DP_VolApply(void)
+{
+	float vol0, mus0, eff;
+	const char* s;
+
+	DP_VolSaved(&vol0, &mus0);
+	if (vol0 < 0.0f)
+	{
+		vol0 = DP_GameVolume();
+		mus0 = DP_CvarValue("s_musicVolume");
+		trap_Cvar_Set("cg_demoVolSaved", va("%g %g", vol0, mus0));
+	}
+	dp.volLevel = Com_Clamp(0.0f, 1.0f, dp.volLevel);
+	eff = dp.volMute ? 0.0f : dp.volLevel;
+	s   = va("%.3f", eff);
+	if (dp.muted)
+	{
+		Q_strncpyz(dp.volume, s, sizeof(dp.volume));   /* given back when the seek is over */
+	}
+	else
+	{
+		trap_Cvar_Set("s_volume", s);
+	}
+	if (mus0 > 0.0f)
+	{
+		const float mus = vol0 > 0.001f ? mus0 * eff / vol0 : mus0 * eff;
+
+		trap_Cvar_Set("s_musicVolume", va("%.3f", Com_Clamp(0.0f, 1.0f, mus)));
+	}
+	trap_Cvar_Set("cg_demoVolState", va("%.3f %d", dp.volLevel, dp.volMute ? 1 : 0));
+}
+
+static void DP_VolSet(float level)
+{
+	dp.volLevel = level;
+	if (level > 0.0f)
+	{
+		dp.volMute = qfalse;   /* moving the slider up is heard */
+	}
+	DP_VolApply();
+}
+
+static void DP_VolToggleMute(void)
+{
+	if (dp.volMute || dp.volLevel <= 0.0f)
+	{
+		dp.volMute = qfalse;
+		if (dp.volLevel <= 0.0f)
+		{
+			dp.volLevel = 0.5f;   /* unmuting a slider at 0 */
+		}
+	}
+	else
+	{
+		dp.volMute = qtrue;
+	}
+	DP_VolApply();
+}
+
+/* not touched yet: the slider shows the game volume as it is (the console may change it) */
+static void DP_VolSync(void)
+{
+	char buf[8];
+
+	trap_Cvar_VariableStringBuffer("cg_demoVolSaved", buf, sizeof(buf));
+	if (!buf[0])
+	{
+		dp.volLevel = Com_Clamp(0.0f, 1.0f, DP_GameVolume());
+		dp.volMute  = qfalse;
+	}
+}
+
+static void DP_VolRestore(void)
+{
+	float vol0, mus0;
+
+	DP_VolSaved(&vol0, &mus0);
+	if (vol0 >= 0.0f)
+	{
+		trap_Cvar_Set("s_volume", va("%g", vol0));
+		if (mus0 >= 0.0f)
+		{
+			trap_Cvar_Set("s_musicVolume", va("%g", mus0));
+		}
+	}
+	trap_Cvar_Set("cg_demoVolSaved", "");
+	trap_Cvar_Set("cg_demoVolState", "");
 }
 
 /* s_volume 0 is the panel's own while it seeks (or a seek restarts the demo, or the volume is on its way
@@ -875,6 +1037,11 @@ static void DP_BackToRecorder(void)
 
 void CG_DemoPlayer_ViewSetup(void)
 {
+	/* out of his eyes: his medals are counted anew next time */
+	if (cg_demoEyesClient < 0)
+	{
+		dp.eyesAwardsFor = -1;
+	}
 	cg_demoEyesClient = -1;
 	if (!DP_Active())
 	{
@@ -961,10 +1128,21 @@ void CG_DemoPlayer_ApplyView(void)
 				org[2] += CROUCH_VIEWHEIGHT - DEFAULT_VIEWHEIGHT;
 			}
 			ang[ROLL] = 0.0f;
+			/* his aim smoothed as in the killcam: the demo is read ahead, so no lag (cg_be_demoaim.c) */
+			/* by cg.time, not by the next snapshot: without one (it comes late now and then) the frame was
+			   not smoothed and the view jumped between the two */
+			CG_DemoAim_Angles(dp.pov, (float)cg.time, ang);
 			cg.bobcycle = 0;
 			cg.bobfracsin = 0;
 			cg.xyspeed = 0;
 			cg_demoEyesClient = dp.pov;
+			/* his medals, as the killcam has the killer's: only the ones earned from now on */
+			if (dp.eyesAwardsFor != dp.pov)
+			{
+				dp.eyesAwardsFor   = dp.pov;
+				dp.eyesAwardsKnown = qfalse;
+			}
+			CG_EyesCheckAwards(cent, &dp.eyesAwards, &dp.eyesAwardsKnown);
 		}
 		else
 		{
@@ -1040,6 +1218,7 @@ static void DP_Init(void)
 	dp.appliedScale = -1.0f;
 	dp.speedIdx     = DP_SPEED_1X;
 	dp.pov          = -1;
+	dp.eyesAwardsFor = -1;
 	dp.firstSnapTime = cg.snap->serverTime;
 	dp.lastActivity = trap_Milliseconds();
 	dp.lastReal     = dp.lastActivity;
@@ -1101,11 +1280,27 @@ static void DP_Init(void)
 		{
 			dp.pov = -1;
 		}
+		trap_Cvar_VariableStringBuffer("cg_demoVolState", view, sizeof(view));
+		if (view[0])
+		{
+			int mute = 0;
+
+			Q_sscanf(view, "%f %i", &dp.volLevel, &mute);
+			dp.volLevel = Com_Clamp(0.0f, 1.0f, dp.volLevel);
+			dp.volMute  = mute ? qtrue : qfalse;
+		}
 		if (dp.seekTarget <= cg.time)
 		{
 			DP_SeekDone();
 		}
 	}
+	else
+	{
+		/* left over when the game was quit in the middle of a demo */
+		DP_VoipRestore();
+		DP_VolRestore();
+	}
+	DP_VolSync();
 }
 
 /* once a frame after the snapshots, before the view */
@@ -1249,6 +1444,8 @@ void CG_DemoPlayer_Shutdown(void)
 	{
 		trap_Cvar_Set("timescale", "1");
 		DP_Unmute();
+		DP_VoipRestore();
+		DP_VolRestore();
 	}
 	dp.inited = qfalse;
 	cg_demoEyesClient = -1;
@@ -1376,6 +1573,20 @@ void CG_DemoPlayer_KeyEvent(int key, qboolean down)
 		if (down)
 		{
 			dp.click = qtrue;
+		}
+		if (!down)
+		{
+			dp.volDrag = qfalse;
+		}
+		return;
+	}
+	/* the wheel over the volume button or slider turns the volume */
+	if ((key == K_MWHEELUP || key == K_MWHEELDOWN) && dp.volHot)
+	{
+		if (down)
+		{
+			DP_VolSet(dp.volLevel + (key == K_MWHEELUP ? 0.05f : -0.05f));
+			dp.volShownTime = trap_Milliseconds();
 		}
 		return;
 	}
@@ -1625,11 +1836,15 @@ typedef enum
 	DP_ICON_MENU,
 	DP_ICON_EXIT,
 	DP_ICON_ARROW,
+	DP_ICON_VOLUME,
+	DP_ICON_SPEAKER,     /* muted: the speaker alone, DP_ICON_VOLUME_X over it in red */
+	DP_ICON_VOLUME_X,
 	DP_NUM_ICONS
 } dpIcon_t;
 
 static qhandle_t dp_icons[DP_NUM_ICONS];
 static qboolean  dp_iconsLoaded;
+static qhandle_t dp_pillL, dp_pillR;   /* the caps of BEL_Pill, for DP_VPill */
 
 static void DP_LoadIcons(void)
 {
@@ -1638,7 +1853,8 @@ static void DP_LoadIcons(void)
 		"gfx/be_ui/demo/start", "gfx/be_ui/demo/frame_back", "gfx/be_ui/demo/play", "gfx/be_ui/demo/pause",
 		"gfx/be_ui/demo/frame_fwd", "gfx/be_ui/demo/camera",
 		"gfx/be_ui/demo/view", "gfx/be_ui/demo/gear", "gfx/be_ui/demo/hide", "gfx/be_ui/demo/menu",
-		"gfx/be_ui/demo/exit", "menu/be/chevron_up"
+		"gfx/be_ui/demo/exit", "menu/be/chevron_up", "gfx/be_ui/demo/volume", "gfx/be_ui/demo/speaker",
+		"gfx/be_ui/demo/volume_x"
 	};
 	int i;
 
@@ -1646,7 +1862,38 @@ static void DP_LoadIcons(void)
 	{
 		dp_icons[i] = trap_R_RegisterShaderNoMip(names[i]);
 	}
+	dp_pillL = trap_R_RegisterShaderNoMip("gfx/2d/hudres/rounded/ui/tgl_l");
+	dp_pillR = trap_R_RegisterShaderNoMip("gfx/2d/hudres/rounded/ui/tgl_r");
 	dp_iconsLoaded = qtrue;
+}
+
+/* a part of a picture: s0..s1, t0..t1 of it into the 640x480 box */
+static void DP_SubPic(qhandle_t shader, float x, float y, float w, float h, float s0, float t0, float s1, float t1)
+{
+	if (w > 0.0f && h > 0.0f)
+	{
+		trap_R_DrawStretchPic(x * cgs.screenXScale + cgs.screenXBias, y * cgs.screenYScale + cgs.screenYBias,
+		                      w * cgs.screenXScale, h * cgs.screenYScale, s0, t0, s1, t1, shader);
+	}
+}
+
+/* BEL_Pill standing up: round at the top and the bottom. The caps of BEL_Pill are half discs (left and
+   right), their upper and lower halves are the quarters of the round ends; stretched they go pointed. */
+static void DP_VPill(float x, float y, float w, float h, const float* color)
+{
+	float r = w * 0.5f;
+
+	if (r * 2.0f > h)
+	{
+		r = h * 0.5f;
+	}
+	trap_R_SetColor(color);
+	DP_SubPic(dp_pillL, x, y, w * 0.5f, r, 0.0f, 0.0f, 1.0f, 0.5f);
+	DP_SubPic(dp_pillR, x + w * 0.5f, y, w * 0.5f, r, 0.0f, 0.0f, 1.0f, 0.5f);
+	DP_SubPic(dp_pillL, x, y + h - r, w * 0.5f, r, 0.0f, 0.5f, 1.0f, 1.0f);
+	DP_SubPic(dp_pillR, x + w * 0.5f, y + h - r, w * 0.5f, r, 0.0f, 0.5f, 1.0f, 1.0f);
+	trap_R_SetColor(NULL);
+	BEL_Fill(x, y + r, w, h - 2.0f * r, color);
 }
 
 static void DP_Icon(dpIcon_t icon, float cx, float cy, float size, const float* color)
@@ -1862,7 +2109,8 @@ static void DP_DrawView(float right, float bottom)
 {
 	static const char hint[] = "Only for demos, your game settings stay";
 	const float rowH = 16.0f;
-	const float h = (rowH + 2.0f) * (DP_VIEW_SIGNS + 1) + 4.0f + 26.0f;
+	const qboolean voip = DP_HasVoip();
+	const float h = (rowH + 2.0f) * (DP_VIEW_SIGNS + 1 + (voip ? 1 : 0)) + 4.0f + 26.0f;
 	float w = BEL_TextWidth(hint, BEL_SMALL) + 20.0f;
 	float x, y, ry;
 	vec4_t c;
@@ -1897,7 +2145,16 @@ static void DP_DrawView(float right, float bottom)
 		}
 		ry += rowH + 2.0f;
 	}
-	ry += 4.0f;
+	if (voip)
+	{
+		const qboolean on = DP_VoipOn();
+
+		if (DP_Button(x + 6.0f, ry, w - 12.0f, on ? "Voice: on" : "Voice: off", on))
+		{
+			DP_VoipToggle();
+		}
+		ry += rowH + 2.0f;
+	}	ry += 4.0f;
 	if (DP_Button(x + 6.0f, ry, w - 12.0f, "Use game settings", qfalse))
 	{
 		DP_ViewReset();
@@ -1948,6 +2205,77 @@ static void DP_DrawGear(float right, float bottom)
 	ry += rowH + 4.0f;
 	DP_Color(c, dp.text, 0.55f);
 	BEL_Text(x + 10.0f, ry + 6.0f, hint, BEL_SMALL, c, BEL_LEFT);
+}
+
+/* Volume slider over the speaker button, its box laid over the panel's edge. It comes out when the cursor
+   is on the button and stays while the cursor is on the slider or the button, and DP_VOL_LINGER ms after.
+   Looks as the scrollbars of the menu: a thin track, a pill thumb that widens under the cursor. */
+#define DP_VOL_W       22.0f
+#define DP_VOL_H       92.0f
+#define DP_VOL_GAP     3.0f      /* between the box and the button */
+#define DP_VOL_LINGER  1500
+/* the volume button from the center of the bar: play, frame, +step, speed -, the speed, +, a gap */
+#define DP_VOL_OFS     (-13.0f + 28.0f + DP_ICON_W + 2.0f + 32.0f + 8.0f + 20.0f + 36.0f + 18.0f + 8.0f)
+
+/* the box of the slider for the button at btnX, btnY */
+static void DP_VolumeRect(float btnX, float btnY, float* x, float* y)
+{
+	*x = btnX + DP_ICON_W * 0.5f - DP_VOL_W * 0.5f;
+	*y = btnY - DP_VOL_GAP - DP_VOL_H;
+}
+
+static void DP_DrawVolume(float btnX, float btnY)
+{
+	float x, y, cx, tTop, tBot, lvl, ty, tw;
+	const float thumbH = 14.0f;
+	qboolean hot;
+	vec4_t c;
+
+	DP_VolumeRect(btnX, btnY, &x, &y);
+	cx   = x + DP_VOL_W * 0.5f;
+	tTop = y + 20.0f + thumbH * 0.5f;
+	tBot = y + DP_VOL_H - 6.0f - thumbH * 0.5f;
+	DP_PopupBack(x, y, DP_VOL_W, DP_VOL_H);
+
+	/* input first, the thumb is drawn where it is now */
+	if (DP_TakeClick(x, y, DP_VOL_W, DP_VOL_H))
+	{
+		dp.volDrag = qtrue;
+	}
+	if (dp.volDrag)
+	{
+		if (!trap_Key_IsDown(K_MOUSE1))
+		{
+			dp.volDrag = qfalse;
+		}
+		else
+		{
+			const float v = Com_Clamp(0.0f, 1.0f, (tBot - DP_MY()) / (tBot - tTop));
+
+			if (v - dp.volLevel > 0.004f || dp.volLevel - v > 0.004f || (dp.volMute && v > 0.0f))
+			{
+				DP_VolSet(v);
+			}
+		}
+	}
+	hot = dp.volDrag || DP_Hover(x, y + 16.0f, DP_VOL_W, DP_VOL_H - 16.0f);
+
+	/* value */
+	lvl = dp.volMute ? 0.0f : dp.volLevel;
+	DP_Color(c, dp.text, dp.volMute ? 0.5f : 1.0f);
+	DP_TextCenter(cx, y + 10.0f, dp.volMute ? "off" : va("%d", (int)(dp.volLevel * 100.0f + 0.5f)), BEL_SMALL, c);
+
+	/* track, the part up to the level in the accent */
+	Vector4Set(c, 1.0f, 1.0f, 1.0f, (hot ? 0.14f : 0.08f) * dp.alpha);
+	DP_VPill(cx - 2.5f, tTop - thumbH * 0.5f, 5.0f, tBot - tTop + thumbH, c);
+	ty = tBot - (tBot - tTop) * lvl;
+	DP_Color(c, dp.accent, hot ? 0.9f : 0.7f);
+	DP_VPill(cx - 2.5f, ty, 5.0f, tBot + thumbH * 0.5f - ty, c);
+
+	/* thumb */
+	tw = hot ? 10.0f : 8.0f;
+	DP_Color(c, dp.volDrag ? dp.select : dp.title, hot ? 1.0f : 0.85f);
+	DP_VPill(cx - tw * 0.5f, ty - thumbH * 0.5f, tw, thumbH, c);
 }
 
 /* cx: center over the camera button, bottom: lower edge of the popup */
@@ -2201,7 +2529,8 @@ void CG_DemoPlayer_Draw(void)
 	const int now = trap_Milliseconds();
 	float x0, x1, y, x, w, target;
 	float panelTop, nameW, cx, transportLeft, nameCx = 0.0f, camCx = 0.0f, gearRight = 0.0f, viewRight = 0.0f;
-	qboolean clickUsed;
+	float volX, btnY;
+	qboolean clickUsed, volOpen, volClick = qfalse;
 	vec4_t bg, border, c;
 	qboolean visible;
 	const char* label;
@@ -2214,8 +2543,13 @@ void CG_DemoPlayer_Draw(void)
 	{
 		DP_LoadIcons();
 	}
+	dp.volHot = qfalse;
+	if (!dp.volDrag && !dp.volMute)
+	{
+		DP_VolSync();
+	}
 
-	visible = !dp.hidden && (cg_demoPanel.integer == 2 || dp.gearOpen || dp.viewOpen || dp.playersOpen || dp.camOpen || dp.seekTarget || dp.pendingSeek || dp.overPanel ||
+	visible = !dp.hidden && (cg_demoPanel.integer == 2 || dp.volDrag || now - dp.volShownTime < DP_VOL_LINGER || dp.gearOpen || dp.viewOpen || dp.playersOpen || dp.camOpen || dp.seekTarget || dp.pendingSeek || dp.overPanel ||
 	          now - dp.lastActivity < (cg_demoPanelHide.integer > 0 ? cg_demoPanelHide.integer : 3000));
 	target = visible ? 1.0f : 0.0f;
 	if (dp.alpha < target)
@@ -2263,13 +2597,54 @@ void CG_DemoPlayer_Draw(void)
 	BEL_Panel(x0, y, x1 - x0, DP_PANEL_H, bg, border);
 	dp.overPanel = DP_Hover(x0, y - 16.0f, x1 - x0, DP_PANEL_H + 16.0f);
 
+	/* transport in the middle, play / pause on the center of the bar, the volume after the speed; when the
+	   screen is narrow it all moves left of the right group, the name gets less */
+	panelTop = y;
+	cx = (x0 + x1) * 0.5f;
+	if (cx + DP_VOL_OFS + DP_ICON_W > x1 - DP_RIGHT_W - 6.0f)
+	{
+		cx = x1 - DP_RIGHT_W - 6.0f - DP_VOL_OFS - DP_ICON_W;
+	}
+	volX = cx + DP_VOL_OFS;
+	btnY = y + 32.0f;
+
+	/* the volume slider, open or not: its box lies over the timeline, a click there is the slider's */
+	{
+		float vx, vy;
+		const qboolean btnHot = DP_Hover(volX, btnY, DP_ICON_W, DP_BTN_H);
+
+		DP_VolumeRect(volX, btnY, &vx, &vy);
+		volOpen = btnHot || dp.volDrag || now - dp.volShownTime < DP_VOL_LINGER;
+		if (volOpen)
+		{
+			/* the box and the gap down to the button keep it */
+			dp.volHot = btnHot || DP_Hover(vx, vy, DP_VOL_W, btnY + DP_BTN_H - vy);
+			if (dp.click && !dp.volHot && !dp.volDrag)
+			{
+				/* a click elsewhere puts it away at once (the click still does its own thing) */
+				dp.volShownTime = 0;
+				volOpen = qfalse;
+			}
+			else if (dp.volHot || dp.volDrag)
+			{
+				dp.volShownTime = now;
+			}
+			if (volOpen && DP_Hover(vx, vy, DP_VOL_W, DP_VOL_H))
+			{
+				volClick = dp.click;
+				dp.click = qfalse;
+			}
+		}
+	}
+
 	/* timeline */
 	DP_DrawTimeline(x0 + 10.0f, y + 6.0f, x1 - x0 - 20.0f);
+	if (volClick)
+	{
+		dp.click = qtrue;
+	}
 
-	/* transport in the middle, play / pause on the center of the bar */
-	panelTop = y;
-	y += 32.0f;
-	cx = (x0 + x1) * 0.5f;
+	y = btnY;
 	x = cx - 13.0f - 2.0f - DP_ICON_W - 2.0f - 32.0f - 2.0f - DP_ICON_W;
 	transportLeft = x;
 	if (DP_IconButton(x, y, DP_ICON_W, DP_ICON_START, qfalse, "To the start (^3Home^7)"))
@@ -2323,6 +2698,24 @@ void CG_DemoPlayer_Draw(void)
 	if (DP_Button(x, y, 18.0f, "+", qfalse))
 	{
 		DP_SetSpeed(dp.speedIdx + 1);
+	}
+
+	/* volume (volX = cx + DP_VOL_OFS, just after the speed): the button mutes, the slider over it comes out
+	   on hover (drawn with the popups); muted, a red cross over the speaker */
+	{
+		const qboolean silent = dp.volMute || dp.volLevel <= 0.0f;
+
+		if (DP_IconButton(volX, y, DP_ICON_W, silent ? DP_ICON_SPEAKER : DP_ICON_VOLUME, qfalse, NULL))
+		{
+			DP_VolToggleMute();
+		}
+		if (silent)
+		{
+			vec4_t red;
+
+			Vector4Set(red, 1.0f, 0.3f, 0.3f, dp.alpha);
+			DP_Icon(DP_ICON_VOLUME_X, volX + DP_ICON_W * 0.5f, y + DP_BTN_H * 0.5f, 12.0f, red);
+		}
 	}
 
 	/* left: player and camera, the name takes what is left before the transport */
@@ -2459,6 +2852,11 @@ void CG_DemoPlayer_Draw(void)
 	if (dp.camOpen)
 	{
 		DP_DrawCams(camCx, panelTop - 4.0f);
+	}
+	/* volume slider: opened and kept above, before the timeline */
+	if (volOpen)
+	{
+		DP_DrawVolume(volX, btnY);
 	}
 	/* a click that nothing took closes them */
 	if (!clickUsed && dp.click && !dp_overPopup)

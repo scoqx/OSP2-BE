@@ -1060,8 +1060,8 @@ static void BES_DrawMouseAccelAmount(const beuiSetting_t* s, const uikRect_t* r)
 /* changed from the default: a dot left of the value                     */
 /* --------------------------------------------------------------------- */
 
-#define BES_DOT_D       4.0f    /* dot diameter */
-#define BES_DOT_GAP     7.0f    /* dot center: this far left of the control */
+#define BES_DOT_D       UIK_DOT_D
+#define BES_DOT_GAP     UIK_DOT_GAP
 #define BES_TAG_GAP     (BES_DOT_GAP + BES_DOT_D + 5.0f)   /* "adv" / cvar name end: left of the dot */
 
 /* defaults of the rows, looked up once: 0 not yet, 1 known, -1 none */
@@ -1204,14 +1204,9 @@ static void BES_ResetRow(const beuiSetting_t* s, const char* cvar)
    hover - what it means, right click - back to the default */
 static void BES_DrawChangedDot(const beuiSetting_t* s, const uikRect_t* r, int index)
 {
-	static char tip[MAX_CVAR_VALUE_STRING + 96];
 	char        value[MAX_CVAR_VALUE_STRING];
 	const char* cvar = BES_DotCvar(s);
 	const char* def;
-	uikRect_t   area;
-	qboolean    over;
-	float       cx;
-	float       cy;
 
 	if (!cvar || BES_Unavailable(s))
 	{
@@ -1228,28 +1223,10 @@ static void BES_DrawChangedDot(const beuiSetting_t* s, const uikRect_t* r, int i
 		return;
 	}
 
-	cx = r->x + r->w * UIK_LABEL_FRAC - BES_DOT_GAP;
-	cy = r->y + r->h * 0.5f;
-	area.x = cx - 5.0f;
-	area.y = r->y;
-	area.w = 10.0f;
-	area.h = r->h;
-
-	over = (UIK_MouseIn(&area) && !UIK_DropdownActive() && !UIK_ColorPickerActive() && !UIK_ConfirmActive()) ? qtrue : qfalse;
-	UIK_Icon(UIK_ICON_DOT, cx - BES_DOT_D * 0.5f, cy - BES_DOT_D * 0.5f, BES_DOT_D, BES_DOT_D, uik_theme.accent);
-
-	if (!over)
-	{
-		return;
-	}
-	if (UIK_MousePressed(1))
+	if (UIK_ChangedDot(r->x + r->w * UIK_LABEL_FRAC - BES_DOT_GAP, r->y, r->h, def))
 	{
 		BES_ResetRow(s, cvar);
-		return;
 	}
-	Com_sprintf(tip, sizeof(tip), "Changed from the default ^3%s^7\nRight click - reset to the default",
-	            def[0] ? def : "(empty)");
-	UIK_TooltipArea(&area, tip);
 }
 
 static void BES_DrawItem(const beuiSetting_t* s, const uikRect_t* r, int index)
@@ -2119,16 +2096,22 @@ static void BES_DrawTree(float y)
 /*
 The screen opens as it was left: the search, the place on the page, opened
 categories, the pinned preview. While the ui VM lives it is all in bes; over
-a restart of the VM (map change, connect, vid_restart) it is kept in a cvar,
-not archived: "scroll jumpTo pinned categories search".
+a restart of the VM (map change, connect, vid_restart) it is kept in a temp
+cvar: "scroll jumpTo pinned categories search"; over a restart of the game
+(be_menuRemember) in an archived one, the same without the search (a forgotten
+search would hide settings). Saved while the screen is open (BEUI_PosSave).
 */
 #define BES_STATE_CVAR  "be_settingsState"
+#define BES_POS_CVAR    "ui_settingsPos"
+
+static int bes_lastSave;
 
 static qboolean bes_opened;    /* bes holds the state */
 
 void BEUI_SettingsSaveState(void)
 {
 	char expand[BES_MAX_CATEGORIES + 1];
+	char head[BES_MAX_CATEGORIES + 48];
 	int  count = BES_Count();
 	int  n = 0;
 	int  i;
@@ -2147,9 +2130,9 @@ void BEUI_SettingsSaveState(void)
 	}
 	expand[n] = '\0';
 
-	trap_Cvar_Create(BES_STATE_CVAR, "", CVAR_TEMP | CVAR_NOTABCOMPLETE);
-	trap_Cvar_Set(BES_STATE_CVAR, va("%i %i %i %s %s", (int)bes.panel.target, bes.jumpTo,
-	                                 bes.xhairPinned ? 1 : 0, expand, bes.search));
+	Q_strncpyz(head, va("%i %i %i %s ", (int)bes.panel.target, bes.jumpTo, bes.xhairPinned ? 1 : 0, expand),
+	           sizeof(head));
+	BEUI_PosSave(BES_STATE_CVAR, BES_POS_CVAR, va("%s%s", head, bes.search), head);
 }
 
 /* after a restart of the VM; bes is cleared */
@@ -2161,7 +2144,7 @@ static void BES_RestoreState(void)
 	int         count = BES_Count();
 	int         i;
 
-	trap_Cvar_VariableStringBuffer(BES_STATE_CVAR, text, sizeof(text));
+	BEUI_PosLoad(BES_STATE_CVAR, BES_POS_CVAR, text, sizeof(text));
 	if (!text[0])
 	{
 		return;
@@ -2254,6 +2237,11 @@ static void BES_Draw(void)
 	uikRect_t r;
 	char      prevSearch[64];
 	qboolean  laidOut;
+
+	if (BEUI_PosSaveDue(&bes_lastSave))
+	{
+		BEUI_SettingsSaveState();
+	}
 
 	/* the mode may also change from the console, fonts may load later */
 	if ((uis.engineFontAtlas != 0) != (bes.ttf != 0))

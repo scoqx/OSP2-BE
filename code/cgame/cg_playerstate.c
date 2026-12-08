@@ -525,7 +525,8 @@ static void CG_CheckAmmo(void)
 	int weapon = ps->weapon;
 	int ammo, threshold, currentWarning, prevAmmoSaved;
 
-	if (weapon == WP_NONE || !cg_drawAmmoWarning.integer)
+	/* the recorder's ammo is not the watched player's */
+	if (weapon == WP_NONE || !cg_drawAmmoWarning.integer || CG_DEMO_EYES_ACTIVE())
 	{
 		cg.lowAmmoWarning = 0;
 		prevWeaponState = WEAPON_READY;
@@ -1114,6 +1115,18 @@ void CG_CheckLocalSounds(playerState_t* ps, playerState_t* ops)
 	if (ps->persistant[PERS_TEAM] != ops->persistant[PERS_TEAM])
 		return;
 
+	/* a demo through another player's eyes: the recorder's damage, hits, medals and voices are not his;
+	   the watched player's hits on the recorder are made here instead (his other hits: cg_be_demohits.c) */
+	if (CG_DEMO_EYES_ACTIVE())
+	{
+		CG_EyesHitsOnUs(cg_demoEyesClient, ps, ops);
+		if (ps->stats[STAT_HEALTH] < ops->stats[STAT_HEALTH] - 1 && ps->stats[STAT_HEALTH] > 0)
+		{
+			CG_PainEvent(&cg.predictedPlayerEntity, ps->stats[STAT_HEALTH]);   /* heard from his body */
+		}
+		goto limits;
+	}
+
 	// incoming damage changes
 	CG_DamageSound(ps, ops);
 
@@ -1234,6 +1247,7 @@ void CG_CheckLocalSounds(playerState_t* ps, playerState_t* ops)
 			CG_AddBufferedSound(cgs.media.lostLeadSound);
 	}
 
+limits:
 	// timelimit warnings
 	if (cgs.timelimit > 0 && !cg.warmup)
 	{

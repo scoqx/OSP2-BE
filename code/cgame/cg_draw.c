@@ -4681,6 +4681,11 @@ static void CG_Draw2D(void)
 		CG_DrawVisualSounds();
 	}
 
+	if (cg_cgaz.integer)
+	{
+		CG_DrawCgaz();
+	}
+
 	if (cg.beShowCredits)
 	{
 		CG_OSPDrawNewCredits();

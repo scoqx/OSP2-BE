@@ -95,6 +95,9 @@ static const bcsMode_t bcs_modes[BCS_MODES] =
 };
 
 static const char* bcs_modeNames[BCS_MODES];
+/* map chosen when there is none (first start, RESET); missing - the first one of the list */
+static const char* const bcs_defaultMaps[BCS_MODES] = { "q3dm17", "q3tourney2", "q3dm6", "q3ctf4", "q3dm6", "q3dm6", "q3dm6" };
+#define BCS_HOSTNAME_DEF "noname"   /* engine default of sv_hostname */
 static const char* const bcs_modeNumbers[BCS_MODES] = { "0", "1", "2", "3", "4", "5", "6" };
 
 /* values of a mode that differ from the general default */
@@ -351,7 +354,9 @@ typedef struct
 } beuiCreateServer_t;
 
 static beuiCreateServer_t bcs;
-static qboolean           bcs_allMaps;   /* kept between openings */
+static qboolean           bcs_allMaps;   /* kept in be_createServer */
+static int                bcs_lastSave;
+static void               BCS_ResetAllAnswer(qboolean yes);
 static int                bcs_shotsLeft;
 static qboolean           bcs_listOpen;  /* a dropdown was open on the last frame: its Enter is not START */
 /* Skirmish tab of SOLO (beui_solo.c): the same screen inside it, no title,
@@ -466,6 +471,24 @@ static void BCS_SetDefaults(void)
 	bcs.weapons = BCS_Weapons();
 }
 
+/* rows of the mode shown with the dot, not the common ones (DEFAULTS leaves them) */
+static int BCS_ChangedRows(void)
+{
+	int i;
+	int n = 0;
+
+	for (i = 0; i < ARRAY_LEN(bcs_rows); i++)
+	{
+		const bcsRow_t* row = &bcs_rows[i];
+
+		if (row->shadow && !(row->flags & BCS_COMMON) && BCS_RowShown(row) && !BCS_IsDefault(row))
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
 /* --------------------------------------------------------------------- */
 /* saved values                                                          */
 /* --------------------------------------------------------------------- */
@@ -474,6 +497,7 @@ static void BCS_StoreSet(const char* name, const char* value)
 {
 	trap_Cvar_Register(NULL, name, "", CVAR_ARCHIVE);
 	trap_Cvar_Set(name, value);
+	BEUI_OverridesStore(name, value);   /* autoexec.cfg may clear the cvars */
 }
 
 static const bcsRow_t* BCS_RowById(const char* id)
@@ -529,7 +553,7 @@ static void BCS_LoadMode(void)
 
 	BCS_SetDefaults();
 	Com_sprintf(name, sizeof(name), "be_createServer%d", bcs.mode);
-	trap_Cvar_VariableStringBuffer(name, buf, sizeof(buf));
+	BEUI_StoreGet(name, buf, sizeof(buf));
 
 	p = buf;
 	if (strstr(buf, "pm=1"))
@@ -605,7 +629,7 @@ static void BCS_LoadBots(void)
 
 	BEUI_BotListLoad();
 	bcs.picks.count = 0;
-	trap_Cvar_VariableStringBuffer("be_createServerBots", buf, sizeof(buf));
+	BEUI_StoreGet("be_createServerBots", buf, sizeof(buf));
 	for (s = buf; s && *s && bcs.picks.count < BEUI_MAX_BOTPICKS; s = next)
 	{
 		next = strchr(s, ';');
@@ -640,9 +664,13 @@ static void BCS_Save(void)
 {
 	BCS_SaveMode();
 	BCS_SaveBots();
-	BCS_StoreSet("be_createServer", va("%d %d %d %s", bcs.mode, BCS_MaxPlayers(),
+	/* "mode players pure map allMaps hostname": map "-" none, the hostname to the end
+	   (spaces in it); no quotes, beconfigs/menu.cfg turns them into '. The older ones
+	   end with the map */
+	BCS_StoreSet("be_createServer", va("%d %d %d %s %d %s", bcs.mode, BCS_MaxPlayers(),
 	                                   trap_Cvar_VariableValue("ui_cs_sv_pure") != 0.0f ? 1 : 0,
-	                                   bcs.selected >= 0 ? bcs.maps[bcs.selected].name : ""));
+	                                   bcs.selected >= 0 ? bcs.maps[bcs.selected].name : "-", bcs_allMaps ? 1 : 0,
+	                                   bcs.hostname));
 }
 
 /* --------------------------------------------------------------------- */
@@ -1154,8 +1182,13 @@ static void BCS_DrawRow(const bcsRow_t* row)
 		f.y = r.y + 1.0f;
 		f.w = r.x + r.w - f.x - 4.0f;
 		f.h = r.h - 2.0f;
-		UIK_TextField("hostname", bcs.hostname, sizeof(bcs.hostname), &f, "noname");
+		UIK_TextField("hostname", bcs.hostname, sizeof(bcs.hostname), &f, BCS_HOSTNAME_DEF);
 		UIK_TooltipArea(&r, row->tip);
+		if (bcs.hostname[0] && strcmp(bcs.hostname, BCS_HOSTNAME_DEF) &&
+		        UIK_ChangedDot(f.x - UIK_DOT_GAP, r.y, r.h, BCS_HOSTNAME_DEF))
+		{
+			Q_strncpyz(bcs.hostname, BCS_HOSTNAME_DEF, sizeof(bcs.hostname));
+		}
 		return;
 	}
 
@@ -1183,6 +1216,12 @@ static void BCS_DrawRow(const bcsRow_t* row)
 		default:
 			break;
 	}
+	/* not the standard of the mode: the dot of the settings, right click on it or on the row resets */
+	if (!BCS_IsDefault(row) &&
+	        UIK_ChangedDot(r.x + r.w * UIK_LABEL_FRAC - UIK_DOT_GAP, r.y, r.h, BCS_RowDefault(row, BCS_Promode())))
+	{
+		reset = qtrue;
+	}
 	if (reset)
 	{
 		trap_Cvar_Set(row->shadow, row->flags & BCS_COMMON ? row->def : BCS_RowDefault(row, BCS_Promode()));
@@ -1200,11 +1239,6 @@ static void BCS_DrawRow(const bcsRow_t* row)
 		}
 	}
 
-	/* mark: not the standard of the mode */
-	if (!(row->flags & BCS_COMMON) && !BCS_IsDefault(row))
-	{
-		UIK_FillRect(r.x + 2.0f, r.y + 4.0f, 2.0f, r.h - 8.0f, uik_theme.highlight);
-	}
 	UIK_TooltipArea(&r, row->tip);
 }
 
@@ -1402,8 +1436,15 @@ static void BCS_Draw(void)
 	qboolean  slashFocus = qfalse;
 	qboolean  enter;
 	int       mode;
+	int       changed;
+	const char* label;
 
 	bcs_shotsLeft = BCS_SHOTS_FRAME;
+	/* the engine writes the config between frames only: a quit right from here keeps it all */
+	if (BEUI_PosSaveDue(&bcs_lastSave))
+	{
+		BCS_Save();
+	}
 
 	/* Enter that no control takes starts the game */
 	enter = (UIK_HasFocus(0) && !UIK_NavActive() && !UIK_DropdownActive() && !bcs_listOpen &&
@@ -1513,13 +1554,25 @@ static void BCS_Draw(void)
 		UIK_PopScreen();
 		return;
 	}
+	r.x += r.w + 8.0f;
+	if (UIK_Button("RESET", &r, UIK_TEXT_LARGE))
+	{
+		UIK_ConfirmOpen("RESET ALL GAME SETTINGS?", BCS_ResetAllAnswer);
+	}
+	UIK_TooltipArea(&r, "Everything back to the start: mode, map, settings of every mode, players, pure, server name and bots.");
+	changed = BCS_ChangedRows();
+	label = changed ? va("DEFAULTS (%d)", changed) : "DEFAULTS";
 	r.x = x - 4.0f;
-	r.w = 90.0f;
-	if (UIK_Button("DEFAULTS", &r, UIK_TEXT_LARGE))
+	r.w = UIK_TextWidth(label, UIK_TEXT_LARGE) + 24.0f;
+	if (r.w < 90.0f)
+	{
+		r.w = 90.0f;
+	}
+	if (UIK_Button(label, &r, UIK_TEXT_LARGE))
 	{
 		BCS_SetDefaults();
 	}
-	UIK_TooltipArea(&r, "Settings of this mode back to the standard ones. Players, name, pure and bots stay.");
+	UIK_TooltipArea(&r, "Settings of this mode back to the standard ones. Players, name, pure and bots stay. RESET clears everything.");
 	r.w = 120.0f;
 	r.x = x + w + 4.0f - r.w;
 	if (UIK_Button("START", &r, UIK_TEXT_LARGE) || enter)
@@ -1528,25 +1581,20 @@ static void BCS_Draw(void)
 	}
 }
 
-static void BCS_Init(void)
+/* the saved values (be_createServer*), the standard ones where none; map: the saved map */
+static void BCS_LoadSaved(char* map, int size)
 {
-	char buf[MAX_CVAR_VALUE_STRING];
-	char map[MAX_QPATH];
-	char* p;
+	char        buf[MAX_CVAR_VALUE_STRING];
+	char*       p;
 	const char* token;
-	int  players = 8;
-	int  pure = 1;
-	int  i;
-
-	memset(&bcs, 0, sizeof(bcs));
-	for (i = 0; i < BCS_MODES; i++)
-	{
-		bcs_modeNames[i] = bcs_modes[i].name;
-	}
-	bcs.unknownMap = trap_R_RegisterShaderNoMip("menu/art/unknownmap");
+	int         players = 8;
+	int         pure = 1;
 
 	map[0] = 0;
-	trap_Cvar_VariableStringBuffer("be_createServer", buf, sizeof(buf));
+	bcs.mode = 0;
+	bcs_allMaps = qfalse;
+	trap_Cvar_VariableStringBuffer("sv_hostname", bcs.hostname, sizeof(bcs.hostname));
+	BEUI_StoreGet("be_createServer", buf, sizeof(buf));
 	if (buf[0])
 	{
 		p = buf;
@@ -1557,18 +1605,79 @@ static void BCS_Init(void)
 		token = COM_ParseExt(&p, qfalse);
 		pure = atoi(token) ? 1 : 0;
 		token = COM_ParseExt(&p, qfalse);
-		Q_strncpyz(map, token, sizeof(map));
+		Q_strncpyz(map, strcmp(token, "-") ? token : "", size);
+		token = COM_ParseExt(&p, qfalse);
+		bcs_allMaps = atoi(token) ? qtrue : qfalse;
+		/* the rest: the hostname (sv_hostname may have been cleared by autoexec.cfg) */
+		while (p && *p == ' ')
+		{
+			p++;
+		}
+		if (p && *p)
+		{
+			Q_strncpyz(bcs.hostname, p, sizeof(bcs.hostname));
+		}
 	}
 	trap_Cvar_Set("ui_cs_mode", va("%d", bcs.mode));
 	trap_Cvar_Set("ui_cs_sv_maxclients", va("%d", players));
 	trap_Cvar_Set("ui_cs_sv_pure", va("%d", pure));
-	trap_Cvar_VariableStringBuffer("sv_hostname", bcs.hostname, sizeof(bcs.hostname));
 	BCS_LoadMode();
 	BCS_LoadBots();
+}
 
-	BCS_LoadMaps();
+/* map: by name; none or missing - the standard one of the mode, then the first one shown */
+static void BCS_SelectMap(const char* map)
+{
 	bcs.selected = map[0] ? BCS_FindMap(map, bcs.numMaps) : -1;
+	if (bcs.selected < 0)
+	{
+		bcs.selected = BCS_FindMap(bcs_defaultMaps[bcs.mode], bcs.numMaps);
+	}
 	BCS_FillShown();
+}
+
+static void BCS_Init(void)
+{
+	char map[MAX_QPATH];
+	int  i;
+
+	memset(&bcs, 0, sizeof(bcs));
+	for (i = 0; i < BCS_MODES; i++)
+	{
+		bcs_modeNames[i] = bcs_modes[i].name;
+	}
+	bcs.unknownMap = trap_R_RegisterShaderNoMip("menu/art/unknownmap");
+
+	BCS_LoadSaved(map, sizeof(map));
+	BCS_LoadMaps();
+	BCS_SelectMap(map);
+}
+
+/* RESET: everything as on the first start, all the modes included */
+static void BCS_ResetAllAnswer(qboolean yes)
+{
+	char map[MAX_QPATH];
+	int  i;
+
+	if (!yes)
+	{
+		return;
+	}
+	BCS_StoreSet("be_createServer", "");
+	BCS_StoreSet("be_createServerBots", "");
+	for (i = 0; i < BCS_MODES; i++)
+	{
+		BCS_StoreSet(va("be_createServer%d", i), "");
+	}
+	trap_Cvar_Set("sv_hostname", BCS_HOSTNAME_DEF);
+
+	BCS_LoadSaved(map, sizeof(map));
+	bcs.search[0] = 0;
+	bcs.gridPanel.scroll = bcs.gridPanel.target = 0.0f;
+	bcs.rowsPanel.scroll = bcs.rowsPanel.target = 0.0f;
+	bcs.botsPanel.scroll = bcs.botsPanel.target = 0.0f;
+	BCS_SelectMap(map);
+	BCS_Save();
 }
 
 static void BCS_Shutdown(void)

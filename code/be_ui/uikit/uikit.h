@@ -496,6 +496,12 @@ int      UIK_SplitButton(const char* label, const char* cvar, const char* const*
                          const uikRect_t* r, uikTextSize_t size);
 qboolean UIK_TextButton(const char* label, float x, float y, uikTextSize_t size, int flags, qboolean selected);
 
+/* changed from the default: a dot centered at cx on the row y..y+h; hover - the default
+   (defText, "" shows "(empty)"), returns qtrue on a right click over it (reset it then) */
+#define UIK_DOT_D         4.0f    /* dot diameter */
+#define UIK_DOT_GAP       7.0f    /* dot center: this far left of the control */
+qboolean UIK_ChangedDot(float cx, float y, float h, const char* defText);
+
 /* text field; returns qtrue when the text changed */
 qboolean UIK_TextField(const char* id, char* buf, int size, const uikRect_t* r, const char* placeholder);
 

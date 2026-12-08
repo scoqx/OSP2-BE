@@ -804,6 +804,8 @@ static void CG_Missile(centity_t* cent)
 		s1->weapon = 0;
 	}
 	weapon = &cg_weapons[s1->weapon];
+	/* its owner, for the demo's hits when it lands (cg_be_demohits.c) */
+	CG_DemoHitMissileSeen(s1);
 
 	/*
 	 * Drop matching predicted bolt when network missile arrives (Devotion-style).

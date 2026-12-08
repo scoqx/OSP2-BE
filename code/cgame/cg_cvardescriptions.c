@@ -532,6 +532,15 @@ static cvarDescriptionTable_t cvarDescriptionTable[] =
 	{ "cg_demoPanelAlpha", "Demo panel: background opacity.\n  ^20.0^7 - ^21.0^7" },
 	{ "cg_demoView", "Demo panel, View button: what is shown while watching a demo, without changing your game settings. One sign for each of HUD, items as sprites, hitboxes, silhouettes through walls, player indicator, chat (0 - no chat window, console and SuperHUD chat).\n  ^2-^7 - as in your game settings\n  ^20^7 - off\n  ^21^7 - on" },
 	{ "cg_newGibs", "Parts of a body fly with the hit, tumble, and leave a blood trail.\n  ^20^7 - old gibs\n  ^21^7 - new gibs" },
+	{ "cg_cgaz", "Strafe acceleration zones (CGaz): a strip across the screen that shows at which angle to your movement you gain speed. Only for your own player, not while spectating or watching a demo. Only on your own server, or when the server has cheats on.\n  ^20^7 - off\n  ^21^7 - on" },
+	{ "cg_cgazY", "CGaz: vertical position of the strip, from the top of the screen, in 640x480 units." },
+	{ "cg_cgazHeight", "CGaz: thickness of the strip, in 640x480 units." },
+	{ "cg_cgazMinSpeed", "CGaz: hide the strip when you move slower than this speed, in ups." },
+	{ "cg_cgazAlpha", "CGaz: opacity of the strip.\n  ^20.0^7 - ^21.0^7" },
+	{ "cg_cgazColorNoAccel", "CGaz: colour of the zone where you do not gain speed. A colour name, a 0-9 colour code or a hex colour like ^3404040^7." },
+	{ "cg_cgazColorPartialAccel", "CGaz: colour of the zone where you gain speed slower than you could. Same colour formats as ^3cg_cgazColorNoAccel^7." },
+	{ "cg_cgazColorFullAccel", "CGaz: colour of the zone where you gain the most speed. Same colour formats as ^3cg_cgazColorNoAccel^7." },
+	{ "cg_cgazColorTurnZone", "CGaz: colour of the zone where you still gain a little speed but mostly turn. Same colour formats as ^3cg_cgazColorNoAccel^7." },
 };
 
 

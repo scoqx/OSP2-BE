@@ -286,7 +286,8 @@ void CG_DamagePlum(int client, vec3_t org, int damage)
 	}
 
 	// the replay brings back the events of our own hits; the killer's hits on us are made there
-	if (cg_killcamState == CG_KILLCAM_REPLAY && !cg_killcamOwnPlum)
+	/* the same through another player's eyes in a demo: the recorder's plums are not his */
+	if ((cg_killcamState == CG_KILLCAM_REPLAY || CG_DEMO_EYES_ACTIVE()) && !cg_killcamOwnPlum)
 	{
 		return;
 	}

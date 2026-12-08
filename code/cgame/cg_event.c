@@ -251,8 +251,9 @@ void CG_Obituary(entityState_t* ent)
 		}
 	}
 
-	if (attacker == cg.snap->ps.clientNum &&
-	        target != cg.snap->ps.clientNum &&
+	/* the frag sound and effect of the one we look through: in a demo through another player's eyes, his */
+	if (attacker == (CG_DEMO_EYES_ACTIVE() ? cg_demoEyesClient : cg.snap->ps.clientNum) &&
+	        target != attacker &&
 	        !isUnfreezeEvent)
 	{
 		if (cg_fragSound.integer)
@@ -418,7 +419,7 @@ void CG_Obituary(entityState_t* ent)
 		}
 		return;
 	}
-	if (attacker == cg.snap->ps.clientNum)
+	if (attacker == (CG_DEMO_EYES_ACTIVE() ? cg_demoEyesClient : cg.snap->ps.clientNum))
 	{
 		if (ch_fragMessage.integer)
 		{
@@ -1058,7 +1059,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 				// powerup pickups are global
 				if (item->pickup_sound)
 				{
-					trap_S_StartSound(NULL, cg.snap->ps.clientNum, CHAN_AUTO, trap_S_RegisterSound(item->pickup_sound, qfalse));
+					trap_S_StartSound(NULL, CG_LISTENER(), CHAN_AUTO, trap_S_RegisterSound(item->pickup_sound, qfalse));
 					if (item->giType == IT_POWERUP)
 					{
 						CG_AnnouncerSoundName(item->pickup_sound);
@@ -1235,6 +1236,15 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 		case EV_MISSILE_HIT:
 			DEBUGNAME("EV_MISSILE_HIT");
 			ByteToDir(es->eventParm, dir);
+			/* a demo through a player's eyes: whose hit it is (cg_be_demohits.c) */
+			if (es->weapon == WP_LIGHTNING)
+			{
+				CG_DemoHitLightning(es->otherEntityNum, position);
+			}
+			else
+			{
+				CG_DemoHitMissile(es);
+			}
 			if (cgs.missilePredictEnabled
 			        && (es->weapon == WP_ROCKET_LAUNCHER
 			            || es->weapon == WP_PLASMAGUN
@@ -1350,6 +1360,11 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 		case EV_RAILTRAIL:
 			DEBUGNAME("EV_RAILTRAIL");
 			cent->currentState.weapon = WP_RAILGUN;
+			/* no explosion at the end: it hit a body */
+			if (es->eventParm == 255)
+			{
+				CG_DemoHitRail(es->clientNum, es->pos.trBase);
+			}
 			// if the end was on a nomark surface, don't make an explosion
 			if (es->clientNum == cg.predictedPlayerState.clientNum &&
 			        (cg_delag.integer & 1 || cg_delag.integer & 4 || CG_HITSCAN_PREDICT_ON()) && !cg.demoPlayback)
@@ -1417,6 +1432,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 
 		case EV_BULLET_HIT_FLESH:
 			DEBUGNAME("EV_BULLET_HIT_FLESH");
+			CG_DemoHit(es->otherEntityNum, es->eventParm, WP_MACHINEGUN, 0);
 			if (!CG_PredictHitscanOwnImpact(WP_MACHINEGUN, es->otherEntityNum))
 			{
 				CG_Bullet(es->pos.trBase, es->otherEntityNum, dir, qtrue, es->eventParm);
@@ -1431,6 +1447,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 
 		case EV_SHOTGUN:
 			DEBUGNAME("EV_SHOTGUN");
+			CG_DemoHitShotgun(es);
 			if (!CG_PredictHitscanOwnImpact(WP_SHOTGUN, es->otherEntityNum))
 			{
 				CG_ShotgunFire(es);
@@ -1507,11 +1524,11 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 #endif
 			if (cgs.gameSounds[ es->eventParm ])
 			{
-				trap_S_StartSound(NULL, cg.snap->ps.clientNum, CHAN_AUTO, cgs.gameSounds[ es->eventParm ]);
+				trap_S_StartSound(NULL, CG_LISTENER(), CHAN_AUTO, cgs.gameSounds[ es->eventParm ]);
 			}
 			else
 			{
-				trap_S_StartSound(NULL, cg.snap->ps.clientNum, CHAN_AUTO, CG_CustomSound(es->number, s));
+				trap_S_StartSound(NULL, CG_LISTENER(), CHAN_AUTO, CG_CustomSound(es->number, s));
 			}
 			CG_AnnouncerSoundName(s);
 			break;
@@ -1644,7 +1661,9 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 			if (cent->currentState.number != cg.snap->ps.clientNum)
 			{
 				CG_PainEvent(cent, es->eventParm);
-				if (CG_KILLCAM_EYES_OF(cent->currentState.number))
+				/* in a demo an event hit on him has drawn the frame already, from its side */
+				if (CG_KILLCAM_EYES_OF(cent->currentState.number) &&
+				        !(CG_DEMO_EYES_ACTIVE() && CG_DemoHitPainShown(cent->currentState.number)))
 				{
 					CG_KillcamEyesPain(es->eventParm);
 				}

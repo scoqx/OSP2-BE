@@ -53,6 +53,7 @@ static uiCvarDescriptionTable_t uiCvarDescriptionTable[] =
 	{ "be_browserSortDesc", "New menu server browser: sort descending. ^20^7 / ^21^7" },
 	{ "ui_xhairPreviewBg", "Background of the crosshair preview in the new menu. ^20^7 - plain, ^21^7.. - gfx/be_ui/crosshair_bg#" },
 	{ "ui_layoutHidden", "HUD windows hidden in the new menu layout editor, bit mask: ^21^7 BE Stats, ^22^7 chat window. ^20^7 - all shown" },
+	{ "be_menuRemember", "New menu: remember the place in ^3Settings^7 and ^3Player^7 (scroll, tab, opened categories) and the ^3All maps^7 chip of the local game after the game is restarted. The settings of the local game are always kept.\n  ^20^7 - only until the game is closed\n  ^21^7 - also after a restart" },
 	{ "be_settingsAdvanced", "Settings of the BE new menu.\n  ^20^7 - basic settings\n  ^21^7 - all settings" },
 	{ "be_browserMaxPing", "New menu server browser: hide servers with a higher ping. ^250^7 - ^2999^7" },
 	{ "be_browserStartTab", "New menu: list opened by PLAY.\n  ^20^7 - the last one used\n  ^21^7 - Internet\n  ^22^7 - LAN\n  ^23^7 - Favourites\n  ^24^7 - History" },

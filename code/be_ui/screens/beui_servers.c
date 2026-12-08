@@ -1201,8 +1201,25 @@ static void BSV_Init(void)
 	BSV_SyncSort();
 }
 
+/* standard value of a filter cvar (ui_cvar.h) */
+static int BSV_FilterDefault(const char* cvar, int fallback)
+{
+	const char* def = BEUI_CvarDefault(cvar);
+
+	return def ? atoi(def) : fallback;
+}
+
 static void BSV_DrawFilters(float x0, float x1, float y)
 {
+	const int defGm = BSV_FilterDefault("be_browserGametypes", 0);
+	const int defMods = BSV_FilterDefault("be_browserMods", 0);
+	const int defEmpty = BSV_FilterDefault("be_browserEmpty", 1);
+	const int defFull = BSV_FilterDefault("be_browserFull", 1);
+	const int defPing = BSV_FilterDefault("be_browserMaxPing", 800);
+	int      mods;
+	qboolean changed;
+	const char* count;
+	float    countW;
 	int      gm;
 	int      maxPing;
 	int      sortKey;
@@ -1220,22 +1237,23 @@ static void BSV_DrawFilters(float x0, float x1, float y)
 	x = x0;
 	UIK_InlineCvarFilter("be_browserGametypes", &bsv_gametypeSet, x, y, BSV_FILTER_W);
 	gm = (int)trap_Cvar_VariableValue("be_browserGametypes");
-	x += BSV_FILTER_W + 6.0f;
+	x += BSV_FILTER_W + 10.0f;
 	UIK_InlineCvarFilter("be_browserMods", &bsv_modSet, x, y, BSV_FILTER_W);
-	BEUI_SL_SetModFilter((int)trap_Cvar_VariableValue("be_browserMods"));
+	mods = (int)trap_Cvar_VariableValue("be_browserMods");
+	BEUI_SL_SetModFilter(mods);
 	x += BSV_FILTER_W + 3.0f;
 
-	x += 8.0f;
+	x += 10.0f;
 	if (UIK_Chip("Empty", showEmpty, x, y, &w))
 	{
 		showEmpty = !showEmpty;
 	}
-	x += w + 3.0f;
+	x += w + 10.0f;
 	if (UIK_Chip("Full", showFull, x, y, &w))
 	{
 		showFull = !showFull;
 	}
-	x += w + 11.0f;
+	x += w + 13.0f;
 
 	UIK_Text(x, y + 7.0f, "Max ping", UIK_TEXT_SMALL, uik_theme.textDim, UIK_VCENTER);
 	x += UIK_TextWidth("Max ping", UIK_TEXT_SMALL) + 4.0f;
@@ -1251,10 +1269,29 @@ static void BSV_DrawFilters(float x0, float x1, float y)
 		if (maxPing > 999) maxPing = 999;
 	}
 
-	BEUI_SL_SetFilters(gm, showEmpty, showFull, maxPing);
+	/* the count: highlighted while the filters hide servers; Reset filters before it */
+	changed = (gm != defGm || mods != defMods || showEmpty != (defEmpty != 0) || showFull != (defFull != 0) ||
+	           maxPing != defPing) ? qtrue : qfalse;
+	count = va("%d / %d", BEUI_SL_NumShown(), BEUI_SL_NumTotal());
+	countW = UIK_TextWidth(count, UIK_TEXT_SMALL);
+	UIK_Text(x1, y + 7.0f, count, UIK_TEXT_SMALL,
+	         (changed && BEUI_SL_NumShown() < BEUI_SL_NumTotal()) ? uik_theme.accent : uik_theme.textDim,
+	         UIK_ALIGN_RIGHT | UIK_VCENTER);
+	if ((changed || bsv.search[0]) &&
+	        UIK_TextButton("Reset filters", x1 - countW - 12.0f, y + 1.0f, UIK_TEXT_SMALL, UIK_ALIGN_RIGHT, qfalse))
+	{
+		gm = defGm;
+		UIK_CvarSetValue("be_browserGametypes", (float)gm);
+		showEmpty = defEmpty ? qtrue : qfalse;
+		showFull = defFull ? qtrue : qfalse;
+		maxPing = defPing;
+		UIK_CvarSetValue("be_browserMods", (float)defMods);
+		BEUI_SL_SetModFilter(defMods);
+		bsv.search[0] = 0;
+		BEUI_SL_SetSearch(bsv.search);
+	}
 
-	UIK_Text(x1, y + 7.0f, va("%d / %d", BEUI_SL_NumShown(), BEUI_SL_NumTotal()), UIK_TEXT_SMALL,
-	         uik_theme.textDim, UIK_ALIGN_RIGHT | UIK_VCENTER);
+	BEUI_SL_SetFilters(gm, showEmpty, showFull, maxPing);
 }
 
 static void BSV_Draw(void)

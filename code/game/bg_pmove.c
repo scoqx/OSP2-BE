@@ -26,6 +26,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../qcommon/q_shared.h"
 #include "bg_public.h"
 #include "bg_local.h"
+#include "bg_cgazprobe.h"
+
+bgCgazProbe_t bg_cgazProbe;
 
 pmove_t*     pm; //-V707
 pml_t       pml;
@@ -304,6 +307,7 @@ void PM_Accelerate(vec3_t wishdir, float wishspeed, float accel)
 
 #if 1
 	// q2 style
+	BG_CGAZ_PROBE_STORE_PM(wishdir, wishspeed, accel);
 	currentspeed = DotProduct(pm->ps->velocity, wishdir);
 	addspeed = wishspeed - currentspeed;
 	if (addspeed <= 0)
@@ -910,6 +914,7 @@ void PM_AirMove(void)
 	if (uf_rampjump || pmode_q3msk_lock)
 	{
 		/* UnFreeZe / q3msk lock: stock air accel only */
+		BG_CGAZ_PROBE_ACCEL(pm_airaccelerate, pm_airaccelerate);
 		PM_Accelerate(wishdir, wishspeed, pm_airaccelerate);
 	}
 	else
@@ -927,6 +932,7 @@ void PM_AirMove(void)
 		{
 			accel = pm_airaccelerate;
 		}
+		BG_CGAZ_PROBE_ACCEL(pm_airaccelerate, modePromode_pm_airaccelerate_1);
 
 		if (pm->ps->movementDir == 2 || pm->ps->movementDir == 6)
 		{
@@ -935,6 +941,7 @@ void PM_AirMove(void)
 				wishspeed = modeWishspeedLimit;
 			}
 			accel = modePromode_pm_airaccelerate_2;
+			BG_CGAZ_PROBE_ACCEL(accel, accel);
 		}
 		/* not on ground, so little effect on velocity */
 		PM_Accelerate(wishdir, wishspeed, accel);
@@ -2537,6 +2544,7 @@ void PM_FinalizeVelocity(int do_snap)
 void PmoveSingle(pmove_t* pmove)
 {
 	pm = pmove;
+	BG_CGAZ_PROBE_RESET();
 
 	/* Hot path: resolve UnFreeZe overclip once; default stays OVERCLIP (1.001). */
 	pm_overclip = uf_rampjump ? 1.0f : OVERCLIP;

@@ -134,10 +134,43 @@ def close():
     return img
 
 
+def speaker(d):
+    bar(d, 3, 12, 9, 20)
+    tri(d, [(8, 12), (16, 5.5), (16, 26.5), (8, 20)])
+
+
+def wave(d, r):
+    """an arc of a sound wave around the speaker's mouth"""
+    box = [px(16 - r), px(16 - r), px(16 + r), px(16 + r)]
+    d.arc(box, start=-48, end=48, fill=W, width=int(2.4 * S))
+
+
+def volume():
+    img, d = new()
+    speaker(d)
+    wave(d, 6)
+    wave(d, 11.5)
+    return img
+
+
+def speaker_only():
+    """muted: the speaker, the cross is volume_x drawn over it in red"""
+    img, d = new()
+    speaker(d)
+    return img
+
+
+def volume_x():
+    img, d = new()
+    line(d, [(20, 11.5), (28, 20.5)], width=int(2.4 * S))
+    line(d, [(28, 11.5), (20, 20.5)], width=int(2.4 * S))
+    return img
+
+
 ICONS = {
     "play": play, "pause": pause, "start": start, "frame_back": frame_back, "frame_fwd": frame_fwd,
     "camera": camera, "view": view, "gear": gear, "hide": hide,
-    "menu": menu, "exit": close,
+    "menu": menu, "exit": close, "volume": volume, "speaker": speaker_only, "volume_x": volume_x,
 }
 
 

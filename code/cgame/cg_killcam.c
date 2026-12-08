@@ -680,16 +680,17 @@ void CG_KillcamDeadAngles(vec3_t angles)
 
 /* The killer's medal in the HUD, with its sound. The server tells only that he has one for now, so no count.
    What he has when we first see him was earned before the replay, so only what comes after that is shown.
-   A new one takes the place of the last at once: a replay is too short for them to wait in a queue. */
-static void CG_KillcamCheckAwards(const centity_t* killer)
+   A new one takes the place of the last at once: a replay is too short for them to wait in a queue.
+   Also the player watched through his eyes in a demo (cg_be_demoplayer.c), with its own awards / known. */
+void CG_EyesCheckAwards(const centity_t* cent, int* known_awards, qboolean* known)
 {
-	const int awards = killer->currentState.eFlags & (EF_AWARD_IMPRESSIVE | EF_AWARD_EXCELLENT | EF_AWARD_GAUNTLET |
+	const int awards = cent->currentState.eFlags & (EF_AWARD_IMPRESSIVE | EF_AWARD_EXCELLENT | EF_AWARD_GAUNTLET |
 	                   EF_AWARD_DEFEND | EF_AWARD_ASSIST | EF_AWARD_CAP);
-	const int added = kc_killerAwardsKnown ? awards & ~kc_killerAwards : 0;
+	const int added = *known ? awards & ~*known_awards : 0;
 	sfxHandle_t sound;
 
-	kc_killerAwards = awards;
-	kc_killerAwardsKnown = qtrue;
+	*known_awards = awards;
+	*known = qtrue;
 	if (!added)
 	{
 		return;
@@ -732,6 +733,11 @@ static void CG_KillcamCheckAwards(const centity_t* killer)
 	{
 		trap_S_StartLocalSound(sound, CHAN_ANNOUNCER);
 	}
+}
+
+static void CG_KillcamCheckAwards(const centity_t* killer)
+{
+	CG_EyesCheckAwards(killer, &kc_killerAwards, &kc_killerAwardsKnown);
 }
 
 static qboolean CG_KillcamEntityAngles(const snapshot_t* snap, int number, vec3_t out)
@@ -821,22 +827,63 @@ static void CG_KillcamEyesGatherKeys(int number)
 }
 
 /* The straight line between the keys at time t */
-static float CG_KillcamEyesLine(int axis, float t)
+static float CG_EyesLine(const int* keyTime, float keyAngle[][2], int count, int axis, float t)
 {
 	int j;
 
-	for (j = 0; j < kc_eyesKeyCount - 2 && t > kc_eyesKeyTime[j + 1]; j++)
+	for (j = 0; j < count - 2 && t > keyTime[j + 1]; j++)
 	{
 	}
-	return kc_eyesKeyAngle[j][axis] + (kc_eyesKeyAngle[j + 1][axis] - kc_eyesKeyAngle[j][axis]) *
-	       (t - kc_eyesKeyTime[j]) / (float)(kc_eyesKeyTime[j + 1] - kc_eyesKeyTime[j]);
+	return keyAngle[j][axis] + (keyAngle[j + 1][axis] - keyAngle[j][axis]) *
+	       (t - keyTime[j]) / (float)(keyTime[j + 1] - keyTime[j]);
+}
+
+/* The average of the line through the keys (unwrapped pitch, yaw by time) over t - w .. t + w; the window
+   shrinks to what the keys cover. Also the demo panel's view through a player's eyes (cg_be_demoaim.c). */
+qboolean CG_EyesSmooth(const int* keyTime, float keyAngle[][2], int count, float t, float w, vec3_t out)
+{
+	float sum[2];
+	int   k, axis;
+
+	if (count < 2)
+	{
+		return qfalse;
+	}
+	if (w > KC_EYES_WINDOW_MAX)
+	{
+		w = KC_EYES_WINDOW_MAX;
+	}
+	if (w > t - keyTime[0])
+	{
+		w = t - keyTime[0];
+	}
+	if (w > keyTime[count - 1] - t)
+	{
+		w = keyTime[count - 1] - t;
+	}
+	if (w < 0)
+	{
+		return qfalse;
+	}
+
+	sum[0] = sum[1] = 0;
+	for (k = 0; k < KC_EYES_SAMPLES; k++)
+	{
+		const float at = t - w + 2.0f * w * k / (KC_EYES_SAMPLES - 1);
+		sum[0] += CG_EyesLine(keyTime, keyAngle, count, 0, at);
+		sum[1] += CG_EyesLine(keyTime, keyAngle, count, 1, at);
+	}
+	for (axis = PITCH; axis <= YAW; axis++)
+	{
+		out[axis] = AngleMod(sum[axis] / KC_EYES_SAMPLES);
+	}
+	return qtrue;
 }
 
 /* Angles of the killer's aim at cg.time. Without the snapshots around it, the stock straight line. */
 static void CG_KillcamEyesAngles(centity_t* killer, vec3_t out)
 {
-	float t, w, sum[2];
-	int   k, axis;
+	float t;
 
 	VectorCopy(killer->lerpAngles, out);
 	if (!cg.nextSnap || cg.nextSnap->serverTime <= cg.snap->serverTime)
@@ -847,42 +894,11 @@ static void CG_KillcamEyesAngles(centity_t* killer, vec3_t out)
 	{
 		CG_KillcamEyesGatherKeys(killer->currentState.number);
 	}
-	if (kc_eyesKeyCount < 2)
-	{
-		return;
-	}
 
 	/* The same width each way, as far as the record goes */
 	t = cg.snap->serverTime + cg.frameInterpolation * (cg.nextSnap->serverTime - cg.snap->serverTime);
-	w = (float)(cg.nextSnap->serverTime - cg.snap->serverTime);
-	if (w > KC_EYES_WINDOW_MAX)
-	{
-		w = KC_EYES_WINDOW_MAX;
-	}
-	if (w > t - kc_eyesKeyTime[0])
-	{
-		w = t - kc_eyesKeyTime[0];
-	}
-	if (w > kc_eyesKeyTime[kc_eyesKeyCount - 1] - t)
-	{
-		w = kc_eyesKeyTime[kc_eyesKeyCount - 1] - t;
-	}
-	if (w < 0)
-	{
-		return;
-	}
-
-	sum[0] = sum[1] = 0;
-	for (k = 0; k < KC_EYES_SAMPLES; k++)
-	{
-		const float at = t - w + 2.0f * w * k / (KC_EYES_SAMPLES - 1);
-		sum[0] += CG_KillcamEyesLine(PITCH, at);
-		sum[1] += CG_KillcamEyesLine(YAW, at);
-	}
-	for (axis = PITCH; axis <= YAW; axis++)
-	{
-		out[axis] = AngleMod(sum[axis] / KC_EYES_SAMPLES);
-	}
+	CG_EyesSmooth(kc_eyesKeyTime, kc_eyesKeyAngle, kc_eyesKeyCount, t,
+	              (float)(cg.nextSnap->serverTime - cg.snap->serverTime), out);
 }
 
 /* EV_PAIN of the killer in a first person replay: what our own damage would show. It has no direction. */
@@ -904,13 +920,14 @@ qboolean cg_killcamOwnPlum;
    damage plums never came to us. The damage is what our health and armor lost with him as the attacker
    (PERS_ATTACKER is set on every hit; the fall and the world are ENTITYNUM_WORLD).
    Not ps->damageEvent: the server counts it only with the pain sound, once in 700 ms, and not on the
-   killing hit at all, so LG ticks and the killing rail were lost. */
-void CG_KillcamHitsOnUs(const playerState_t* ps, const playerState_t* ops)
+   killing hit at all, so LG ticks and the killing rail were lost.
+   Also a demo through a player's eyes: his hits on the recorder (cg_playerstate.c). */
+void CG_EyesHitsOnUs(int attacker, const playerState_t* ps, const playerState_t* ops)
 {
 	int    damage;
 	vec3_t org;
 
-	if (ps->clientNum != ops->clientNum || ps->persistant[PERS_ATTACKER] != kc_killer || kc_killer == ps->clientNum)
+	if (attacker < 0 || ps->clientNum != ops->clientNum || ps->persistant[PERS_ATTACKER] != attacker || attacker == ps->clientNum)
 	{
 		return;
 	}
@@ -926,7 +943,7 @@ void CG_KillcamHitsOnUs(const playerState_t* ps, const playerState_t* ops)
 	}
 
 	{
-		const entityState_t* killer = &cg_entities[kc_killer].currentState;
+		const entityState_t* killer = &cg_entities[attacker].currentState;
 
 		CG_PlayKillcamHitSound(killer->weapon, (killer->powerups & (1 << PW_HASTE)) ? qtrue : qfalse, damage);
 	}
@@ -940,6 +957,11 @@ void CG_KillcamHitsOnUs(const playerState_t* ps, const playerState_t* ops)
 		CG_DamagePlum(cg.predictedPlayerState.clientNum, org, damage);
 		cg_killcamOwnPlum = qfalse;
 	}
+}
+
+void CG_KillcamHitsOnUs(const playerState_t* ps, const playerState_t* ops)
+{
+	CG_EyesHitsOnUs(kc_killer, ps, ops);
 }
 
 /* cg_killcam 2: the killer's eyes. His body is hidden, CG_KillcamAddViewWeapon gives him his gun. */

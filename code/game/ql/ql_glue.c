@@ -20,6 +20,7 @@ so the predicted state comes out exactly as the next snapshot will.
 #include "bg_local.h"
 #include "q3wire_tables.h"
 #include "../bg_pmove_ql_io.h"
+#include "../bg_cgazprobe.h"
 
 /*
 =============================================================================
@@ -423,6 +424,87 @@ Running it
 float qlpm_stepHeight;
 int qlpm_stepTime;
 
+/*
+==================
+QLPM_CgazProbe
+
+The QL movement is qalive's own code and is not edited here, so the CGaz
+probe (bg_cgazprobe.h) is rebuilt from the command and QL's move tuning,
+the way QL's PM_WalkMove / PM_AirMove pick wishspeed and acceleration.
+Slick ground is not traced: it shows as normal ground.
+==================
+*/
+static void QLPM_CgazProbe(const playerState_t* ps, const usercmd_t* cmd) {
+    float fmove = cmd->forwardmove, smove = cmd->rightmove;
+    float yaw, cy, sy, wish0, wish1, wishspeed, total, frametime, accel, accelBack;
+    int max, msec;
+    qboolean walking;
+    vec3_t wishdir, vel;
+
+    BG_CGAZ_PROBE_RESET();
+    if (fmove == 0.0f && smove == 0.0f) {
+        return;
+    }
+
+    msec = cmd->serverTime - ps->commandTime;
+    if (msec < 1) msec = 1;
+    if (msec > 66) msec = 66;
+    frametime = msec * 0.001f;
+
+    yaw = DEG2RAD(SHORT2ANGLE(cmd->angles[YAW] + ps->delta_angles[YAW]));
+    cy = cos(yaw);
+    sy = sin(yaw);
+    /* AngleVectors flattened: forward (cy, sy), right (sy, -cy) */
+    wish0 = cy * fmove + sy * smove;
+    wish1 = sy * fmove - cy * smove;
+    total = sqrt(wish0 * wish0 + wish1 * wish1);
+    wishdir[0] = wish0 / total;
+    wishdir[1] = wish1 / total;
+    wishdir[2] = 0.0f;
+
+    /* PM_CmdScale */
+    max = abs(cmd->forwardmove);
+    if (abs(cmd->rightmove) > max) max = abs(cmd->rightmove);
+    if (abs(cmd->upmove) > max) max = abs(cmd->upmove);
+    wishspeed = total * (float)ps->speed * max
+        / (127.0f * sqrt(cmd->forwardmove * cmd->forwardmove + cmd->rightmove * cmd->rightmove + cmd->upmove * cmd->upmove));
+
+    VectorCopy(ps->velocity, vel);
+    walking = ps->groundEntityNum != ENTITYNUM_NONE;
+    if (walking) {
+        if ((ps->pm_flags & PMF_DUCKED) && !(ps->pm_flags & PMF_CROUCH_SLIDE) && wishspeed > ps->speed * pm_duckScale) {
+            wishspeed = ps->speed * pm_duckScale;
+        }
+        if (ps->pm_flags & PMF_TIME_KNOCKBACK) {
+            accel = 1.0f;
+        } else {
+            /* PM_Friction on ground, horizontal speed */
+            float speed = sqrt(vel[0] * vel[0] + vel[1] * vel[1]);
+            float control = speed < pm_stopspeed ? pm_stopspeed : speed;
+            float newspeed = speed - control * pm_friction * frametime;
+            if (newspeed < 0) newspeed = 0;
+            if (speed > 0) VectorScale(vel, newspeed / speed, vel);
+            accel = pm_accelerate;
+        }
+        accelBack = accel;
+    } else {
+        accel = accelBack = pm_airaccelerate;
+        if (ps->pm_flags & PMF_AIR_CONTROL) {
+            accelBack = pm_airstopaccelerate;
+            if (fmove == 0.0f) {
+                /* movementDir 2 / 6: pure strafe */
+                if (pm_wishspeed > 0.0f && wishspeed > pm_wishspeed) {
+                    wishspeed = pm_wishspeed;
+                }
+                accel = accelBack = pm_strafeaccelerate;
+            }
+        }
+    }
+
+    BG_CGAZ_PROBE_ACCEL(accel, accelBack);
+    BG_CGAZ_PROBE_STORE(wishdir, wishspeed, accel, frametime, vel, ps->velocity, walking, 0.0f);
+}
+
 void QLPM_Run(qlpmIo_t* io) {
     q3playerState_t* q3ps = (q3playerState_t*)io->ps;
     playerState_t ps;
@@ -453,6 +535,7 @@ void QLPM_Run(qlpmIo_t* io) {
     move.trace = io->trace;
     move.pointcontents = io->pointcontents;
 
+    QLPM_CgazProbe(&ps, &move.cmd);
     Pmove(&move);
 
     QLPM_ToQ3(&ps, q3ps, oldEventSequence);

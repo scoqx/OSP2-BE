@@ -359,10 +359,14 @@ static int                bep_side;     /* side whose model is shown: bep_tab, o
 
 /*
 Place in the list of each tab, kept between openings: scroll (in bep.panels) and
-the row with the keyboard focus. ui_playerPos keeps it over a restart of the UI
-(connecting, leaving a server). A press on a tab goes back to its beginning.
+the row with the keyboard focus. be_playerState keeps it over a restart of the
+UI (connecting, leaving a server), ui_playerPos over a restart of the game
+(be_menuRemember); saved while the screen is open (BEUI_PosSave). A press on a
+tab goes back to its beginning.
 */
-#define BEP_POS_CVAR      "ui_playerPos"   /* tab, side, 4 scrolls, 4 focused rows */
+#define BEP_STATE_CVAR    "be_playerState"   /* tab, side, 4 scrolls, 4 focused rows */
+#define BEP_POS_CVAR      "ui_playerPos"
+static int                bep_lastSave;
 static int                bep_focusRow[BEP_TABS] = { -1, -1, -1, -1 };
 static float              bep_scrollWanted[BEP_TABS];    /* set when the height of the list is known; < 0 - nothing */
 static qboolean           bep_posLoaded;
@@ -1304,7 +1308,7 @@ static void BEP_LoadPos(void)
 	const char* token;
 	int         i;
 
-	trap_Cvar_VariableStringBuffer(BEP_POS_CVAR, buf, sizeof(buf));
+	BEUI_PosLoad(BEP_STATE_CVAR, BEP_POS_CVAR, buf, sizeof(buf));
 	p = buf;
 	token = COM_ParseExt(&p, qfalse);
 	if (!token[0])
@@ -1326,17 +1330,27 @@ static void BEP_LoadPos(void)
 
 static void BEP_SavePos(void)
 {
-	float scroll[BEP_TABS];
-	int   i;
+	float       scroll[BEP_TABS];
+	const char* pos;
+	int         i;
 
 	for (i = 0; i < BEP_TABS; i++)
 	{
 		/* a tab not opened yet still waits for its place */
 		scroll[i] = bep_scrollWanted[i] >= 0.0f ? bep_scrollWanted[i] : bep.panels[i].target;
 	}
-	trap_Cvar_Set(BEP_POS_CVAR, va("%d %d %d %d %d %d %d %d %d %d", bep_tab, bep_side,
-	                               (int)scroll[0], (int)scroll[1], (int)scroll[2], (int)scroll[3],
-	                               bep_focusRow[0], bep_focusRow[1], bep_focusRow[2], bep_focusRow[3]));
+	pos = va("%d %d %d %d %d %d %d %d %d %d", bep_tab, bep_side,
+	         (int)scroll[0], (int)scroll[1], (int)scroll[2], (int)scroll[3],
+	         bep_focusRow[0], bep_focusRow[1], bep_focusRow[2], bep_focusRow[3]);
+	BEUI_PosSave(BEP_STATE_CVAR, BEP_POS_CVAR, pos, pos);
+}
+
+void BEUI_PlayerSavePos(void)
+{
+	if (bep_posLoaded)
+	{
+		BEP_SavePos();
+	}
 }
 
 /* a tab was pressed: to the beginning of its list */
@@ -1496,6 +1510,11 @@ static void BEP_Draw(void)
 	int             numRows;
 	uikRect_t       r;
 	int             i;
+
+	if (BEUI_PosSaveDue(&bep_lastSave))
+	{
+		BEP_SavePos();
+	}
 
 	/* frames were missed: back from the model picker, which cleared the focus */
 	if (uis.realtime - bep_lastDraw > uis.frametime)

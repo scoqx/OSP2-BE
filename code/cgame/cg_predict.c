@@ -1704,6 +1704,11 @@ void CG_PredictPlayerState(void)
 				Pmove(&cg_pmove);
 			}
 
+			if (cmdNum == current)
+			{
+				CG_CgazCapture(cg_pmove.waterlevel);
+			}
+
 			if (stashFire && cg.predictedPlayerState.eventSequence != oldEventSeq)
 			{
 				int ev = cg.predictedPlayerState.events[oldEventSeq & (MAX_PS_EVENTS - 1)];

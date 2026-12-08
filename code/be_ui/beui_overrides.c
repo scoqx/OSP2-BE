@@ -533,3 +533,49 @@ void BEUI_OverridesKeep(const char* name, const char* value)
 	BOV_Put(name, value);
 	BOV_Write();
 }
+
+/*
+State of the menu (places of the screens, the local game) kept in the file too with
+be_menuOverrides 1, like the settings: some autoexec.cfg clear all the cvars on every
+start, and the archived ones are gone then. Written a moment after a change
+(BEUI_OverridesFrame) and when the ui VM shuts down; read back with
+BEUI_OverridesKept when the cvar is empty.
+*/
+void BEUI_OverridesStore(const char* name, const char* value)
+{
+	const char* kept;
+
+	trap_Cvar_Update(&be_menuOverrides);
+	if (!be_menuOverrides.integer)
+	{
+		return;
+	}
+	if (!bov_loaded)
+	{
+		BOV_Load();
+	}
+	kept = BEUI_OverridesKept(name);
+	if (kept ? !strcmp(kept, value) : !value[0])
+	{
+		return;
+	}
+	BOV_Put(name, value);
+	bov_dirty = qtrue;
+	bov_changeTime = uis.realtime;
+}
+
+void BEUI_StoreGet(const char* name, char* buf, int size)
+{
+	const char* kept;
+
+	trap_Cvar_VariableStringBuffer(name, buf, size);
+	trap_Cvar_Update(&be_menuOverrides);
+	if (!buf[0] && be_menuOverrides.integer)
+	{
+		kept = BEUI_OverridesKept(name);
+		if (kept)
+		{
+			Q_strncpyz(buf, kept, size);
+		}
+	}
+}

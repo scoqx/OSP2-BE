@@ -3238,3 +3238,33 @@ qboolean UIK_BindRow(const char* label, const char* command, int defaultKey, con
 	UIK_Text(cx + 6.0f, cy, text, UIK_TEXT_NORMAL, keys[0] < 0 ? uik_theme.textDim : uik_theme.value, UIK_VCENTER);
 	return changed;
 }
+
+/* --------------------------------------------------------------------- */
+/* changed from the default                                              */
+/* --------------------------------------------------------------------- */
+
+qboolean UIK_ChangedDot(float cx, float y, float h, const char* defText)
+{
+	static char tip[MAX_CVAR_VALUE_STRING + 96];
+	uikRect_t   area;
+	float       cy = y + h * 0.5f;
+
+	area.x = cx - 5.0f;
+	area.y = y;
+	area.w = 10.0f;
+	area.h = h;
+	UIK_Icon(UIK_ICON_DOT, cx - UIK_DOT_D * 0.5f, cy - UIK_DOT_D * 0.5f, UIK_DOT_D, UIK_DOT_D, uik_theme.accent);
+
+	if (!UIK_MouseIn(&area) || UIK_DropdownActive() || UIK_ColorPickerActive() || UIK_ConfirmActive())
+	{
+		return qfalse;
+	}
+	if (UIK_MousePressed(1))
+	{
+		return qtrue;
+	}
+	Com_sprintf(tip, sizeof(tip), "Changed from the default ^3%s^7\nRight click - reset to the default",
+	            defText && defText[0] ? defText : "(empty)");
+	UIK_TooltipArea(&area, tip);
+	return qfalse;
+}

@@ -1109,7 +1109,7 @@ static void CG_PowerupTimerSounds(void)
 		if ((cg_prevBattleSuitEnd > cg.oldTime && cg_prevBattleSuitEnd <= cg.time) ||
 		        (tBs == 0 && cg_prevBattleSuitEnd > cg.oldTime))
 		{
-			trap_S_StartSound(NULL, cg.snap->ps.clientNum, CHAN_ITEM, cgs.media.roundWarmup0Sound);
+			trap_S_StartSound(NULL, CG_LISTENER(), CHAN_ITEM, cgs.media.roundWarmup0Sound);
 			CG_AnnouncerCountdown(0);
 		}
 	}
@@ -1163,9 +1163,15 @@ static void CG_PowerupTimerSounds(void)
 				continue;
 			}
 
+			/* the recorder's powerups wearing off are not the watched player's; the round beeps are everyone's */
+			if (CG_DEMO_EYES_ACTIVE() && !(roundWarmupActive && i == PW_BATTLESUIT))
+			{
+				continue;
+			}
+
 			if (sfx)
 			{
-				trap_S_StartSound(NULL, cg.snap->ps.clientNum, CHAN_ITEM, sfx);
+				trap_S_StartSound(NULL, CG_LISTENER(), CHAN_ITEM, sfx);
 				/* the beeps before a round: one for each second left */
 				if (roundWarmupActive && i == PW_BATTLESUIT)
 				{
@@ -2115,7 +2121,9 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 	CG_PowerupTimerSounds();
 
 	// update audio positions
-	trap_S_Respatialize(cg.snap->ps.clientNum, cg.refdef.vieworg, cg.refdef.viewaxis, inwater);
+	/* through a player's eyes (killcam, demo panel) he is the listener: his sounds are ours, the rest from
+	   where it is */
+	trap_S_Respatialize(CG_LISTENER(), cg.refdef.vieworg, cg.refdef.viewaxis, inwater);
 
 	// make sure the lagometerSample and frame timing isn't done twice when in stereo
 	if (stereoView != STEREO_RIGHT)
@@ -2168,13 +2176,28 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 		CG_OSPUpdateUserInfo(qfalse);
 	}
 
-	/* +autojump held: alternate +moveup/-moveup every frame; only when BE feature autojump enabled.
-	 * Swimming: hold plain +moveup (repeated +moveup is ignored by the client). */
+	/* +autojump held (BE feature autojump enabled): pmove blocks a jump only while
+	 * PMF_JUMP_HELD is set, and clears it on a cmd with upmove < 10. So release
+	 * moveup while the predicted flag is set and hold it otherwise, also through
+	 * the air: the landing frame always has upmove > 0 and jumps at once.
+	 * Commands go out only when the state changes.
+	 * Swimming: hold plain +moveup. No prediction: the flag comes one ping late,
+	 * so fall back to alternating every frame. */
 	if (cg.turboupHeld && CG_BE_FEATURE_ENABLED(CG_BE_AUTOJUMP))
 	{
-		if (CG_AutoJumpInWater() || (cg.clientFrame & 1))
-			trap_SendConsoleCommand("+moveup");
+		int want;
+
+		if (CG_AutoJumpInWater())
+			want = 1;
+		else if (cg_nopredict.integer || cg_synchronousClients.integer)
+			want = (cg.clientFrame & 1) ? 1 : -1;
 		else
-			trap_SendConsoleCommand("-moveup");
+			want = (cg.predictedPlayerState.pm_flags & PMF_JUMP_HELD) ? -1 : 1;
+
+		if (want != cg.turboupSent)
+		{
+			trap_SendConsoleCommand(want > 0 ? "+moveup\n" : "-moveup\n");
+			cg.turboupSent = want;
+		}
 	}
 }

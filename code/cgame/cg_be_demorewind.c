@@ -952,6 +952,7 @@ void CG_DemoRewind_Begin(const char* path)
 	bdr_indexRunning = qtrue;
 	bdr_indexDone = qfalse;
 	bdr_indexedTime = 0;
+	CG_DemoAim_Reset();
 }
 
 void CG_DemoRewind_IndexTick(void)
@@ -974,7 +975,16 @@ void CG_DemoRewind_IndexTick(void)
 		}
 		if (bdr_index.newFrame >= 0)
 		{
-			bdr_indexedTime = bdr_index.frames[bdr_index.newFrame & BDR_PACKET_MASK].serverTime;
+			const bdrFrame_t* f = &bdr_index.frames[bdr_index.newFrame & BDR_PACKET_MASK];
+			int e;
+
+			bdr_indexedTime = f->serverTime;
+			/* the players' aim for the smoothed view through their eyes */
+			CG_DemoAim_BeginFrame(f->serverTime);
+			for (e = 0; e < f->numEntities; e++)
+			{
+				CG_DemoAim_AddEntity(&bdr_index.parseEntities[(f->parseEntitiesNum + e) & (BDR_MAX_PARSE_ENTITIES - 1)]);
+			}
 		}
 		BDR_IndexKeyframe();
 		if ((++blocks & 7) == 0 && trap_Milliseconds() - start >= (bdr_hurry ? BDR_HURRY_BUDGET : BDR_INDEX_BUDGET))
@@ -995,6 +1005,7 @@ void CG_DemoRewind_Stop(void)
 	bdr_numKeys = 0;
 	bdr_poolUsed = 0;
 	bdr_path[0] = 0;
+	CG_DemoAim_Reset();
 	rw.active = qfalse;
 	cg_demoRewindArgs = qfalse;
 }
