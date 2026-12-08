@@ -1261,12 +1261,15 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 				if (!skipFx)
 				{
 					CG_MissileHitPlayer(es->weapon, position, dir, es->otherEntityNum);
+					// and what drips out of the wound
+					CG_GibsHitBlood(position, es->otherEntityNum, es->weapon);
 				}
 				/* else: explosion already predicted; hitsound from CG_HitSound on PS */
 			}
 			else if (!(es->weapon == WP_LIGHTNING && CG_PredictLightningImpactTake(position)))
 			{
 				CG_MissileHitPlayer(es->weapon, position, dir, es->otherEntityNum);
+				CG_GibsHitBlood(position, es->otherEntityNum, es->weapon);
 			}
 			break;
 
@@ -1386,6 +1389,8 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 				}
 
 				CG_RailTrail(ci, railStart, es->pos.trBase);
+				// the blood it knocked out of the bodies it went through
+				CG_GibsRailBlood(es->origin2, es->pos.trBase, es->clientNum);
 				if (es->eventParm != 255)
 				{
 					ByteToDir(es->eventParm, dir);
@@ -1708,7 +1713,7 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 			{
 				trap_S_StartSound(NULL, es->number, CHAN_BODY, cgs.media.gibSound);
 			}
-			CG_GibPlayer(cent->lerpOrigin);
+			CG_LaunchGibs(cent->lerpOrigin, es);
 			break;
 
 		case EV_STOPLOOPINGSOUND:

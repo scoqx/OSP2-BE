@@ -369,7 +369,9 @@ typedef enum
 	LE_DAMAGEPLUM,
 	LE_RAIL_EFFECT,
 	LE_FADE_RGB_SIN,    // rail overlay fade (cosine)
-	LE_RAILTUBE         // rail spiral tubes (altRail 3)
+	LE_RAILTUBE,        // rail spiral tubes (altRail 3)
+	LE_BLOOD_PUFF,      // blood trail of a gib in flight (cg_gibs.c)
+	LE_BLOOD_JET        // a drop of blood a hit knocks out of a body (cg_gibs.c)
 } leType_t;
 
 typedef enum
@@ -3431,6 +3433,20 @@ void CG_ParseClientDamagePlum(playerState_t* ps, playerState_t* ops);
 
 void CG_GibPlayer(vec3_t playerOrigin);
 void CG_BigExplode(vec3_t playerOrigin);
+// cg_gibs.c: gibs and blood of a body torn apart
+void CG_LaunchGib(vec3_t origin, vec3_t velocity, qhandle_t hModel);
+void CG_LaunchGibs(vec3_t playerOrigin, const entityState_t* es);
+void CG_GibsBodiesLeaving(const snapshot_t* snap);
+void CG_GibsShockwave(const vec3_t blast, const vec3_t dir, int weapon);
+void CG_GibsHitBlood(const vec3_t point, int victim, int weapon);
+void CG_GibsRailBlood(vec3_t from, vec3_t to, int shooter);
+void CG_GibsRailHit(vec3_t from, vec3_t to, int victim);
+void CG_AddBloodJet(localEntity_t* le);
+int CG_GibsBloodTrailStep(const localEntity_t* gib);
+void CG_GibsBloodPuff(localEntity_t* puff, const localEntity_t* gib, int atTime);
+void CG_AddBloodPuff(localEntity_t* le);
+void CG_FragmentBounceMark(localEntity_t* le, trace_t* trace);
+void CG_GibsBounceMark(localEntity_t* le, trace_t* trace);
 
 void CG_Bleed(vec3_t origin, int entityNum);
 void CG_GetBloodColor(vec4_t color);

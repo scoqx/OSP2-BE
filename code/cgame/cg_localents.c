@@ -133,7 +133,7 @@ void CG_BloodTrail(localEntity_t* le)
 	vec3_t  newOrigin;
 	localEntity_t*   blood;
 
-	step = 150;
+	step = CG_GibsBloodTrailStep(le);
 	t = step * ((cg.time - cg.frametime + step) / step);
 	t2 = step * (cg.time / step);
 
@@ -158,10 +158,7 @@ void CG_BloodTrail(localEntity_t* le)
 		                     0,        // fadeInTime
 		                     0,        // flags
 		                     trailShader);
-		// use the optimized version
-		blood->leType = LE_FALL_SCALE_FADE;
-		// drop a total of 40 units over its lifetime
-		blood->pos.trDelta[2] = 40;
+		CG_GibsBloodPuff(blood, le, t);
 	}
 }
 
@@ -414,7 +411,7 @@ void CG_AddFragment(localEntity_t* le)
 	}
 
 	// leave a mark
-	CG_FragmentBounceMark(le, &trace);
+	CG_GibsBounceMark(le, &trace);
 
 	// do a bouncy sound
 	CG_FragmentBounceSound(le, &trace);
@@ -1180,6 +1177,14 @@ void CG_AddLocalEntities(void)
 
 			case LE_FALL_SCALE_FADE: // gib blood trails
 				CG_AddFallScaleFade(le);
+				break;
+
+			case LE_BLOOD_PUFF:      // gib blood trails in flight
+				CG_AddBloodPuff(le);
+				break;
+
+			case LE_BLOOD_JET:       // a drop of blood a hit knocks out of a body
+				CG_AddBloodJet(le);
 				break;
 
 			case LE_SCALE_FADE:     // rocket trails

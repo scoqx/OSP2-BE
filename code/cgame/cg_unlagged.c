@@ -1409,6 +1409,8 @@ static void CG_PredictHitscanFire(int weapon)
 			if (CG_PredictHitscanTarget(through[i]))
 			{
 				CG_PredictHitscanAdd(through[i], weapon, (int)(cgs.hitscanDamageRg * quad));
+				// the blood our rail knocked out of it
+				CG_GibsRailHit(muzzle, end, through[i]);
 			}
 		}
 		return;
@@ -1440,6 +1442,8 @@ static void CG_PredictHitscanFire(int weapon)
 			if (flesh)
 			{
 				CG_MissileHitPlayer(WP_LIGHTNING, trace.endpos, trace.plane.normal, trace.entityNum);
+				/* what drips out of the wound */
+				CG_GibsHitBlood(trace.endpos, trace.entityNum, WP_LIGHTNING);
 			}
 			else
 			{
@@ -1555,6 +1559,11 @@ void CG_PredictWeaponEffects(centity_t* cent)
 
 		// draw a rail trail from muzzle to accurate endpoint
 		CG_RailTrail(&cgs.clientinfo[cent->currentState.clientNum], muzzlePoint, trace.endpos);
+		// the blood it knocked out: with the hitscan prediction that is done where the victims are known
+		if (!CG_HITSCAN_PREDICT_ON())
+		{
+			CG_GibsRailBlood(muzzlePoint, trace.endpos, cg.predictedPlayerState.clientNum);
+		}
 		//Com_Printf( "Predicted rail trail\n" );
 
 		// explosion at end if not SURF_NOIMPACT
@@ -1748,6 +1757,8 @@ void CG_AddPredictedMissiles(void)
 			{
 				/* Player hit: bleed + explosion now; hitsound waits for server PS */
 				CG_Bleed(tr.endpos, tr.entityNum);
+				/* and what drips out of the wound */
+				CG_GibsHitBlood(tr.endpos, tr.entityNum, pm->weapon);
 				CG_MissileHitWall(pm->weapon, cg.predictedPlayerState.clientNum,
 				                  tr.endpos, tr.plane.normal, IMPACTSOUND_FLESH);
 				pm->exploded = qtrue;
