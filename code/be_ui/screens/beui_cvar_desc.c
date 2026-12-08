@@ -926,7 +926,7 @@ static const beuiCvarDefault_t beui_cgameDefaults[] =
 	{ "cg_noTaunt", "0", 0x1 },
 	{ "cg_noTeamChatBeep", "0", 0x1 },
 	{ "cg_noVoteBeep", "0", 0x1 },
-	{ "cg_numbersSet", "5", 0x1 },
+	{ "cg_numbersSet", "1", 0x1 },
 	{ "cg_oldBlood", "0", 0x801 },
 	{ "cg_oldFlags", "0", 0x1 },
 	{ "cg_oldFloatSprites", "0", 0x21 },
