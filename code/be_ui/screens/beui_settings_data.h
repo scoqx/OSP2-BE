@@ -16,6 +16,8 @@ Rows with BES_F_ADV are shown in the Advanced mode only (be_settingsAdvanced).
 #ifndef BEUI_SETTINGS_DATA_H
 #define BEUI_SETTINGS_DATA_H
 
+#include "../shared/beui_traits.h"
+
 typedef enum
 {
 	BES_CATEGORY,
@@ -71,34 +73,36 @@ typedef struct
 	int                part;
 	int                bit;         /* BES_BIND: default key */
 	const uikFlagSet_t* flagSet;    /* BES_FLAGS */
+	const beuiSettingExtraTraits_t *traits;
 } beuiSetting_t;
 
 /* f: UIK_CVF_* | BES_F_* */
-#define BES_CAT(l)                            { BES_CATEGORY, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_GRP(l)                            { BES_GROUP, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_CHK(l, c, f)                      { BES_CHECK, l, c, "0", "1", 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_CHKV(l, c, off, on, f)            { BES_CHECK, l, c, off, on, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
+#define BES_CAT(l)                            { BES_CATEGORY, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_GRP(l)                            { BES_GROUP, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_CHK(l, c, f)                      { BES_CHECK, l, c, "0", "1", 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_CHKV(l, c, off, on, f)            { BES_CHECK, l, c, off, on, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
 /* the cvar means the opposite of the label: checked = 0 */
-#define BES_INV(l, c, f)                      { BES_CHECK, l, c, "1", "0", 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_SLD(l, c, mn, mx, st, f)          { BES_SLIDER, l, c, NULL, NULL, mn, mx, st, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_SZP(l, c, p, mn, mx, st, f)       { BES_SIZEPART, l, c, NULL, NULL, mn, mx, st, NULL, NULL, 0, f, NULL, NULL, 0, 0, p, 0, NULL }
-#define BES_KEY(l, cmd, k, f)                 { BES_BIND, l, cmd, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, k, NULL }
-#define BES_CMB(l, c, v, n, f)                { BES_COMBO, l, c, NULL, NULL, 0, 0, 0, v, n, ARRAY_LEN(v), f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_TXT(l, c, len, f)                 { BES_TEXT, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, len, 0, 0, 0, NULL }
-#define BES_ACT(l, btn, fn, f)                { BES_ACTION, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, fn, btn, 0, 0, 0, 0, NULL }
-#define BES_BIC(l, k, f)                      { BES_BEINFO, l, k, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_CLR(l, c, f)                      { BES_COLOR, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_PRT(l, c, n, i, f)                { BES_PART, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, n, i, 0, NULL }
-#define BES_FLG(l, c, fs, f)                  { BES_FLAGS, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, fs }
-#define BES_FNT(l, c, f)                      { BES_FONT, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_TCL(l, c, f)                      { BES_TEAMCOLORS, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_HCL(l, c, f)                      { BES_HITCOLORS, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_MODS(l)                           { BES_MODLIST, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_RCT(l, id, f)                     { BES_RECT, l, id, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_TTW(l, c, f)                      { BES_TTWHEEL, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_MAC(l, c, f)                      { BES_MACCEL, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_MAA(l, c, f)                      { BES_MACCELAMT, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL }
-#define BES_XPV(l)                          { BES_XHAIR, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, NULL, 0, 0, 0, 0, NULL }
+#define BES_INV(l, c, f)                      { BES_CHECK, l, c, "1", "0", 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_SLD(l, c, mn, mx, st, f)          { BES_SLIDER, l, c, NULL, NULL, mn, mx, st, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_SLD_EX(l, c, mn, mx, st, f, t)    { BES_SLIDER, l, c, NULL, NULL, mn, mx, st, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, t }
+#define BES_SZP(l, c, p, mn, mx, st, f)       { BES_SIZEPART, l, c, NULL, NULL, mn, mx, st, NULL, NULL, 0, f, NULL, NULL, 0, 0, p, 0, NULL, NULL }
+#define BES_KEY(l, cmd, k, f)                 { BES_BIND, l, cmd, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, k, NULL, NULL }
+#define BES_CMB(l, c, v, n, f)                { BES_COMBO, l, c, NULL, NULL, 0, 0, 0, v, n, ARRAY_LEN(v), f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_TXT(l, c, len, f)                 { BES_TEXT, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, len, 0, 0, 0, NULL, NULL }
+#define BES_ACT(l, btn, fn, f)                { BES_ACTION, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, fn, btn, 0, 0, 0, 0, NULL, NULL }
+#define BES_BIC(l, k, f)                      { BES_BEINFO, l, k, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_CLR(l, c, f)                      { BES_COLOR, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_PRT(l, c, n, i, f)                { BES_PART, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, n, i, 0, NULL, NULL }
+#define BES_FLG(l, c, fs, f)                  { BES_FLAGS, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, fs, NULL }
+#define BES_FNT(l, c, f)                      { BES_FONT, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_TCL(l, c, f)                      { BES_TEAMCOLORS, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_HCL(l, c, f)                      { BES_HITCOLORS, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_MODS(l)                           { BES_MODLIST, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_RCT(l, id, f)                     { BES_RECT, l, id, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_TTW(l, c, f)                      { BES_TTWHEEL, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_MAC(l, c, f)                      { BES_MACCEL, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_MAA(l, c, f)                      { BES_MACCELAMT, l, c, NULL, NULL, 0, 0, 0, NULL, NULL, 0, f, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
+#define BES_XPV(l)                          { BES_XHAIR, l, NULL, NULL, NULL, 0, 0, 0, NULL, NULL, 0, 0, NULL, NULL, 0, 0, 0, 0, NULL, NULL }
 
 extern const beuiSetting_t beui_settings[];
 extern const int           beui_numSettings;
