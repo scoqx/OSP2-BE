@@ -1227,3 +1227,8 @@ SuperHUD:
 + Snow reacts to projectiles: rockets and plasma swirl it behind them, explosions blow it away (by enq3)
 * UI visual improvements
 
+08.12.2026 be v1.11d
++ UI: lagometer, menu traits, cvar descriptions (metaq3)
++ Gibs: pieces follow the hit, blood trail and stains (enq3). cg_newGibs 1 by default, 0 keeps the old gibs
++ Killcam: no data-segment crash when the replay ring wraps (axazoth)
+
