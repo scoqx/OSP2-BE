@@ -671,6 +671,7 @@ vmCvar_t        cg_demoSeekSpeed;
 vmCvar_t        cg_demoMarkers;
 vmCvar_t        cg_demoPanelAlpha;
 vmCvar_t        cg_demoView;
+vmCvar_t        cg_newGibs;
 cgFontIndices_t cgFontIndices;
 
 cvarTable_t cvarTable[] =
@@ -1243,6 +1244,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_demoMarkers, "cg_demoMarkers", "7", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_demoPanelAlpha, "cg_demoPanelAlpha", "0.7", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_demoView, "cg_demoView", "------", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_newGibs, "cg_newGibs", "1", CVAR_ARCHIVE | CVAR_NEW },
 };
 
 // temp cvars

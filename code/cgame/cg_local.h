@@ -2795,6 +2795,7 @@ extern vmCvar_t         cg_demoSeekSpeed;
 extern vmCvar_t         cg_demoMarkers;
 extern vmCvar_t         cg_demoPanelAlpha;
 extern vmCvar_t         cg_demoView;
+extern vmCvar_t         cg_newGibs;
 
 // temp cvars
 extern vmCvar_t           cg_shud_chatindex;

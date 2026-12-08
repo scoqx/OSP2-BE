@@ -1159,6 +1159,7 @@ const beuiSetting_t beui_settings[] =
 	BES_CHK("Blood", "com_blood", 0),
 	BES_CHK("Old blood", "cg_oldBlood", 0),
 	BES_CMB("Gibs", "cg_gibs", v_cg_gibs, n_cg_gibs, 0),
+	BES_CHK("New gibs", "cg_newGibs", 0),
 	BES_SLD_EX("Alternative blood", "cg_altBlood", 0.0f, 16.0f, 1.0f, UIK_CVF_INT, beui_traits_zeroIsOff),
 	BES_CLR("Alternative blood color", "cg_altBloodColor", 0),
 	BES_CHK("Black blood", "cg_blackBlood", 0),

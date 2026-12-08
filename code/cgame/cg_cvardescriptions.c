@@ -531,6 +531,7 @@ static cvarDescriptionTable_t cvarDescriptionTable[] =
 	{ "cg_demoMarkers", "Demo panel: marks on the timeline for the watched player. Bit mask:\n  ^21^7 - frags\n  ^22^7 - deaths\n  ^24^7 - match start and end" },
 	{ "cg_demoPanelAlpha", "Demo panel: background opacity.\n  ^20.0^7 - ^21.0^7" },
 	{ "cg_demoView", "Demo panel, View button: what is shown while watching a demo, without changing your game settings. One sign for each of HUD, items as sprites, hitboxes, silhouettes through walls, player indicator, chat (0 - no chat window, console and SuperHUD chat).\n  ^2-^7 - as in your game settings\n  ^20^7 - off\n  ^21^7 - on" },
+	{ "cg_newGibs", "Parts of a body fly with the hit, tumble, and leave a blood trail.\n  ^20^7 - old gibs\n  ^21^7 - new gibs" },
 };
 
 

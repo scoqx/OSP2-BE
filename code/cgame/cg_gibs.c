@@ -694,6 +694,11 @@ void CG_GibsShockwave(const vec3_t blast, const vec3_t dir, int weapon)
 	float            radius, fall, dist, speed;
 	int              piece;
 
+	if (!cg_newGibs.integer)
+	{
+		return;
+	}
+
 	radius = GibsSplashRadius(weapon);
 	if (!radius)
 	{
@@ -1065,6 +1070,11 @@ void CG_GibsHitBlood(const vec3_t point, int victim, int weapon)
 	vec4_t          color;
 	int             drops;
 
+	if (!cg_newGibs.integer)
+	{
+		return;
+	}
+
 	drops = GibsHitDrops(weapon);
 	if (!drops || victim < 0 || victim >= MAX_CLIENTS || victim == cg.snap->ps.clientNum)
 	{
@@ -1130,6 +1140,11 @@ void CG_GibsRailBlood(vec3_t from, vec3_t to, int shooter)
 	float               top;
 	int                 i, legs;
 
+	if (!cg_newGibs.integer)
+	{
+		return;
+	}
+
 	if (!cg.snap)
 	{
 		return;
@@ -1171,6 +1186,11 @@ void CG_GibsRailHit(vec3_t from, vec3_t to, int victim)
 	vec3_t          into, out;
 	float           top;
 	int             legs;
+
+	if (!cg_newGibs.integer)
+	{
+		return;
+	}
 
 	if (victim < 0 || victim >= MAX_CLIENTS)
 	{
@@ -1254,6 +1274,11 @@ int CG_GibsBloodTrailStep(const localEntity_t* gib)
 {
 	float   speed, step;
 
+	if (!cg_newGibs.integer)
+	{
+		return GIBS_BLOOD_PERIOD;
+	}
+
 	// the speed the gib was launched or bounced at: it does not change
 	// along the flight, so the puffs keep their rhythm
 	speed = VectorLength(gib->pos.trDelta);
@@ -1283,6 +1308,13 @@ no speed to give.
 void CG_GibsBloodPuff(localEntity_t* puff, const localEntity_t* gib, int atTime)
 {
 	vec3_t  velocity;
+
+	if (!cg_newGibs.integer)
+	{
+		puff->leType = LE_FALL_SCALE_FADE;
+		puff->pos.trDelta[2] = GIBS_BLOOD_FALL;
+		return;
+	}
 
 	BG_EvaluateTrajectoryDelta(&gib->pos, atTime, velocity);
 
@@ -1373,6 +1405,12 @@ void CG_GibsBounceMark(localEntity_t* le, trace_t* trace)
 	qhandle_t   shader;
 	float       into, hard, size, more, reach;
 	int         drops, i;
+
+	if (!cg_newGibs.integer)
+	{
+		CG_FragmentBounceMark(le, trace);
+		return;
+	}
 
 	// a piece of a body in flight: what the hit does to its turn
 	if ((le->leFlags & LEF_TUMBLE) && GibsPieceOf(le->refEntity.hModel) >= 0)

@@ -1713,7 +1713,14 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 			{
 				trap_S_StartSound(NULL, es->number, CHAN_BODY, cgs.media.gibSound);
 			}
-			CG_LaunchGibs(cent->lerpOrigin, es);
+			if (cg_newGibs.integer)
+			{
+				CG_LaunchGibs(cent->lerpOrigin, es);
+			}
+			else
+			{
+				CG_GibPlayer(cent->lerpOrigin);
+			}
 			break;
 
 		case EV_STOPLOOPINGSOUND:
