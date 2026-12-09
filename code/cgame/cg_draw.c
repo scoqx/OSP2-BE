@@ -2178,7 +2178,7 @@ static void CG_DrawLagometerSnapshotSamples(float step, int graphW, int pixelSlo
 				color = 4;
 				trap_R_SetColor(colRed);
 			}
-			trap_R_DrawStretchPic(barX, ay + ah - range, barW, -v, 0, 0, 0, 0, cgs.media.whiteShader);
+			trap_R_DrawStretchPic(barX, ay + ah - range, barW, range, 0, 0, 0, 0, cgs.media.whiteShader);
 		}
 	}
 
