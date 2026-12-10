@@ -22,7 +22,7 @@ You now get widescreen resolutions, high refresh rates and a modern renderer.
 
 ## Step 2: OSP2-BE (settings, servers, demos)
 
-1. Download `zz-osp-pak8be.pk3` from github.com/scoqx/osp2-be (Releases).
+1. Download `zz-osp-pak8be.pk3` from github.com/diwoq/osp2-be (Releases).
 2. OSP2-BE needs the original OSP 1.03 resources. If you do not have OSP, download `zz-osp-oldres.pk3` from osp2.q3a.space/assets/zz-osp-oldres.pk3 (or the full OSP 1.03 from ModDB).
 3. In the Quake 3 folder, create a folder called `osp` (if there is none) and put both files in it.
 4. In Steam → Quake III Arena → Properties → Launch options, add: `+set fs_game osp`

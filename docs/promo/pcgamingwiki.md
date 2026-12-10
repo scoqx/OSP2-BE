@@ -15,7 +15,7 @@
 ```
 ====OSP2-BE====
 {{ii}} OSP2-BE is an open-source client modification based on OSP. It moves game and mod settings into the menu (470+ settings with search and descriptions) and adds a server browser, a demo browser and a demo player. It keeps the vanilla physics and works on vanilla, OSP and A51 servers.
-{{ii}} Requires a source port such as [[#Source ports|Quake3e]] and the OSP 1.03 resources. Download and source: [https://github.com/scoqx/osp2-be GitHub].
+{{ii}} Requires a source port such as [[#Source ports|Quake3e]] and the OSP 1.03 resources. Download and source: [https://github.com/diwoq/osp2-be GitHub].
 ```
 
 Если у CPMA строка оформлена иначе (например, с `{{mm}}` или ссылкой в заголовке), повторить оформление CPMA.

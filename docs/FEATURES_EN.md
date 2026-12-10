@@ -194,7 +194,7 @@ OSP2-BE keeps the vanilla Quake 3 physics and gameplay; everything it adds is op
 
 ## Links
 
-- Download: [zz-osp-pak8be.pk3](https://github.com/scoqx/osp2-be/releases/latest/download/zz-osp-pak8be.pk3)
+- Download: [zz-osp-pak8be.pk3](https://github.com/diwoq/osp2-be/releases/latest/download/zz-osp-pak8be.pk3)
 - Updater for Windows (checks your version, downloads the latest release): [Updater OSP2-BE (win).zip](https://osp2.q3a.space/assets/Updater%20OSP2-BE%20%28win%29.zip)
 - Website: [osp2.q3a.space](https://osp2.q3a.space/)
 - ModDB: [moddb.com/mods/osp2-be](https://www.moddb.com/mods/osp2-be)

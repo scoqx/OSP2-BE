@@ -25,7 +25,7 @@ It runs on normal servers: vanilla (baseq3), OSP and A51, nothing needed on the 
 
 Install: Quake3e + drop `zz-osp-pak8be.pk3` and the OSP 1.03 resources (`zz-osp-oldres.pk3` from osp2.q3a.space, or the original OSP 1.03) into `osp/` + `+set fs_game osp`.
 
-GitHub: https://github.com/scoqx/osp2-be
+GitHub: https://github.com/diwoq/osp2-be
 Discord: https://discord.gg/wJg9gCc8n9
 
 Happy to answer questions, and feature requests are welcome.

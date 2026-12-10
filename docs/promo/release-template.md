@@ -19,7 +19,7 @@
 ### Fixed
 - ...
 
-**Download:** [zz-osp-pak8be.pk3](https://github.com/scoqx/osp2-be/releases/latest/download/zz-osp-pak8be.pk3) · put it into `osp/` next to the OSP 1.03 resources ([zz-osp-oldres.pk3](https://osp2.q3a.space/assets/zz-osp-oldres.pk3) or the original OSP 1.03), start with `+set fs_game osp`.
+**Download:** [zz-osp-pak8be.pk3](https://github.com/diwoq/osp2-be/releases/latest/download/zz-osp-pak8be.pk3) · put it into `osp/` next to the OSP 1.03 resources ([zz-osp-oldres.pk3](https://osp2.q3a.space/assets/zz-osp-oldres.pk3) or the original OSP 1.03), start with `+set fs_game osp`.
 
 ---
 

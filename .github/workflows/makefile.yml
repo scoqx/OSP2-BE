@@ -185,7 +185,7 @@ jobs:
   # Always keep exactly two rolling releases:
   #   latest  — current build (GitHub "Latest")
   #   previous — prior version (only rotated when version.txt changes)
-  # GITHUB_TOKEN creates the releases. OSP2_BE_RELEASE_TOKEN is only for scoqx/osp2-be-web.
+  # GITHUB_TOKEN creates the releases. OSP2_BE_RELEASE_TOKEN is only for diwoq/osp2-be-web.
   create-release:
     if: success()
     needs: [verify-build-artifacts]
@@ -281,7 +281,7 @@ jobs:
           # Keep the tag; drop the release object so the next create gets a new published_at.
           gh release delete latest --repo "${{ github.repository }}" --yes 2>/dev/null || true
 
-      - name: Publish to scoqx/osp2-be (tag latest)
+      - name: Publish to diwoq/osp2-be (tag latest)
         uses: softprops/action-gh-release@v3
         with:
           token: ${{ github.token }}
@@ -302,14 +302,14 @@ jobs:
             OSP2-BE current build. Stable URLs: `/releases/latest/download/<file>`.
             Previous build (when available): `/releases/download/previous/<file>`.
 
-      # Site UI (GitHub Pages) reads cfg/version from scoqx/osp2-be-web main (assets/ + root copies).
-      # PAT needs Contents: Read and write on scoqx/osp2-be-web only.
-      - name: Mirror cfg and version text to scoqx/osp2-be-web main
+      # Site UI (GitHub Pages) reads cfg/version from diwoq/osp2-be-web main (assets/ + root copies).
+      # PAT needs Contents: Read and write on diwoq/osp2-be-web only.
+      - name: Mirror cfg and version text to diwoq/osp2-be-web main
         env:
           TOKEN: ${{ secrets.OSP2_BE_RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/scoqx/osp2-be-web.git" mirror-repo
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/diwoq/osp2-be-web.git" mirror-repo
           mkdir -p mirror-repo/assets
           cp release-assets/version.txt mirror-repo/version.txt
           cp release-assets/version_changelog.txt mirror-repo/version_changelog.txt

@@ -2,7 +2,7 @@
 
 <a href="https://osp2.q3a.space/"><img src="docs/readme/header.svg" width="880" alt="OSP2-BE: Quake III Arena mod"></a>
 
-<a href="https://github.com/scoqx/osp2-be/releases/latest/download/zz-osp-pak8be.pk3"><img src="docs/readme/btn-download.svg" height="38" alt="Download .pk3"></a>
+<a href="https://github.com/diwoq/osp2-be/releases/latest/download/zz-osp-pak8be.pk3"><img src="docs/readme/btn-download.svg" height="38" alt="Download .pk3"></a>
 <a href="https://www.moddb.com/mods/osp2-be"><img src="docs/readme/btn-moddb.svg" height="38" alt="ModDB"></a>
 <a href="https://osp2.q3a.space/"><img src="docs/readme/btn-website.svg" height="38" alt="Website"></a>
 <a href="https://t.me/q3_osp2"><img src="docs/readme/btn-telegram.svg" height="38" alt="Telegram"></a>
@@ -81,7 +81,7 @@ Full list: [docs/FEATURES_EN.md](docs/FEATURES_EN.md).
 ## Quick start
 
 1. Own Quake III Arena (Steam or GOG) and install the [Quake3e](https://github.com/ec-/Quake3e) client into the game folder (recommended).
-2. Download [`zz-osp-pak8be.pk3`](https://github.com/scoqx/osp2-be/releases/latest/download/zz-osp-pak8be.pk3).
+2. Download [`zz-osp-pak8be.pk3`](https://github.com/diwoq/osp2-be/releases/latest/download/zz-osp-pak8be.pk3).
 3. OSP2-BE needs the original OSP 1.03 resources. If you do not have OSP installed, download either the original [OSP 1.03](https://www.moddb.com/mods/osp/downloads/osp-mod-103a-full) or just the [OSP 1.03 resources](https://osp2.q3a.space/assets/zz-osp-oldres.pk3) (`zz-osp-oldres.pk3`).
 4. Put all the files into the `osp` folder inside your Quake 3 folder (create the folder if it is not there).
 5. Start the game with `+set fs_game osp`, or choose OSP in the Mods menu. Open **Settings**: everything else is there.

@@ -1,4 +1,4 @@
-# Deploy version/changelog to scoqx/osp2-be Releases + cfg/version to scoqx/osp2-be-web main.
+# Deploy version/changelog to diwoq/osp2-be Releases + cfg/version to diwoq/osp2-be-web main.
 # Requires secret OSP2_BE_RELEASE_TOKEN.
 # See README "Deploy downloads".
 
@@ -33,7 +33,7 @@ jobs:
           cp changelog_be.txt release-assets/changelog_be.txt
           ls -lh release-assets/
 
-      - name: Update scoqx/osp2-be release text assets
+      - name: Update diwoq/osp2-be release text assets
         uses: softprops/action-gh-release@v3
         with:
           token: ${{ github.token }}
@@ -50,12 +50,12 @@ jobs:
             OSP2-BE current build. Stable URLs: `/releases/latest/download/<file>`.
             Previous build (when available): `/releases/download/previous/<file>`.
 
-      - name: Mirror cfg and version text to scoqx/osp2-be-web main
+      - name: Mirror cfg and version text to diwoq/osp2-be-web main
         env:
           TOKEN: ${{ secrets.OSP2_BE_RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/scoqx/osp2-be-web.git" mirror-repo
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/diwoq/osp2-be-web.git" mirror-repo
           mkdir -p mirror-repo/assets
           cp release-assets/version.txt mirror-repo/version.txt
           cp release-assets/version_changelog.txt mirror-repo/version_changelog.txt

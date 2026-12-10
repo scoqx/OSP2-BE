@@ -43,10 +43,10 @@ OSP2-BE is a free, open-source client mod for Quake III Arena (1999). It continu
 
 - [Website](https://osp2.q3a.space/)
 - [How to play Quake III Arena in 2026: step-by-step guide](https://osp2.q3a.space/en/guide.html)
-- [Download the latest release](https://github.com/scoqx/osp2-be/releases/latest/download/zz-osp-pak8be.pk3)
+- [Download the latest release](https://github.com/diwoq/osp2-be/releases/latest/download/zz-osp-pak8be.pk3)
 - [Updater for Windows](https://osp2.q3a.space/assets/Updater%20OSP2-BE%20%28win%29.zip)
-- [Source code and README](https://github.com/scoqx/osp2-be)
-- [Full feature list](https://github.com/scoqx/osp2-be/blob/master/docs/FEATURES_EN.md)
+- [Source code and README](https://github.com/diwoq/osp2-be)
+- [Full feature list](https://github.com/diwoq/osp2-be/blob/master/docs/FEATURES_EN.md)
 - [ModDB](https://www.moddb.com/mods/osp2-be)
 - [Discord](https://discord.gg/wJg9gCc8n9)
 - [Telegram](https://t.me/q3_osp2)

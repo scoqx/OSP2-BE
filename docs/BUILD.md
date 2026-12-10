@@ -1,7 +1,7 @@
 # Building OSP2-BE from source
 
 This page is for developers. Players only need the ready-made
-[`zz-osp-pak8be.pk3`](https://github.com/scoqx/osp2-be/releases/latest/download/zz-osp-pak8be.pk3).
+[`zz-osp-pak8be.pk3`](https://github.com/diwoq/osp2-be/releases/latest/download/zz-osp-pak8be.pk3).
 
 ## Requirements
 
