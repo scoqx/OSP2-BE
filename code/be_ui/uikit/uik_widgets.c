@@ -2323,8 +2323,6 @@ qboolean UIK_SearchField(const char* idStr, char* buf, int size, const uikRect_t
 	uikId_t   id;
 	uikId_t   clearId;
 	int       result;
-	float     cx;
-	float     cy;
 	qboolean  changed;
 	qboolean  hadText;
 	const float* iconColor;
@@ -2359,23 +2357,14 @@ qboolean UIK_SearchField(const char* idStr, char* buf, int size, const uikRect_t
 		UIK_SetFocus(0);
 	}
 
-	/* magnifier: ring of rects + handle */
 	iconColor = UIK_HOT(UIK_HasFocus(id), uik_theme.textDim);
 	UIK_Icon(UIK_ICON_SEARCH, r->x + 3.0f, r->y + r->h * 0.5f - 5.0f, 10.0f, 10.0f, iconColor);
 
-	/* clear */
 	if (hadText && buf[0])
 	{
-		int k;
-
 		iconColor = UIK_HOT(UIK_IsHot(clearId), uik_theme.textDim);
-		cx = clear.x + clear.w * 0.5f;
-		cy = clear.y + clear.h * 0.5f;
-		for (k = -3; k <= 3; k++)
-		{
-			UIK_FillRect(cx + k - 0.5f, cy + k - 0.5f, 1.0f, 1.0f, iconColor);
-			UIK_FillRect(cx + k - 0.5f, cy - k - 0.5f, 1.0f, 1.0f, iconColor);
-		}
+		UIK_Icon(UIK_ICON_CLOSE, clear.x + (clear.w - 10.0f) * 0.5f, clear.y + (clear.h - 10.0f) * 0.5f,
+		         10.0f, 10.0f, iconColor);
 	}
 
 	return changed;

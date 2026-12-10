@@ -299,6 +299,7 @@ typedef enum
 	UIK_ICON_CHEVRON_RIGHT,
 	UIK_ICON_DOT,
 	UIK_ICON_CHEVRON_LEFT,          /* small smooth disc (16 px picture) */
+	UIK_ICON_CLOSE,
 	UIK_ICON_COUNT
 } uikIcon_t;
 

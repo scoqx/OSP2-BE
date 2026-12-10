@@ -300,6 +300,18 @@ gfx/2d/hudres/rounded/ui/chk_b
 	}
 }
 
+gfx/2d/hudres/rounded/ui/close
+{
+	nopicmip
+	nomipmaps
+	{
+		clampMap gfx/2d/hudres/rounded/ui/close.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
 gfx/2d/hudres/rounded/ui/dd_b
 {
 	nopicmip

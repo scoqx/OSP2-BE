@@ -561,8 +561,8 @@ static void BTW_DrawWheel(qboolean center)
 		{
 			UIK_RoundRect(UIK_RR_BOX, x.x, x.y, x.w, x.h,
 			              UIK_IsHot(xid) ? uik_theme.buttonHotBg : uik_theme.fieldBg, UIK_EDGE(UIK_IsHot(xid)));
-			UIK_Text(x.x + x.w * 0.5f, x.y + x.h * 0.5f, "x", UIK_TEXT_SMALL,
-			         UIK_IsHot(xid) ? uik_theme.highlight : uik_theme.textDim, UIK_ALIGN_CENTER | UIK_VCENTER);
+			UIK_Icon(UIK_ICON_CLOSE, x.x + 1.0f, x.y + 1.0f, x.w - 2.0f, x.h - 2.0f,
+			         UIK_HOT(UIK_IsHot(xid), uik_theme.textDim));
 			UIK_TooltipArea(&x, "Empty the slot.");
 		}
 

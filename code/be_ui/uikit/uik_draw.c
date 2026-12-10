@@ -455,7 +455,9 @@ static const uikRoundKit_t uik_roundKits[UIK_RRK_COUNT] =
 static const char* const uik_parts3[3] = { "l", "c", "r" };
 static const char* const uik_parts3v[3] = { "t", "m", "b" };
 static const char* const uik_parts9[9] = { "tl", "t", "tr", "l", "c", "r", "bl", "b", "br" };
-static const char* const uik_iconNames[UIK_ICON_COUNT] = { "check", "chevron_down", "chevron_up", "search", "play", "chevron_right", "dot", "chevron_left" };
+static const char* const uik_iconNames[UIK_ICON_COUNT] = {
+	"check", "chevron_down", "chevron_up", "search", "play", "chevron_right", "dot", "chevron_left", "close"
+};
 
 /* [kit][0 fill / 1 border][part] */
 static qhandle_t uik_roundShaders[UIK_RRK_COUNT][2][9];

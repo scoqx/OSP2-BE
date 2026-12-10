@@ -661,17 +661,6 @@ static float BBT_DrawOptions(float x, float y, float w)
 	return top + h;
 }
 
-static void BBT_DrawCross(float cx, float cy, const float* color)
-{
-	int k;
-
-	for (k = -3; k <= 3; k++)
-	{
-		UIK_FillRect(cx + k - 0.5f, cy + k - 0.5f, 1.0f, 1.0f, color);
-		UIK_FillRect(cx + k - 0.5f, cy - k - 0.5f, 1.0f, 1.0f, color);
-	}
-}
-
 /* bots in the game */
 static void BBT_DrawPlayers(float x, float y, float w)
 {
@@ -761,7 +750,8 @@ static void BBT_DrawPlayers(float x, float y, float w)
 		UIK_Text(r.x + 22.0f, cy, p->name, UIK_TEXT_NORMAL, nameColor, UIK_VCENTER);
 		UIK_PopClip();
 		UIK_Text(b.x - 2.0f, cy, status, UIK_TEXT_SMALL, uik_theme.textDim, UIK_ALIGN_RIGHT | UIK_VCENTER);
-		BBT_DrawCross(b.x + b.w * 0.5f, cy, UIK_HOT(hot, uik_theme.textDim));
+		UIK_Icon(UIK_ICON_CLOSE, b.x + (b.w - 10.0f) * 0.5f, cy - 5.0f, 10.0f, 10.0f,
+		         UIK_HOT(hot, uik_theme.textDim));
 		UIK_PopId();
 	}
 	UIK_PopId();

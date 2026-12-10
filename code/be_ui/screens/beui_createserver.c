@@ -1260,17 +1260,6 @@ static void BCS_DrawRows(float x, float y, float w)
 	UIK_EndPanel(&bcs.rowsPanel);
 }
 
-static void BCS_DrawCross(float cx, float cy, const float* color)
-{
-	int k;
-
-	for (k = -3; k <= 3; k++)
-	{
-		UIK_FillRect(cx + k - 0.5f, cy + k - 0.5f, 1.0f, 1.0f, color);
-		UIK_FillRect(cx + k - 0.5f, cy - k - 0.5f, 1.0f, 1.0f, color);
-	}
-}
-
 /* returns qtrue when another screen was opened */
 static qboolean BCS_DrawBots(float x, float y, float w)
 {
@@ -1374,7 +1363,8 @@ static qboolean BCS_DrawBots(float x, float y, float w)
 			removed = i;
 			trap_S_StartLocalSound(menu_out_sound, CHAN_LOCAL_SOUND);
 		}
-		BCS_DrawCross(c.x + c.w * 0.5f, cy, UIK_HOT(UIK_IsHotNav(id), uik_theme.textDim));
+		UIK_Icon(UIK_ICON_CLOSE, c.x + (c.w - 10.0f) * 0.5f, cy - 5.0f, 10.0f, 10.0f,
+		         UIK_HOT(UIK_IsHotNav(id), uik_theme.textDim));
 
 		/* team: click changes it */
 		if (teams)

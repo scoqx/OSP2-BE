@@ -49,6 +49,7 @@ ICONS = [
     ("chevron_right", 8, 1.25),
     ("chevron_left", 8, 1.25),
     ("search", 12, 1.5),
+    ("close", 8, 1.5),
 ]
 
 
@@ -250,6 +251,7 @@ def sheet(pieces, path):
     s.h3("field", 172, 90, 200, 16, BTN, 0.6)
     s.h3("field_b", 172, 90, 200, 16, ACC, 0.6)
     s.blit("search", 175, 92, 12, 12, TXT)
+    s.blit("close", 360, 93, 10, 10, TXT)
     # closed combo with chevron
     s.h3("field", 390, 90, 120, 16, BTN)
     s.h3("field_b", 390, 90, 120, 16, ACC)
