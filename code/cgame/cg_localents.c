@@ -1001,7 +1001,7 @@ static float CG_DamagePlumFovSizeScale(void)
 	}
 
 	hfovRender = cg.refdef.fov_x * (float)M_PI / 360.0f;
-	hfovBase = baseFov * (float)M_PI / 360.0f;
+	hfovBase = CG_AdjustViewFov(baseFov) * (float)M_PI / 360.0f;
 
 	return tan(hfovRender) / tan(hfovBase);
 }

@@ -573,6 +573,17 @@ float CG_TanHalfFov(float fovDegrees)
 #define WAVE_AMPLITUDE  1
 #define WAVE_FREQUENCY  0.4
 
+float CG_AdjustViewFov(float fov)
+{
+	if (cg_fovAspectAdjust.integer && !(cgs.dmflags & DF_FIXED_FOV)
+	    && cg.predictedPlayerState.pm_type != PM_INTERMISSION)
+	{
+		return Q_FovFrom4By3(fov, cg.refdef.width, cg.refdef.height);
+	}
+
+	return fov;
+}
+
 static int CG_CalcFov(void)
 {
 	float   x;
@@ -660,6 +671,7 @@ static int CG_CalcFov(void)
 		}
 	}
 
+	fov_x = CG_AdjustViewFov(fov_x);
 	x = cg.refdef.width / tan(fov_x / 360 * M_PI);
 	fov_y = atan2(cg.refdef.height, x);
 	fov_y = fov_y * 360 / M_PI;

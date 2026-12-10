@@ -695,6 +695,20 @@ void AnglesSubtract(vec3_t v1, vec3_t v2, vec3_t v3)
 	v3[2] = AngleSubtract(v1[2], v2[2]);
 }
 
+// Convert a 4:3 horizontal FOV to the viewport while preserving vertical FOV.
+float Q_FovFrom4By3(float fov, int width, int height)
+{
+	float scale;
+
+	if (width <= 0 || height <= 0 || width * 3 == height * 4)
+	{
+		return fov;
+	}
+
+	scale = (0.75f * width) / height;
+	return atan2(tan(fov * M_PI / 360.0) * scale, 1.0) * (360.0 / M_PI);
+}
+
 
 float   AngleMod(float a)
 {

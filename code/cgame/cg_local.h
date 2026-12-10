@@ -2229,6 +2229,7 @@ extern vmCvar_t           cg_zoomTime;
 extern vmCvar_t           cg_zoomSensitivityAuto;
 extern vmCvar_t           cg_zoomSensitivityMultiplier;
 extern vmCvar_t           cg_fov;
+extern vmCvar_t           cg_fovAspectAdjust;
 extern vmCvar_t           cg_viewsize;
 extern vmCvar_t           cg_stereoSeparation;
 extern vmCvar_t           cg_shadows;
@@ -3608,6 +3609,7 @@ void CG_PolyBatchFlush(void);
 polyVert_t* CG_PolyBatchAlloc(qhandle_t shader, int numVerts);
 void CG_ModelAnglesToAxis(const vec3_t angles, vec3_t axis[3]);
 float CG_TanHalfFov(float fovDegrees);
+float CG_AdjustViewFov(float fov);
 void CG_LightningBolt(centity_t* cent, float* origin);
 extern int cg_killcamEyesClient;    /* the killer whose eyes the first person replay looks through, or -1 */
 /* The player whose eyes the view looks through, other than our own: the killer in a first person killcam,

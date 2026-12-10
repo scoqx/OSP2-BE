@@ -80,6 +80,9 @@ _put(OVERRIDES, HUD, "Элементы экрана", """
     cg_draw2D cg_drawStatus cg_drawFPS cg_drawPing cg_lagometer cg_drawAttacker
     cg_drawAmmoWarning cg_drawIcons cg_draw3dIcons cg_drawRealHeads cg_drawUniqueColors cg_drawTimer cg_countdownTimer
     ch_drawSpeed cg_visualSounds""")
+_put(OVERRIDES, HUD, "CGaz", """
+    cg_cgaz cg_cgazY cg_cgazHeight cg_cgazMinSpeed cg_cgazAlpha
+    cg_cgazColorNoAccel cg_cgazColorPartialAccel cg_cgazColorFullAccel cg_cgazColorTurnZone""")
 _put(OVERRIDES, HUD, "Здоровье и броня", """
     cg_healthBarStyle cg_healthColor cg_healthColorLevels cg_healthLow cg_healthLowColor cg_healthMid cg_healthMidColor""")
 _put(OVERRIDES, HUD, "Элементы экрана", "cg_drawRewards cg_oldMedals")

@@ -1234,3 +1234,7 @@ SuperHUD:
 + +autojump fix
 + UI improvements
 + cg_cgaz (local server or sv_cheats 1 for a while)
+
+10.12.2026 be v1.11d2
++ cg_fovAspectAdjust 1 - Hor+ fov (widescreen fov)
++ cgaz HUD allowed everywhere

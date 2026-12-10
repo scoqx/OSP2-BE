@@ -309,6 +309,7 @@ static void CGL_Setup(void)
 	BE_LoadInit(li);
 	trap_Cvar_VariableStringBuffer(BEL_CVAR_SERVER, buf, sizeof(buf));
 	BE_LoadUnpack(li, buf);
+	li->cheatsEnabled = atoi(Info_ValueForKey(CG_ConfigString(CS_SYSTEMINFO), "sv_cheats")) ? qtrue : qfalse;
 	trap_Cvar_VariableStringBuffer(BEL_CVAR_PLAYERS, li->names, sizeof(li->names));
 	trap_Cvar_VariableStringBuffer(BEL_CVAR_TIP, li->tip, sizeof(li->tip));
 	trap_Cvar_VariableStringBuffer(BEL_CVAR_THEME, buf, sizeof(buf));

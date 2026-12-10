@@ -97,6 +97,7 @@ vmCvar_t           cg_zoomTime;
 vmCvar_t           cg_zoomSensitivityAuto;
 vmCvar_t           cg_zoomSensitivityMultiplier;
 vmCvar_t           cg_fov;
+vmCvar_t           cg_fovAspectAdjust;
 vmCvar_t           cg_viewsize;
 vmCvar_t           cg_stereoSeparation;
 vmCvar_t           cg_shadows;
@@ -696,6 +697,7 @@ cvarTable_t cvarTable[] =
 	{ &cg_zoomSensitivityAuto, "cg_zoomSensitivityAuto", "1",  CVAR_ARCHIVE, NULL},
 	{ &cg_zoomSensitivityMultiplier, "cg_zoomSensitivityMultiplier", "0.1",  CVAR_ARCHIVE, NULL},
 	{ &cg_fov, "cg_fov", "90", CVAR_ARCHIVE },
+	{ &cg_fovAspectAdjust, "cg_fovAspectAdjust", "0", CVAR_ARCHIVE },
 	{ &cg_viewsize, "cg_viewsize", "100", CVAR_ARCHIVE },
 	{ &cg_stereoSeparation, "cg_stereoSeparation", "0.4", CVAR_ARCHIVE },
 	{ &cg_draw2D, "cg_draw2D", "1", CVAR_ARCHIVE },
@@ -1255,11 +1257,11 @@ cvarTable_t cvarTable[] =
 	{ &cg_demoView, "cg_demoView", "------", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_newGibs, "cg_newGibs", "1", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_cgaz, "cg_cgaz", "0", CVAR_ARCHIVE | CVAR_NEW },
-	{ &cg_cgazY, "cg_cgazY", "180", CVAR_ARCHIVE | CVAR_NEW },
-	{ &cg_cgazHeight, "cg_cgazHeight", "8", CVAR_ARCHIVE | CVAR_NEW },
-	{ &cg_cgazMinSpeed, "cg_cgazMinSpeed", "1", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazY, "cg_cgazY", "238", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazHeight, "cg_cgazHeight", "6", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazMinSpeed, "cg_cgazMinSpeed", "320", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_cgazAlpha, "cg_cgazAlpha", "0.5", CVAR_ARCHIVE | CVAR_NEW },
-	{ &cg_cgazColorNoAccel, "cg_cgazColorNoAccel", "404040", CVAR_ARCHIVE | CVAR_NEW },
+	{ &cg_cgazColorNoAccel, "cg_cgazColorNoAccel", "#000000", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_cgazColorPartialAccel, "cg_cgazColorPartialAccel", "00ff00", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_cgazColorFullAccel, "cg_cgazColorFullAccel", "004040", CVAR_ARCHIVE | CVAR_NEW },
 	{ &cg_cgazColorTurnZone, "cg_cgazColorTurnZone", "ffff00", CVAR_ARCHIVE | CVAR_NEW },

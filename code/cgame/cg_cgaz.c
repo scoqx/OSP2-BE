@@ -19,16 +19,6 @@ commands to read.
 
 #define CGAZ_STALE_MS 100
 
-/* Own server, or a server that has cheats on. The client cvar can stay at 1 after a demo. */
-static qboolean CG_CgazAllowed(void)
-{
-	if (cgs.localServer)
-	{
-		return qtrue;
-	}
-	return Info_ValueForKey(CG_ConfigString(CS_SYSTEMINFO), "sv_cheats")[0] == '1';
-}
-
 typedef struct
 {
 	float g_squared;  /* 0 when not on slick */
@@ -69,7 +59,7 @@ void CG_CgazCapture(int waterlevel)
 	cgazAccel_t* last;
 	int walking;
 
-	if (!cg_cgaz.integer || !CG_CgazAllowed())
+	if (!cg_cgaz.integer)
 	{
 		return;
 	}
@@ -294,7 +284,7 @@ static void CG_CgazUpdateColors(void)
 		return;
 	}
 	s_colorMods = mods;
-	CG_CgazParseColor(&cg_cgazColorNoAccel, "404040", s_colNoAccel);
+	CG_CgazParseColor(&cg_cgazColorNoAccel, "#000000", s_colNoAccel);
 	CG_CgazParseColor(&cg_cgazColorPartialAccel, "00ff00", s_colPartial);
 	CG_CgazParseColor(&cg_cgazColorFullAccel, "004040", s_colFull);
 	CG_CgazParseColor(&cg_cgazColorTurnZone, "ffff00", s_colTurn);
@@ -312,7 +302,7 @@ static const bgCgazProbe_t* CG_StrafeHudProbe(void)
 	const bgCgazProbe_t* p = &cg.cgazProbe;
 	const playerState_t* ps;
 
-	if (!cg_cgaz.integer || !CG_CgazAllowed() || !cg.snap || cg.demoPlayback || cg.showScores)
+	if (!cg_cgaz.integer || !cg.snap || cg.demoPlayback || cg.showScores)
 	{
 		return NULL;
 	}

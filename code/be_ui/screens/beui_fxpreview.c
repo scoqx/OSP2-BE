@@ -1202,6 +1202,10 @@ void BEUI_FxPreviewDraw(float x, float y, float w, float h)
 	if (fov < 1.0f) fov = 90.0f;
 	if (fov > 160.0f) fov = 160.0f;
 	refdef.fov_x = fov;
+	if ((int)trap_Cvar_VariableValue("cg_fovAspectAdjust"))
+	{
+		refdef.fov_x = Q_FovFrom4By3(fov, refdef.width, refdef.height);
+	}
 	xx = refdef.width / tan(refdef.fov_x / 360.0f * M_PI);
 	refdef.fov_y = atan2(refdef.height, xx) * (360.0f / M_PI);
 

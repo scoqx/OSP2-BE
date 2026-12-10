@@ -43,6 +43,7 @@ typedef struct
 	int         scoreRed;              /* -1: not known */
 	int         scoreBlue;
 	qboolean    needPass;
+	qboolean    cheatsEnabled;         /* from the server systeminfo when loading the map */
 	int         startTime;             /* trap_Milliseconds when the connection began, 0 - none */
 	char        names[BEL_NAMES_SIZE];
 

@@ -650,6 +650,11 @@ static void BEL_DrawServer(const beLoadInfo_t* li, float x, float y, float w, fl
 		BEL_Row(&t, "Players", li->maxPlayers > 0 ? va("%d / %d", li->players, li->maxPlayers) : va("%d", li->players),
 		        li->text);
 	}
+	if (li->cheatsEnabled)
+	{
+		BEL_TextA(x, t.y + BEL_ROW_H * 0.5f, "CHEATS ARE ENABLED", BEL_LARGE, bel_warn, BEL_LEFT);
+		t.y += BEL_ROW_H;
+	}
 	if (li->teams && li->gametype >= GT_TEAM)
 	{
 		float half = (w - 6.0f) * 0.5f;
