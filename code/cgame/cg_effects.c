@@ -556,7 +556,7 @@ void CG_Bleed(vec3_t origin, int entityNum)
 CG_LaunchGib
 ==================
 */
-void CG_LaunchGib(vec3_t origin, vec3_t velocity, qhandle_t hModel)
+void CG_LaunchGib(vec3_t origin, vec3_t velocity, qhandle_t hModel, qboolean frozen)
 {
 	localEntity_t*   le;
 	refEntity_t*     re;
@@ -582,19 +582,9 @@ void CG_LaunchGib(vec3_t origin, vec3_t velocity, qhandle_t hModel)
 	le->leBounceSoundType = LEBS_BLOOD;
 	le->leMarkType = LEMT_BLOOD;
 
-	if (cgs.osp.gameTypeFreeze)
+	if (frozen)
 	{
-		int i;
-		centity_t* cent;
-		for (i = 0; i < cg.snap->numEntities; ++i)
-		{
-			cent = &cg_entities[cg.snap->entities[i].number];
-			if ((cent->currentState.eventParm == 255) && VectorCompare(cent->lerpOrigin, origin))
-			{
-				re->customShader = cgs.media.freezeShader;
-				break;
-			}
-		}
+		re->customShader = cgs.media.freezeShader;
 	}
 }
 
@@ -607,7 +597,7 @@ Generated a bunch of gibs launching out from the bodies location
 */
 #define GIB_VELOCITY    250
 #define GIB_JUMP        250
-void CG_GibPlayer(vec3_t playerOrigin)
+void CG_GibPlayer(vec3_t playerOrigin, qboolean frozen)
 {
 	vec3_t  origin, velocity;
 
@@ -622,60 +612,60 @@ void CG_GibPlayer(vec3_t playerOrigin)
 	velocity[2] = GIB_JUMP + crandom() * GIB_VELOCITY;
 	if (rand() & 1)
 	{
-		CG_LaunchGib(origin, velocity, cgs.media.gibSkull);
+		CG_LaunchGib(origin, velocity, cgs.media.gibSkull, frozen);
 	}
 	else
 	{
-		CG_LaunchGib(origin, velocity, cgs.media.gibBrain);
+		CG_LaunchGib(origin, velocity, cgs.media.gibBrain, frozen);
 	}
 
 	VectorCopy(playerOrigin, origin);
 	velocity[0] = crandom() * GIB_VELOCITY;
 	velocity[1] = crandom() * GIB_VELOCITY;
 	velocity[2] = GIB_JUMP + crandom() * GIB_VELOCITY;
-	CG_LaunchGib(origin, velocity, cgs.media.gibAbdomen);
+	CG_LaunchGib(origin, velocity, cgs.media.gibAbdomen, frozen);
 
 	VectorCopy(playerOrigin, origin);
 	velocity[0] = crandom() * GIB_VELOCITY;
 	velocity[1] = crandom() * GIB_VELOCITY;
 	velocity[2] = GIB_JUMP + crandom() * GIB_VELOCITY;
-	CG_LaunchGib(origin, velocity, cgs.media.gibArm);
+	CG_LaunchGib(origin, velocity, cgs.media.gibArm, frozen);
 
 	VectorCopy(playerOrigin, origin);
 	velocity[0] = crandom() * GIB_VELOCITY;
 	velocity[1] = crandom() * GIB_VELOCITY;
 	velocity[2] = GIB_JUMP + crandom() * GIB_VELOCITY;
-	CG_LaunchGib(origin, velocity, cgs.media.gibChest);
+	CG_LaunchGib(origin, velocity, cgs.media.gibChest, frozen);
 
 	VectorCopy(playerOrigin, origin);
 	velocity[0] = crandom() * GIB_VELOCITY;
 	velocity[1] = crandom() * GIB_VELOCITY;
 	velocity[2] = GIB_JUMP + crandom() * GIB_VELOCITY;
-	CG_LaunchGib(origin, velocity, cgs.media.gibFist);
+	CG_LaunchGib(origin, velocity, cgs.media.gibFist, frozen);
 
 	VectorCopy(playerOrigin, origin);
 	velocity[0] = crandom() * GIB_VELOCITY;
 	velocity[1] = crandom() * GIB_VELOCITY;
 	velocity[2] = GIB_JUMP + crandom() * GIB_VELOCITY;
-	CG_LaunchGib(origin, velocity, cgs.media.gibFoot);
+	CG_LaunchGib(origin, velocity, cgs.media.gibFoot, frozen);
 
 	VectorCopy(playerOrigin, origin);
 	velocity[0] = crandom() * GIB_VELOCITY;
 	velocity[1] = crandom() * GIB_VELOCITY;
 	velocity[2] = GIB_JUMP + crandom() * GIB_VELOCITY;
-	CG_LaunchGib(origin, velocity, cgs.media.gibForearm);
+	CG_LaunchGib(origin, velocity, cgs.media.gibForearm, frozen);
 
 	VectorCopy(playerOrigin, origin);
 	velocity[0] = crandom() * GIB_VELOCITY;
 	velocity[1] = crandom() * GIB_VELOCITY;
 	velocity[2] = GIB_JUMP + crandom() * GIB_VELOCITY;
-	CG_LaunchGib(origin, velocity, cgs.media.gibIntestine);
+	CG_LaunchGib(origin, velocity, cgs.media.gibIntestine, frozen);
 
 	VectorCopy(playerOrigin, origin);
 	velocity[0] = crandom() * GIB_VELOCITY;
 	velocity[1] = crandom() * GIB_VELOCITY;
 	velocity[2] = GIB_JUMP + crandom() * GIB_VELOCITY;
-	CG_LaunchGib(origin, velocity, cgs.media.gibLeg);
+	CG_LaunchGib(origin, velocity, cgs.media.gibLeg, frozen);
 }
 
 /*

@@ -2421,6 +2421,7 @@ static void CG_RegisterGraphics(void)
 
 	cgs.media.freezeShader = trap_R_RegisterShader("freezeShader");
 	cgs.media.freezeMarkShader = trap_R_RegisterShader("freezeMarkShader");
+	cgs.media.frozenGibTrailShader = trap_R_RegisterShader("frozenGibTrail");
 
 	// powerup icons
 	cgs.media.quadDamageIcon = trap_R_RegisterShaderNoMip("icons/quad");

@@ -1394,6 +1394,7 @@ typedef struct
 	// powerup shaders
 	qhandle_t freezeShader;
 	qhandle_t freezeMarkShader;
+	qhandle_t frozenGibTrailShader;
 	qhandle_t   quadShader;
 	qhandle_t   quadShaderDye;
 	qhandle_t   redQuadShader;
@@ -3449,11 +3450,11 @@ void CG_DamagePlum(int client, vec3_t org, int damage);
 void CG_ParseClientDamagePlum(playerState_t* ps, playerState_t* ops);
 
 
-void CG_GibPlayer(vec3_t playerOrigin);
+void CG_GibPlayer(vec3_t playerOrigin, qboolean frozen);
 void CG_BigExplode(vec3_t playerOrigin);
 // cg_gibs.c: gibs and blood of a body torn apart
-void CG_LaunchGib(vec3_t origin, vec3_t velocity, qhandle_t hModel);
-void CG_LaunchGibs(vec3_t playerOrigin, const entityState_t* es);
+void CG_LaunchGib(vec3_t origin, vec3_t velocity, qhandle_t hModel, qboolean frozen);
+void CG_LaunchGibs(vec3_t playerOrigin, const entityState_t* es, qboolean frozen);
 void CG_GibsBodiesLeaving(const snapshot_t* snap);
 void CG_GibsShockwave(const vec3_t blast, const vec3_t dir, int weapon);
 void CG_GibsHitBlood(const vec3_t point, int victim, int weapon);

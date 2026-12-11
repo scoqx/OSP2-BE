@@ -942,6 +942,20 @@ smokePuffNew
 	}
 }
 
+frozenGibTrail
+{
+	nopicmip
+	nomipmaps
+	cull none
+	entityMergable
+	{
+		map gfx/misc/frozen_gib_trail.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
 hasteSmokePuffNew
 {
 	nopicmip

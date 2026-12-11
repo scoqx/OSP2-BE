@@ -141,17 +141,27 @@ void CG_BloodTrail(localEntity_t* le)
 	{
 		vec4_t bloodColor;
 		qhandle_t trailShader;
+		float radius = 20.0f;
 
 		BG_EvaluateTrajectory(&le->pos, t, newOrigin);
 
-		CG_GetBloodColor(bloodColor);
-		if (cg_oldBlood.integer)
-			trailShader = cgs.media.bloodTrailShaderOld;
+		if (le->refEntity.customShader == cgs.media.freezeShader)
+		{
+			Vector4Set(bloodColor, 1.0f, 1.0f, 1.0f, 1.0f);
+			trailShader = cgs.media.frozenGibTrailShader;
+			radius = 10.0f;
+		}
 		else
-			trailShader = (rand() & 1) ? cgs.media.bloodTrailShader : cgs.media.bloodTrailShader2;
+		{
+			CG_GetBloodColor(bloodColor);
+			if (cg_oldBlood.integer)
+				trailShader = cgs.media.bloodTrailShaderOld;
+			else
+				trailShader = (rand() & 1) ? cgs.media.bloodTrailShader : cgs.media.bloodTrailShader2;
+		}
 
 		blood = CG_SmokePuff(newOrigin, vec3_origin,
-		                     20,       // radius
+		                     radius,
 		                     bloodColor[0], bloodColor[1], bloodColor[2], bloodColor[3],
 		                     2000,     // trailTime
 		                     t,        // startTime
@@ -658,7 +668,8 @@ static void CG_AddFallScaleFade(localEntity_t* le)
 
 	re->origin[2] = le->pos.trBase[2] - (1.0 - c) * le->pos.trDelta[2];
 
-	re->radius = le->radius * (1.0 - c) + 16;
+	re->radius = le->radius * (1.0 - c) +
+	             (cgs.media.frozenGibTrailShader && re->customShader == cgs.media.frozenGibTrailShader ? 8.0f : 16.0f);
 
 	// if the view would be "inside" the sprite, kill the sprite
 	// so it doesn't add too much overdraw

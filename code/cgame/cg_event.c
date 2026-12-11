@@ -1724,6 +1724,9 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 			break;
 
 		case EV_GIB_PLAYER:
+		{
+			qboolean frozen = cgs.osp.gameTypeFreeze && es->eventParm == 255;
+
 			DEBUGNAME("EV_GIB_PLAYER");
 			// don't play gib sound when using the kamikaze because it interferes
 			// with the kamikaze sound, downside is that the gib sound will also
@@ -1734,13 +1737,14 @@ void CG_EntityEvent(centity_t* cent, vec3_t position)
 			}
 			if (cg_newGibs.integer)
 			{
-				CG_LaunchGibs(cent->lerpOrigin, es);
+				CG_LaunchGibs(cent->lerpOrigin, es, frozen);
 			}
 			else
 			{
-				CG_GibPlayer(cent->lerpOrigin);
+				CG_GibPlayer(cent->lerpOrigin, frozen);
 			}
 			break;
+		}
 
 		case EV_STOPLOOPINGSOUND:
 			DEBUGNAME("EV_STOPLOOPINGSOUND");

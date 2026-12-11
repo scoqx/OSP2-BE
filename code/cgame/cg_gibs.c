@@ -578,7 +578,7 @@ Stands in for CG_GibPlayer at EV_GIB_PLAYER. es is the state the event came
 on: its number is the body.
 =================
 */
-void CG_LaunchGibs(vec3_t playerOrigin, const entityState_t* es)
+void CG_LaunchGibs(vec3_t playerOrigin, const entityState_t* es, qboolean frozen)
 {
 	const gibPiece_t* piece;
 	const snapshot_t* snap;
@@ -654,8 +654,7 @@ void CG_LaunchGibs(vec3_t playerOrigin, const entityState_t* es)
 			VectorMA(velocity, piece->speed, push, velocity);
 		}
 
-		// the stock piece, made at the body: that is where the ice of a frozen body in freeze tag is looked for
-		CG_LaunchGib(playerOrigin, velocity, models[i]);
+		CG_LaunchGib(playerOrigin, velocity, models[i], frozen);
 		// which is the head of the list now (CG_AllocLocalEntity)
 		le = cg_activeLocalEntities.next;
 
@@ -1372,7 +1371,8 @@ void CG_AddBloodPuff(localEntity_t* le)
 	VectorMA(re->origin, 1.0f - left * left, le->pos.trDelta, re->origin);
 	re->origin[2] -= (1.0 - c) * GIBS_BLOOD_FALL;
 
-	re->radius = le->radius * (1.0 - c) + 16;
+	re->radius = le->radius * (1.0 - c) +
+	             (cgs.media.frozenGibTrailShader && re->customShader == cgs.media.frozenGibTrailShader ? 8.0f : 16.0f);
 
 	// if the view would be "inside" the sprite, kill the sprite
 	// so it doesn't add too much overdraw
